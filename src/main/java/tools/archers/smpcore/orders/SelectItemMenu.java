@@ -37,8 +37,7 @@ public final class SelectItemMenu extends Menu {
         button(49, Buttons.filter(Material.CAULDRON, view.group()), e -> new SelectItemMenu(player, draft,
             new View(0, view.sort(), Group.values()[Buttons.cycle(e, view.group().ordinal(), Group.values().length)], view.search())).open(player));
         button(50, Buttons.search(), e -> {
-            close(player);
-            SMPCore.get().prompt().ask(player, "What item are you looking for?",
+            SMPCore.get().prompt().ask(player, "Search",
                 text -> new SelectItemMenu(player, draft, new View(0, view.sort(), view.group(), text)).open(player),
                 () -> new SelectItemMenu(player, draft, view).open(player));
         });

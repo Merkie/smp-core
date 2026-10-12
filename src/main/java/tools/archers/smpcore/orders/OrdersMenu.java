@@ -54,7 +54,7 @@ public final class OrdersMenu extends Menu {
             Order order = orders.get(start + i);
             boolean own = order.owner().equals(player.getUniqueId());
             button(i, display(order, own ? "Click to manage your order" : "Click to deliver items"), e -> {
-                if (own) new ManageOrderMenu(player, order).open(player);
+                if (own) new EditOrderMenu(player, order).open(player);
                 else new DeliverMenu(player, order).open(player);
             });
         }
@@ -71,8 +71,7 @@ public final class OrdersMenu extends Menu {
                 new OrdersMenu(player, new View(0, view.sort(), view.group(), null)).open(player);
                 return;
             }
-            close(player);
-            SMPCore.get().prompt().ask(player, "What are you looking for?", text -> open(player, text));
+            SMPCore.get().prompt().ask(player, "Search", text -> open(player, text), () -> open(player, ""));
         });
         button(51, Icon.of(Material.CHEST).name("Your Orders").lore("Click to view your orders").build(), e -> new YourOrdersMenu(player, 2).open(player));
         if (start + Buttons.PAGE_SIZE < orders.size()) button(52, Buttons.next(), e -> new OrdersMenu(player, view.with(view.page() + 1), orders).open(player));
@@ -87,17 +86,31 @@ public final class OrdersMenu extends Menu {
             .sorted(ORDERS.get(view.sort())).toList();
     }
 
-    /** The ordered item, named in white, with "$X each" and "n/m Delivered". */
+    /** The ordered item, named in white: blank, "$X each", "n/m Delivered", blank, then extra lines. */
     static ItemStack display(Order order, String... extra) {
-        Orders orders = SMPCore.get().orders();
-        Icon icon = Icon.of(orders.icon(order)).name(Text.of(orders.name(order), Text.WHITE)).lore(
-            Component.empty(),
-            Text.of(Money.brief(order.price()) + " ", Text.MONEY, "each", Text.DARK_GRAY),
-            Text.of(order.delivered() + "/" + order.amount() + " Delivered", Text.DARK_GRAY));
-        long now = System.currentTimeMillis();
-        if (order.open() && order.expires() > now) icon.lore(Text.of("Expires in " + Text.duration(Duration.ofMillis(order.expires() - now)), Text.DARK_GRAY));
+        Icon icon = Icon.of(SMPCore.get().orders().icon(order)).name(Text.of(SMPCore.get().orders().name(order), Text.WHITE)).lore(Component.empty());
+        priceLines(icon, order);
         icon.lore(Component.empty());
         for (String line : extra) icon.lore(Text.of(line, Text.GRAY));
-        return icon.amount(Math.max(1, Math.min(order.amount(), 64))).build();
+        return icon.build();
+    }
+
+    /** The owner's view: "N requested", blank, "$X each", "n/m Delivered", blank, then when it expires. */
+    static ItemStack owned(Order order, String... extra) {
+        Icon icon = Icon.of(SMPCore.get().orders().icon(order)).name(Text.of(SMPCore.get().orders().name(order), Text.WHITE))
+            .lore(Text.of(order.amount() + " requested", Text.GRAY), Component.empty());
+        priceLines(icon, order);
+        icon.lore(Component.empty());
+        long now = System.currentTimeMillis();
+        if (order.open() && order.expires() > now) icon.lore(Text.of(Text.countdown(Duration.ofMillis(order.expires() - now)) + " Until Order expires", Text.GRAY));
+        else icon.lore(Text.of(order.remaining() == 0 ? "Completed" : "Closed", Text.GRAY));
+        if (order.waiting() > 0) icon.lore(Text.of(order.waiting() + " items to collect", Text.MONEY));
+        for (String line : extra) icon.lore(Text.of(line, Text.GRAY));
+        return icon.build();
+    }
+
+    private static void priceLines(Icon icon, Order order) {
+        icon.lore(Text.of(Money.brief(order.price()) + " ", Text.MONEY, "each", Text.DARK_GRAY),
+            Text.of(order.delivered() + "/" + order.amount() + " Delivered", Text.DARK_GRAY));
     }
 }

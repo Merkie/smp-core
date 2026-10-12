@@ -1,0 +1,122 @@
+package tools.archers.smpcore;
+
+import io.papermc.paper.event.packet.UncheckedSignChangeEvent;
+import io.papermc.paper.math.Position;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.Bukkit;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.block.BlockState;
+import org.bukkit.block.Sign;
+import org.bukkit.block.TileState;
+import org.bukkit.block.sign.Side;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.util.Vector;
+import tools.archers.smpcore.menu.Menu;
+
+/**
+ * Asks for an amount, price or search on a sign, as BagelSMP does: the player gets a sign that exists
+ * only for them, reading "", "↑↑↑↑↑↑↑↑↑↑↑↑", the label, "", and types on the first line. A blank sign,
+ * leaving, being asked something else or a server stop runs onCancel, so anything held for the
+ * answer can be given back.
+ */
+public final class SignPrompt implements Listener {
+    private static final String ARROWS = "↑↑↑↑↑↑↑↑↑↑↑↑";
+
+    private static final class Question {
+        final Consumer<String> answer;
+        final Runnable onCancel;
+        Location at; // set once the sign is shown
+
+        Question(Consumer<String> answer, Runnable onCancel) {
+            this.answer = answer;
+            this.onCancel = onCancel;
+        }
+    }
+
+    private final Map<UUID, Question> waiting = new ConcurrentHashMap<>();
+
+    public void ask(Player player, String label, Consumer<String> answer) {
+        ask(player, label, answer, () -> {});
+    }
+
+    public void ask(Player player, String label, Consumer<String> answer, Runnable onCancel) {
+        Question question = new Question(answer, onCancel);
+        Question previous = waiting.put(player.getUniqueId(), question);
+        if (previous != null) cancel(player, previous);
+        // Next tick: a menu can't be closed inside its own click handler, and the sign has to open after it closes
+        SMPCore.later(() -> {
+            if (waiting.get(player.getUniqueId()) != question) return;
+            if (player.getOpenInventory().getTopInventory().getHolder(false) instanceof Menu) player.closeInventory();
+            question.at = spot(player);
+            player.sendBlockChange(question.at, Material.OAK_SIGN.createBlockData());
+            Sign sign = (Sign) Material.OAK_SIGN.createBlockData().createBlockState();
+            sign.getSide(Side.FRONT).line(1, Component.text(ARROWS));
+            sign.getSide(Side.FRONT).line(2, Component.text(label));
+            player.sendBlockUpdate(question.at, sign);
+            player.openVirtualSign(Position.block(question.at), Side.FRONT);
+        });
+    }
+
+    @EventHandler
+    public void onSign(UncheckedSignChangeEvent event) {
+        Player player = event.getPlayer();
+        Question question = waiting.get(player.getUniqueId());
+        if (question == null || question.at == null || !event.getEditedBlockPosition().equals(Position.block(question.at))) return;
+        event.setCancelled(true);
+        String text = PlainTextComponentSerializer.plainText().serialize(event.lines().getFirst()).trim();
+        SMPCore.later(() -> {
+            if (!waiting.remove(player.getUniqueId(), question)) return;
+            restore(player, question.at);
+            if (text.isEmpty()) question.onCancel.run();
+            else question.answer.accept(text);
+        });
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        Question question = waiting.remove(event.getPlayer().getUniqueId());
+        if (question != null) question.onCancel.run();
+    }
+
+    /** Cancels every open question, for a server stop. */
+    public void cancelAll() {
+        waiting.forEach((uuid, question) -> {
+            Player player = Bukkit.getPlayer(uuid);
+            if (player != null) cancel(player, question);
+            else question.onCancel.run();
+        });
+        waiting.clear();
+    }
+
+    private static void cancel(Player player, Question question) {
+        if (question.at != null) restore(player, question.at);
+        question.onCancel.run();
+    }
+
+    /** Puts the real block back on the player's screen. */
+    private static void restore(Player player, Location at) {
+        if (!player.isOnline()) return;
+        BlockState real = at.getBlock().getState();
+        player.sendBlockChange(at, real.getBlockData());
+        if (real instanceof TileState tile) player.sendBlockUpdate(at, tile);
+    }
+
+    /** Three blocks behind the player at eye height: close enough to edit, out of view. */
+    private static Location spot(Player player) {
+        Location eye = player.getEyeLocation();
+        Vector back = eye.getDirection().setY(0);
+        if (back.lengthSquared() < 1.0E-4) back = new Vector(0, 0, 1);
+        Location at = eye.clone().add(back.normalize().multiply(-3)).toBlockLocation();
+        at.setY(Math.max(player.getWorld().getMinHeight(), Math.min(player.getWorld().getMaxHeight() - 1, at.getBlockY())));
+        return at;
+    }
+}

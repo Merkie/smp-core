@@ -2,11 +2,14 @@ package tools.archers.smpcore.sell;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.ShulkerBox;
 import org.bukkit.entity.Player;
@@ -33,6 +36,8 @@ public final class SellService {
     private final Accounts accounts;
     private final Catalog catalog;
     private final Tiers tiers;
+    // Online players' progress, for worth tooltips, which are built off the server thread
+    private final Map<UUID, Map<SellCategory, Long>> cached = new ConcurrentHashMap<>();
 
     public SellService(Database db, Accounts accounts, Catalog catalog, Tiers tiers) {
         this.db = db;
@@ -51,7 +56,32 @@ public final class SellService {
         for (var row : db.query("SELECT category, earned FROM sell_progress WHERE uuid = ?", r -> Map.entry(r.getString(1), r.getLong(2)), uuid)) {
             SellCategory.parse(row.getKey()).ifPresent(category -> earned.put(category, row.getValue()));
         }
+        if (Bukkit.getPlayer(uuid) != null) cached.put(uuid, Collections.unmodifiableMap(new EnumMap<>(earned)));
         return earned;
+    }
+
+    public void forget(UUID uuid) {
+        cached.remove(uuid);
+    }
+
+    /**
+     * What /sell would pay for this stack right now (a shulker box: its sellable contents), or 0.
+     * Safe off the server thread: it reads only the catalog and cached progress.
+     */
+    public long worth(UUID uuid, ItemStack item) {
+        Map<SellCategory, Long> earned = cached.getOrDefault(uuid, Map.of());
+        if (item.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox box && !box.getInventory().isEmpty()) {
+            long total = 0;
+            for (ItemStack inside : box.getInventory().getContents()) {
+                if (inside != null && !inside.isEmpty() && sellable(inside)) total += value(earned, inside);
+            }
+            return total;
+        }
+        return sellable(item) ? value(earned, item) : 0;
+    }
+
+    private long value(Map<SellCategory, Long> earned, ItemStack item) {
+        return Tiers.apply(catalog.price(item) * item.getAmount(), tiers.multiplierFor(earned.getOrDefault(category(item), 0L)));
     }
 
     public BigDecimal multiplier(UUID uuid, SellCategory category) {
@@ -104,6 +134,7 @@ public final class SellService {
                     + "ON CONFLICT (uuid, item) DO UPDATE SET amount = amount + excluded.amount, money = money + excluded.money, last_sold = excluded.last_sold",
                 uuid, key, row[0], row[1], now, now));
         });
+        progress(uuid);
         return new Sale(total, count, kept);
     }
 

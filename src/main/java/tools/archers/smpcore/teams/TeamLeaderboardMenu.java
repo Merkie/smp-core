@@ -42,9 +42,9 @@ public final class TeamLeaderboardMenu extends Menu {
         button(46, Buttons.options(Material.HOPPER, "Sort", STATS, stat), e -> new TeamLeaderboardMenu(player, Buttons.cycle(e, stat, STATS.size()), 0).open(player));
         button(49, Buttons.refresh(Material.EMERALD, "Team " + STATS.get(stat)), e -> new TeamLeaderboardMenu(player, stat, page).open(player));
         button(50, Buttons.search(), e -> {
-            close(player);
-            SMPCore.get().prompt().ask(player, "Which team are you looking for?", text -> teams.named(text).ifPresentOrElse(
-                team -> new TeamMenu(player, team).open(player), () -> player.sendMessage(Text.error("That team doesn't exist."))));
+            SMPCore.get().prompt().ask(player, "Search", text -> teams.named(text).ifPresentOrElse(
+                team -> new TeamMenu(player, team).open(player), () -> player.sendMessage(Text.error("That team doesn't exist."))),
+                () -> new TeamLeaderboardMenu(player, stat, page).open(player));
         });
         if (start + Buttons.PAGE_SIZE < ranked.size()) button(53, Buttons.next(), e -> new TeamLeaderboardMenu(player, stat, page + 1, ranked).open(player));
     }

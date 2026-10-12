@@ -3,7 +3,7 @@ version: '${version}'
 main: tools.archers.smpcore.SMPCore
 api-version: '1.21'
 description: DonutSMP/BagelSMP-style /sell, /ah, /orders, /worth, /sellmulti, /settings, /team and /leaderboard.
-softdepend: [Vault]
+softdepend: [Vault, packetevents]
 commands:
   sell:
     description: Open the sell chest

@@ -24,8 +24,7 @@ public final class NewOrderMenu extends Menu {
         button(12, Icon.of(draft.item().icon()).name("Item").lore(Text.of("(" + draft.item().name() + ")", Text.GRAY)).build(),
             e -> new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null)).open(player));
         button(13, Icon.of(Material.CHEST).name("Amount").lore("Click to type number of items").lore(Text.of("(" + draft.amount() + ")", Text.GRAY)).build(), e -> {
-            close(player);
-            SMPCore.get().prompt().ask(player, "How many do you want?", text -> {
+            SMPCore.get().prompt().ask(player, "Amount", text -> {
                 int max = SMPCore.get().getConfig().getInt("orders.max-amount");
                 long amount = Money.parse(text); // in cents, so "1.5k" works; a whole number of items is a multiple of 100
                 if (amount < 100 || amount % 100 != 0 || amount / 100 > max) {
@@ -37,8 +36,7 @@ public final class NewOrderMenu extends Menu {
             }, () -> new NewOrderMenu(player, draft).open(player));
         });
         button(14, Icon.of(Material.EMERALD).name("Price").lore("Click to type the price per item").lore(Text.of("(" + Money.brief(draft.price()) + ")", Text.GRAY)).build(), e -> {
-            close(player);
-            SMPCore.get().prompt().ask(player, "How much will you pay per item?", text -> {
+            SMPCore.get().prompt().ask(player, "Price", text -> {
                 long price = Money.parse(text);
                 long max = Money.parse(SMPCore.get().getConfig().getString("auction.max-price", "1t"));
                 if (price <= 0 || price > max) {
@@ -64,9 +62,8 @@ public final class NewOrderMenu extends Menu {
                 player.sendMessage(Text.error("You don't have enough funds to do this."));
                 return;
             }
-            player.sendMessage(Text.of("You ordered ", Text.GRAY, draft.amount() + " " + draft.item().name(), Text.NAME, " for ", Text.GRAY,
-                Money.brief(draft.price()), Text.MONEY, " each.", Text.GRAY));
-            new YourOrdersMenu(player, 2).open(player);
+            player.sendMessage(Text.of("You ordered ", Text.GRAY, draft.amount() + " " + draft.item().name(), Text.NAME, ".", Text.GRAY));
+            OrdersMenu.open(player, null);
         });
     }
 }

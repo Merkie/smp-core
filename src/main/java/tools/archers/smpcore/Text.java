@@ -75,6 +75,13 @@ public final class Text {
         return mins + "m";
     }
 
+    /** "6d 23h 59m", as order expiry times show. */
+    public static String countdown(Duration duration) {
+        long minutes = Math.max(0, duration.toMinutes());
+        long days = minutes / 1440, hours = minutes / 60 % 24, mins = minutes % 60;
+        return (days > 0 ? days + "d " : "") + (days > 0 || hours > 0 ? hours + "h " : "") + mins + "m";
+    }
+
     /** "Aug 27, 2026" in the server's time zone. */
     public static String date(long epochMillis) {
         return DATE.format(Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()));

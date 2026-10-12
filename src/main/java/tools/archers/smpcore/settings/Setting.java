@@ -42,7 +42,7 @@ public enum Setting {
     TEAM_INVITES(Material.SHIELD, "Team Invites", true, false, true),
     PAYMENTS(Material.EMERALD, "Payments", true, false, true),
     TEAM_CHAT(Material.BELL, "Team Chat", false, false, true),
-    WORTH_DISPLAY(Material.LIME_CANDLE, "Worth Display", true, false, false),
+    WORTH_DISPLAY(Material.LIME_CANDLE, "Worth Display", true, false, true),
     AFTER_DUEL_SONGS(Material.NOTE_BLOCK, "After Duel Songs", true, false, false),
     QUIET_SPAWN(Material.FIREWORK_ROCKET, "Quiet Spawn", false, false, false);
 

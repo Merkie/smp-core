@@ -26,8 +26,7 @@ public final class InsertItemMenu extends Menu {
                 return;
             }
             ItemStack item = items.getFirst();
-            close(player);
-            SMPCore.get().prompt().ask(player, "How much do you want to sell it for?", text -> {
+            SMPCore.get().prompt().ask(player, "Price", text -> {
                 long price = YourListingsMenu.price(player, text);
                 if (price < 0) Items.give(player, item);
                 else YourListingsMenu.confirm(player, item, price);

@@ -22,6 +22,7 @@ import tools.archers.smpcore.menu.MenuListener;
 import tools.archers.smpcore.orders.Orders;
 import tools.archers.smpcore.sell.SellService;
 import tools.archers.smpcore.sell.Tiers;
+import tools.archers.smpcore.sell.WorthDisplay;
 import tools.archers.smpcore.settings.SettingEffects;
 import tools.archers.smpcore.settings.Settings;
 import tools.archers.smpcore.stats.Sidebar;
@@ -45,7 +46,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Teams teams;
     private Stats stats;
     private Sidebar sidebar;
-    private ChatPrompt prompt;
+    private SignPrompt prompt;
 
     public static SMPCore get() {
         return instance;
@@ -76,7 +77,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         teams = new Teams(database, accounts);
         stats = new Stats(database);
         sidebar = new Sidebar();
-        prompt = new ChatPrompt();
+        prompt = new SignPrompt();
         loadPrices();
 
         var events = getServer().getPluginManager();
@@ -87,6 +88,12 @@ public final class SMPCore extends JavaPlugin implements Listener {
             if (command == null) continue;
             command.setExecutor(commands);
             command.setTabCompleter(commands);
+        }
+        if (events.getPlugin("packetevents") != null) {
+            WorthDisplay.register(this);
+            getLogger().info("Showing item worth in tooltips through PacketEvents.");
+        } else {
+            getLogger().info("Install PacketEvents to show item worth in tooltips.");
         }
         if (events.getPlugin("Vault") != null) {
             VaultHook.register(this, accounts);
@@ -117,6 +124,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         Tiers tiers = new Tiers(thresholds.isEmpty() ? Tiers.DEFAULT_THRESHOLDS : thresholds,
             new BigDecimal(getConfig().getString("sell-multiplier.step", "0.1")));
         sell = new SellService(database, accounts, catalog, tiers);
+        Bukkit.getOnlinePlayers().forEach(player -> sell.progress(player.getUniqueId()));
         orders.forgetOrderables();
         getLogger().info("Loaded " + catalog.entries().size() + " sell prices.");
     }
@@ -144,11 +152,13 @@ public final class SMPCore extends JavaPlugin implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onJoin(PlayerJoinEvent event) {
         accounts.joined(event.getPlayer());
+        sell.progress(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         sidebar.remove(event.getPlayer());
+        sell.forget(event.getPlayer().getUniqueId());
     }
 
     public Database database() { return database; }
@@ -162,5 +172,5 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public Teams teams() { return teams; }
     public Stats stats() { return stats; }
     public Sidebar sidebar() { return sidebar; }
-    public ChatPrompt prompt() { return prompt; }
+    public SignPrompt prompt() { return prompt; }
 }

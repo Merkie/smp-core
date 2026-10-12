@@ -28,9 +28,7 @@ public final class YourOrdersMenu extends Menu {
         int slot = 0;
         for (Order order : mine) {
             if (slot >= Buttons.PAGE_SIZE) break;
-            String status = order.open() ? "Open" : order.remaining() == 0 ? "Completed" : "Closed";
-            String waiting = order.waiting() > 0 ? order.waiting() + " items to collect" : "Nothing to collect";
-            button(slot++, OrdersMenu.display(order, status + " - " + waiting, "Click to manage"), e -> new ManageOrderMenu(player, order).open(player));
+            button(slot++, OrdersMenu.owned(order), e -> new EditOrderMenu(player, order).open(player));
         }
         for (; slot < Buttons.PAGE_SIZE; slot++) {
             if (slot < limit) {

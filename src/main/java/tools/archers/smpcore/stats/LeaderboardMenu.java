@@ -27,10 +27,10 @@ public final class LeaderboardMenu extends Menu {
             .lore(Text.of(board.label + ": " + board.format(stats.value(board, player.getUniqueId())) + " (#" + stats.rank(board, player.getUniqueId()) + ")", Text.WHITE)).build());
         button(49, Buttons.refresh(board.icon, "Most " + board.label), e -> new LeaderboardMenu(player, board, page).open(player));
         button(50, Buttons.search(), e -> {
-            close(player);
-            SMPCore.get().prompt().ask(player, "Whose stats do you want to see?", text -> SMPCore.get().accounts().find(text).ifPresentOrElse(
+            SMPCore.get().prompt().ask(player, "Search", text -> SMPCore.get().accounts().find(text).ifPresentOrElse(
                 account -> new StatsMenu(player, account.uuid()).open(player),
-                () -> player.sendMessage(Text.error("This user does not exist."))));
+                () -> player.sendMessage(Text.error("This user does not exist."))),
+                () -> new LeaderboardMenu(player, board, page).open(player));
         });
         if ((long) (page + 1) * Buttons.PAGE_SIZE < stats.count()) button(53, Buttons.next(), e -> new LeaderboardMenu(player, board, page + 1).open(player));
     }

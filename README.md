@@ -15,8 +15,9 @@ Nothing open source covered all of this well when this was written (October 2026
 Requires **Paper 1.21.11 or newer** and Java 21+. The full menu test suite passes on Paper 1.21.11 and 26.1.2, and the plugin starts cleanly on 26.3 with all prices loaded.
 
 1. Put `smp-core-<version>.jar` in `plugins/`.
-2. Optional: install [Vault](https://github.com/MilkBowl/Vault). SMPCore then provides the server's economy, so shops and other plugins use the same balances. Remove any other economy plugin, such as EssentialsX Economy.
-3. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml` and `data.db`.
+2. Optional: install [PacketEvents](https://modrinth.com/plugin/packetevents) 2.14+ for BagelSMP's `Worth: $X` line under items when you hover over them.
+3. Optional: install [Vault](https://github.com/MilkBowl/Vault). SMPCore then provides the server's economy, so shops and other plugins use the same balances. Remove any other economy plugin, such as EssentialsX Economy.
+4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml` and `data.db`.
 
 SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin provides those, the one that loads first keeps the plain command name. Use the `smpcore:` prefix to reach SMPCore's version.
 
@@ -41,7 +42,7 @@ SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin prov
 | `/eco give\|take\|set <player> <amount>` | Admin balance changes (`smpcore.admin`). |
 | `/smpcore reload` | Re-reads `config.yml` and `prices.yml` (`smpcore.admin`). |
 
-Clicking cycles a sort or filter button forward; right-click cycles it back. Search buttons ask you to type in chat; type `cancel` to stop.
+Clicking cycles a sort or filter button forward; right-click cycles it back. Search, amount and price buttons open a sign, as on BagelSMP: type on the top line, above the arrows, and press Done. A blank sign cancels.
 
 ### Permissions
 
@@ -54,7 +55,9 @@ Clicking cycles a sort or filter button forward; right-click cycles it back. Sea
 
 **Auction house.** A listing holds the real item until it's bought or taken back. Listings last `auction.duration-hours`; BagelSMP's last 90 days. Expired listings leave the auction and wait in the seller's Your Items. Optional `tax-percent` is taken from the seller's share.
 
-**Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type.
+**Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can collect items or cancel. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type.
+
+**Worth tooltips.** With PacketEvents installed, hovering over an item shows `Worth: $X` at the bottom of its tooltip: what `/sell` would pay for the whole stack at your current multiplier. For a shulker box, that's its sellable contents. The line exists only in what each player's game shows. Real items never change, and players in creative mode see plain items. SMPCore's own menu buttons don't get it. Turn it off per player with the Worth Display setting.
 
 **Settings.** These change something in SMPCore:
 
@@ -77,8 +80,9 @@ Clicking cycles a sort or filter button forward; right-click cycles it back. Sea
 | Player Visibility | Off hides other players. |
 | Scoreboard | The sidebar with money, kills, deaths, playtime and team. |
 | Team Invites, Team Chat | Off refuses team invites. Team Chat on sends your chat to your team only. |
+| Worth Display | The `Worth: $X` tooltip line (needs PacketEvents). |
 
-The rest are stored so players see BagelSMP's full menu: Chat Server Messages, Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, TP Auto, Voice Chat, Hide Name, TPA Confirm Menus, Random Coords, Display Rank, TPA Requests, TPA Here Requests, Worth Display, After Duel Songs and Quiet Spawn. Other plugins can read them with `SMPCore.get().settings().on(player, Setting.X)`. To hide them from the menu, set `settings.show-preference-only: false`.
+The rest are stored so players see BagelSMP's full menu: Chat Server Messages, Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, TP Auto, Voice Chat, Hide Name, TPA Confirm Menus, Random Coords, Display Rank, TPA Requests, TPA Here Requests, After Duel Songs and Quiet Spawn. Other plugins can read them with `SMPCore.get().settings().on(player, Setting.X)`. To hide them from the menu, set `settings.show-preference-only: false`.
 
 **Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join or leave, and before a leaderboard opens. Team totals are the sums of their members' totals.
 
@@ -119,8 +123,6 @@ When the server stops, open `/sell` and delivery chests are processed, and items
 
 ## Not copied from BagelSMP
 
-- **Worth lore on items.** BagelSMP adds "Worth: $X" lore to items in your inventory. Doing that without changing the items needs packet-level work, so the Worth Display setting is only stored.
-- **Sign input.** BagelSMP asks for prices and searches on a sign. SMPCore asks in chat.
 - **Order matching from `/sell`.** DonutSMP sends `/sell` items to higher-paying orders first. SMPCore doesn't.
 - **Other systems.** Shards, duels, bounties, treats and TPA aren't included, along with their leaderboards and stats.
 
@@ -130,9 +132,17 @@ When the server stops, open `/sell` and delivery chests are processed, and items
 JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/libs/smp-core-<version>.jar
 ```
 
-`e2e/` drives a real server with two [mineflayer](https://github.com/PrismarineJS/mineflayer) bots. It checks /worth, /sell (including multipliers, shulker boxes and unsellable items), /ah (both listing routes, buying, taking back), /orders (create, deliver, collect), /settings, /pay, /team, /msg, /leaderboard, /sellhistory, and that leaving mid-menu loses nothing.
+`e2e/` drives a real server with two [mineflayer](https://github.com/PrismarineJS/mineflayer) bots. It checks:
 
-1. Start a Paper server with `online-mode=false`, `white-list=false`, and `Tester` in `ops.json`. The plugin needs a fresh `plugins/SMPCore` folder.
+- /worth, and the worth tooltip
+- /sell, including multipliers, shulker boxes and unsellable items
+- /ah: both listing routes, buying, taking back
+- /orders: create, deliver, collect, cancel
+- sign input
+- /settings, /pay, /team, /msg, /leaderboard and /sellhistory
+- that leaving mid-menu loses nothing
+
+1. Start a Paper server with `online-mode=false`, `white-list=false`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder.
 2. Run:
 
 ```sh

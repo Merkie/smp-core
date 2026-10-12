@@ -22,7 +22,9 @@ Observed on BagelSMP (Minecraft 1.21.11 protocol) on 2026-10-12, with a bot acco
 | `ᴄᴏɴꜰɪʀᴍ ᴘᴜʀᴄʜᴀꜱᴇ`, `ᴄᴏɴꜰɪʀᴍ ʟɪꜱᴛɪɴɢ`, `ᴄᴏɴꜰɪʀᴍ ᴄᴀɴᴄᴇʟ` | 3 | 11 red Cancel, 13 item, 15 lime Confirm. |
 | `ᴀᴜᴄᴛɪᴏɴ -> ʏᴏᴜʀ ɪᴛᴇᴍꜱ` | 4 | 0 map "Sell Item" (opens a hopper `ɪɴꜱᴇʀᴛ ɪᴛᴇᴍ`: 0 cancel, 2 item, 4 confirm). Listings from 1. 26 book `Listing Limit: 0/18`. |
 | `/orders` → `ᴏʀᴅᴇʀꜱ (Page x/y)` | 6 | White item name. Lore: blank, `$20M each`, `0/1 Delivered`, blank, `Click to deliver items`. 47 cauldron filter, 48 hopper sort (Most Delivered / Most Paid / Recently Listed / Most Money Per Item), 49 refresh, 50 search, 51 Your Orders, 52 next. |
-| `ᴏʀᴅᴇʀꜱ -> ʏᴏᴜʀ ᴏʀᴅᴇʀꜱ` | 6 | Gray `New Order` panes for slots 0–17. Red `Max Orders / + access only.` for 18–44. 48 sort, 49 refresh, 50 book. |
+| `ᴏʀᴅᴇʀꜱ -> ʏᴏᴜʀ ᴏʀᴅᴇʀꜱ` | 6 | Your orders first, with lore `1 requested`, blank, `$1 each`, `0/1 Delivered`, blank, `6d 23h 59m Until Order expires`. Then gray `New Order` panes up to slot 17, and red `Max Orders / + access only.` for 18–44. 48 sort, 49 refresh, 50 book. |
+| `ᴏʀᴅᴇʀꜱ -> ᴇᴅɪᴛ ᴏʀᴅᴇʀ` | 3 | Gray panes 0, 1, 2, 9, 11, 18, 19, 20 framing the order at 10. 13 red `ᴄᴀɴᴄᴇʟ` (`Click to cancel this order`), 15 chest `ᴄᴏʟʟᴇᴄᴛ` (`Click to collect items`). |
+| `ᴏʀᴅᴇʀꜱ -> ᴄᴀɴᴄᴇʟ ᴏʀᴅᴇʀ` | 3 | 10 red Cancel (`Click to return`), 13 the order, 16 lime Confirm (`Click to cancel order`). |
 | `ᴏʀᴅᴇʀꜱ -> ɴᴇᴡ ᴏʀᴅᴇʀ` | 3 | 10 cancel, 12 item (default Stone), 13 chest amount, 14 emerald price, 16 confirm `(Total: $0)`. |
 | `ᴏʀᴅᴇʀꜱ -> ꜱᴇʟᴇᴄᴛ ɪᴛᴇᴍ` | 6 | Every item A–Z, `Click to select`. 45 back, 48 sort A-Z/Z-A, 49 filter, 50 search, 53 next. |
 | `ᴏʀᴅᴇʀꜱ -> ᴅᴇʟɪᴠᴇʀ ɪᴛᴇᴍꜱ` | 4 | All free slots. |
@@ -32,6 +34,14 @@ Observed on BagelSMP (Minecraft 1.21.11 protocol) on 2026-10-12, with a bot acco
 | `ᴛᴇᴀᴍ ᴍᴏɴᴇʏ (Page x/y)` | 6 | Banners with `Money: 2.4B (#1)`, `Owner:`, `Members: 20/50`. 46 hopper sort (Kills, Money, Deaths, Mobs Killed, Blocks Placed, Blocks Broken, Playtime, Duel Wins, Duel Losses). |
 | Team page | 6 | 4 banner (`Owner`, `Created: Aug 27, 2026`, `Members`). 9–17 totals with ranks. Member heads from 18: `[Leader] name`, `Joined: date`. Gray `ᴏᴘᴇɴ ꜱʟᴏᴛ` panes after. 45 back. |
 | `/sellhistory` → `ꜱᴇʟʟ ʜɪꜱᴛᴏʀʏ (Page x/y)` | 6 | 48 sort (Most Sold, Least Sold, Most Money, Least Money, Recently Sold, Oldest Sold), 49 refresh, 50 filter. |
+
+## Signs
+
+Amount, price and search buttons open a sign that exists only for that player: an oak sign a few blocks away, reading `""`, `↑↑↑↑↑↑↑↑↑↑↑↑`, then `Amount`, `Price` or `Search`, then `""`. The answer goes on the first line. After an amount or price, the New Order menu reopens with the value filled in.
+
+## Worth tooltips
+
+Items in your inventory, in other containers, and in some menu slots get one more lore line: `Worth: ` (gray) and the stack's value (`#00FF00`), such as `Worth: $80` for 16 cooked beef.
 
 ## Messages
 
@@ -43,6 +53,9 @@ You paid knockoutjs $1.5.            knockoutjs paid you $10.5K.
 You don't have enough funds to do this.   You can not pay yourself.   This user does not exist.
 The minimum payment is $1.           That number is invalid.
 You listed Stone Sword for $999K.    You unlisted Stone Sword.
+Purchased Chainmail Chestplate from Seller!   (then back to /ah)
+You ordered 1 Stone.                 (then back to /orders)
+You cancelled the order successfully.
 You are not in a team. Use /team create (name).
 Usage: /team join (team)             Link your Discord account with /link before creating a team.
 YOU -> name: message                 name -> YOU: message
@@ -51,4 +64,4 @@ YOU -> name: message                 name -> YOU: message
 
 ## Not observed
 
-These weren't captured: the sign that BagelSMP's search buttons open, delivering to an order, buying a listing (the bot had $80), and an order that completed or expired.
+These weren't captured: delivering to an order, and an order that completed or expired.

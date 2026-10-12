@@ -38,6 +38,8 @@ class Player {
     this.bot = mineflayer.createBot({ host: HOST, port: PORT, version: VERSION, username: this.name, auth: 'offline', hideErrors: true, physicsEnabled: false })
     this.bot.on('message', (msg, position) => position !== 'game_info' && this.messages.push(msg.toString()))
     this.bot.on('windowOpen', (win) => this.windows.push(win))
+    this.signs = []
+    this.bot._client.on('open_sign_entity', (packet) => this.signs.push(packet))
     this.bot.on('kicked', (reason) => console.log(`${this.name} kicked:`, JSON.stringify(reason)))
     await new Promise((resolve, reject) => {
       this.bot.once('spawn', resolve)
@@ -50,6 +52,26 @@ class Player {
   mark() {
     this.seen = this.messages.length
     this.windowsSeen = this.windows.length
+    this.signsSeen = this.signs.length
+  }
+
+  /** Waits for the server to open a sign editor, then types text on its first line. */
+  async answerSign(text, timeout = 5000) {
+    const start = Date.now()
+    while (this.signs.length <= (this.signsSeen ?? 0)) {
+      if (Date.now() - start > timeout) throw new Error(`${this.name}: no sign opened`)
+      await sleep(100)
+    }
+    const sign = this.signs.at(-1)
+    this.mark()
+    this.bot._client.write('update_sign', { location: sign.location, isFrontText: sign.isFrontText, text1: text, text2: '', text3: '', text4: '' })
+    await sleep(500)
+  }
+
+  /** Lore of the first stack of an item in the player's own inventory. */
+  inventoryLore(name) {
+    const item = this.bot.inventory.items().find((i) => i.name === name)
+    return (item?.customLore ?? []).map(plain)
   }
 
   async say(text) {
@@ -158,6 +180,9 @@ try {
   await step('/sell pays, returns unsellable items, and grows the multiplier', async () => {
     await tester.say('/give Tester diamond 64')
     await tester.say('/give Tester bedrock 1')
+    await sleep(500)
+    assert.deepEqual(tester.inventoryLore('diamond'), ['Worth: $7.6K'], 'worth tooltip (needs PacketEvents on the server)')
+    assert.deepEqual(tester.inventoryLore('bedrock'), [], 'no worth line on unsellable items')
     await tester.say('/sell')
     await tester.expectWindow(/^ᴘʟᴀᴄᴇ ɪᴛᴇᴍꜱ ɪɴ ʜᴇʀᴇ ᴛᴏ ꜱᴇʟʟ$/)
     await tester.shiftIn('diamond')
@@ -235,7 +260,7 @@ try {
     await buyer.click(0)
     await buyer.expectWindow(/^ᴄᴏɴꜰɪʀᴍ ᴘᴜʀᴄʜᴀꜱᴇ$/)
     await buyer.click(15)
-    await buyer.expectMessage(/^You bought Diamond Sword for \$1K\.$/)
+    await buyer.expectMessage(/^Purchased Diamond Sword from Tester!$/)
     await tester.expectMessage(/^Buyer bought your Diamond Sword for \$1K\.$/)
     await sleep(500)
     assert.equal(buyer.count('diamond_sword'), 1)
@@ -254,8 +279,7 @@ try {
     await tester.expectWindow(/^ɪɴꜱᴇʀᴛ ɪᴛᴇᴍ$/)
     await tester.shiftIn('bedrock')
     await tester.click(4)
-    await tester.expectMessage(/How much do you want to sell it for\?/)
-    await tester.say('250')
+    await tester.answerSign('250')
     await tester.expectWindow(/^ᴄᴏɴꜰɪʀᴍ ʟɪꜱᴛɪɴɢ$/)
     await tester.click(15)
     await tester.expectMessage(/^You listed Bedrock for \$250\.$/)
@@ -285,22 +309,21 @@ try {
     await tester.click(12)
     await tester.expectWindow(/ꜱᴇʟᴇᴄᴛ ɪᴛᴇᴍ$/)
     await tester.click(50)
-    await tester.expectMessage(/What item are you looking for\?/)
-    await tester.say('diamond')
+    await tester.answerSign('diamond')
     await tester.expectWindow(/ꜱᴇʟᴇᴄᴛ ɪᴛᴇᴍ$/)
     assert.equal(tester.item(0).label, 'Diamond')
     await tester.click(0)
     await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
     await tester.click(13)
-    await tester.say('10')
+    await tester.answerSign('10')
     await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
     await tester.click(14)
-    await tester.say('150')
+    await tester.answerSign('150')
     await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
     assert.deepEqual(tester.item(16).lore, ['Click to confirm order', '(Total: $1.5K)'])
     await tester.click(16)
-    await tester.expectMessage(/^You ordered 10 Diamond for \$150 each\.$/)
-    await tester.expectWindow(/ʏᴏᴜʀ ᴏʀᴅᴇʀꜱ$/)
+    await tester.expectMessage(/^You ordered 10 Diamond\.$/)
+    await tester.expectWindow(/^ᴏʀᴅᴇʀꜱ \(Page 1\/1\)$/)
     assert.equal(tester.item(0).name, 'diamond')
     await tester.close()
 
@@ -323,12 +346,32 @@ try {
     await tester.click(51)
     await tester.expectWindow(/ʏᴏᴜʀ ᴏʀᴅᴇʀꜱ$/)
     await tester.click(0)
-    await tester.expectWindow(/ʏᴏᴜʀ ᴏʀᴅᴇʀ$/)
-    assert.deepEqual(tester.item(11).lore, ['10 items waiting'])
-    await tester.click(11)
+    await tester.expectWindow(/ᴇᴅɪᴛ ᴏʀᴅᴇʀ$/)
+    assert.deepEqual(tester.item(10).lore.slice(0, 4), ['10 requested', '', '$150 each', '10/10 Delivered'])
+    assert.deepEqual(tester.item(15).lore, ['Click to collect items', '10 items waiting'])
+    await tester.click(15)
     await tester.expectWindow(/ʏᴏᴜʀ ᴏʀᴅᴇʀꜱ$/)
     assert.equal(tester.item(0).label, 'New Order', 'the collected, completed order is gone')
     assert.equal(tester.count('diamond'), 10)
+
+    // A second order, cancelled for a refund
+    await tester.click(0)
+    await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
+    await tester.click(14)
+    await tester.answerSign('2')
+    await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
+    await tester.click(16)
+    await tester.expectMessage(/^You ordered 1 Stone\.$/)
+    await tester.expectWindow(/^ᴏʀᴅᴇʀꜱ/)
+    await tester.click(51)
+    await tester.expectWindow(/ʏᴏᴜʀ ᴏʀᴅᴇʀꜱ$/)
+    assert.match(tester.item(0).lore.at(-1), /^6d 23h 59m Until Order expires$/)
+    await tester.click(0)
+    await tester.expectWindow(/ᴇᴅɪᴛ ᴏʀᴅᴇʀ$/)
+    await tester.click(13)
+    await tester.expectWindow(/ᴄᴀɴᴄᴇʟ ᴏʀᴅᴇʀ$/)
+    await tester.click(16)
+    await tester.expectMessage(/^You cancelled the order successfully\.$/)
     await tester.close()
     await tester.say('/bal')
     await tester.expectMessage(/^You have \$32,200\.00\.$/)
@@ -432,7 +475,9 @@ try {
     await tester.expectWindow(/^ɪɴꜱᴇʀᴛ ɪᴛᴇᴍ$/)
     await tester.shiftIn('bedrock')
     await tester.click(4)
-    await tester.expectMessage(/How much do you want to sell it for\?/)
+    const start = Date.now()
+    while (tester.signs.length <= tester.signsSeen && Date.now() - start < 5000) await sleep(100)
+    assert.ok(tester.signs.length > tester.signsSeen, 'price sign opened')
     assert.equal(tester.count('bedrock'), 0)
     await rejoin()
     assert.equal(tester.count('bedrock'), 1, 'the item waiting for a price came back')

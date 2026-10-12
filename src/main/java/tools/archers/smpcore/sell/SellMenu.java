@@ -35,6 +35,7 @@ public final class SellMenu extends Menu {
         SellService.Sale sale = SMPCore.get().sell().sell(player, items);
         Items.give(player, sale.kept());
         if (sale.total() > 0) {
+            player.updateInventory(); // worth tooltips follow a new multiplier
             player.sendMessage(Text.of("+" + Money.brief(sale.total()), Text.MONEY));
             SMPCore.get().effects().hotbar(player, Text.of("Sold " + sale.count() + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
         }

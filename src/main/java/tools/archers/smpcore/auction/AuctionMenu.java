@@ -66,8 +66,7 @@ public final class AuctionMenu extends Menu {
                 new AuctionMenu(player, new View(0, view.sort(), view.group(), null)).open(player);
                 return;
             }
-            close(player);
-            SMPCore.get().prompt().ask(player, "What are you looking for?", text -> open(player, text));
+            SMPCore.get().prompt().ask(player, "Search", text -> open(player, text), () -> open(player, ""));
         });
         button(51, Icon.of(Material.CHEST).name("Your Items").lore("Click to view the items you have listed.").build(), e -> new YourListingsMenu(player).open(player));
         if (start + Buttons.PAGE_SIZE < listings.size()) button(53, Buttons.next(), e -> new AuctionMenu(player, view.with(view.page() + 1), listings).open(player));

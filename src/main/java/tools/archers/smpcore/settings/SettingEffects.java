@@ -69,6 +69,7 @@ public final class SettingEffects implements Listener {
                 }
             }
             case SCOREBOARD -> SMPCore.get().sidebar().update(player);
+            case WORTH_DISPLAY -> SMPCore.later(player::updateInventory);
             default -> {}
         }
     }
