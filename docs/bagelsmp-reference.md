@@ -40,6 +40,25 @@ Observed on BagelSMP (Minecraft 1.21.11 protocol) on 2026-10-12, with a bot acco
 | `/rtp` → `ʀᴀɴᴅᴏᴍ ᴛᴇʟᴇᴘᴏʀᴛ` | 3 | 11 Overworld (grass block), 13 Nether (netherrack), 15 End (end stone). Lore: `Click to randomly teleport`, blank, `Players (907)`, `NA East (290ms)`. `/rtp overworld\|nether\|end` skips the menu. |
 | `/afk` → `ᴀꜰᴋ ᴀʀᴇᴀꜱ (Page x/y)` | 6 | AFK zones (`ᴀꜰᴋ 1`, `119/200`). Arriving shows the title `ᴀꜰᴋ` (`#A500F8`) over `Earn one shard per minute`. |
 
+## Sidebar
+
+Title: `Bagel SMP` in bold, each letter a step from `#FFB347` to `#FFCC33`. Score numbers are hidden. The lines are built from team prefixes:
+
+```text
+                                        (blank)
+$ Money 100K          $ bold #00FF00, value #00FF00
+🍭 Treats 100         #FF6A00 (Halloween event)
+★ Shards 47           #A503FC
+🗡 Kills 0            #FF0000
+☠ Deaths 0            #FC7703
+⌛ Keyall 18m 22s     #00A6FF (time to the next key-all)
+⌚ Playtime 2h 36m     #FFDD00
+                        (24 spaces, which set the width)
+NA East (41ms)        gray, ping #FFB347
+```
+
+Labels are white; each icon and value share the line's color.
+
 ## Signs
 
 Amount, price and search buttons open a sign that exists only for that player: an oak sign a few blocks away, reading `""`, `↑↑↑↑↑↑↑↑↑↑↑↑`, then `Amount`, `Price` or `Search`, then `""`. The answer goes on the first line. After an amount or price, the New Order menu reopens with the value filled in.

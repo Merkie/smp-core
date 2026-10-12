@@ -62,6 +62,22 @@ public final class Text {
         return line;
     }
 
+    /** Each letter a step further from one color to the other, as in BagelSMP's sidebar title. */
+    public static Component gradient(String text, TextColor from, TextColor to) {
+        Component line = Component.empty().decoration(TextDecoration.ITALIC, false);
+        int[] points = text.codePoints().toArray();
+        for (int i = 0; i < points.length; i++) {
+            double t = points.length == 1 ? 0 : (double) i / (points.length - 1);
+            TextColor color = TextColor.color(mix(from.red(), to.red(), t), mix(from.green(), to.green(), t), mix(from.blue(), to.blue(), t));
+            line = line.append(Component.text(Character.toString(points[i]), color));
+        }
+        return line;
+    }
+
+    private static int mix(int from, int to, double t) {
+        return (int) Math.round(from + (to - from) * t);
+    }
+
     public static Component error(String text) {
         return Component.text(text, RED);
     }

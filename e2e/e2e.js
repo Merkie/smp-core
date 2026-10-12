@@ -42,6 +42,8 @@ class Player {
     this.signs = []
     this.bot._client.on('open_sign_entity', (packet) => this.signs.push(packet))
     this.sidebarAt = null
+    this.scores = {}
+    this.bot._client.on('scoreboard_score', (packet) => (this.scores[packet.itemName] = { value: packet.value, name: simple(packet.display_name) }))
     this.bot._client.on('scoreboard_display_objective', (packet) => packet.position === 1 && (this.sidebarAt ??= Date.now()))
     this.bot._client.on('declare_commands', (packet) => (this.commands = packet.nodes.map((n) => n.extraNodeData?.name).filter(Boolean)))
     this.bot.on('kicked', (reason) => console.log(`${this.name} kicked:`, JSON.stringify(reason)))
@@ -116,6 +118,11 @@ class Player {
     const it = this.bot.currentWindow?.slots[slot]
     if (!it) return null
     return { name: it.name, count: it.count, label: plain(it.customName), lore: (it.customLore ?? []).map(plain), rawName: JSON.stringify(simple(it.customName)) }
+  }
+
+  /** The sidebar's lines, top first, as text and as raw JSON (for colors). */
+  sidebar() {
+    return Object.values(this.scores).sort((a, b) => b.value - a.value).map((s) => ({ text: plain(s.name), raw: JSON.stringify(s.name) }))
   }
 
   async waitFor(check, what, timeout = 5000) {
@@ -580,6 +587,15 @@ try {
     await tester.close()
     await sleep(2500)
     assert.equal(plain(tester.bot.scoreboard?.sidebar?.title), 'ArcherSMP', 'sidebar title')
+    const lines = tester.sidebar()
+    // mineflayer's NBT reader garbles characters outside the BMP, so the 🗡 arrives as replacement characters
+    const text = (l) => l.text.replace(/\uFFFD+/g, '🗡')
+    assert.deepEqual(lines.slice(0, 5).map(text), ['', '$ Money 30.2K', '★ Shards 0', '🗡 Kills 0', '☠ Deaths 0'])
+    assert.match(lines[5].text, /^⌚ Playtime \d+m$/)
+    assert.equal(lines[6].text, ' '.repeat(24))
+    assert.match(lines[7].text, /^play\.example\.net \(\d+ms\)$/)
+    assert.match(lines[2].raw, /#a503fc/i, 'each line has its own color')
+    assert.match(lines[3].raw, /#ff0000/i)
   })
 
   await step('/smp setworth and /smp plus', async () => {

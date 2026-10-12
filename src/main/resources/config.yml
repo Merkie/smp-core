@@ -46,6 +46,7 @@ settings:
 
 sidebar:
   enabled: true
+  # Your server address, shown at the bottom with the player's ping: play.example.net (41ms)
   footer: play.example.net
 
 rtp:

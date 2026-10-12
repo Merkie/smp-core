@@ -100,7 +100,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | Phantom Spawning | Off (the default) stops phantoms spawning for you. |
 | Night Vision | Permanent night vision. |
 | Player Visibility | Off hides other players. |
-| Scoreboard | The sidebar with money, kills, deaths, playtime and team. |
+| Scoreboard | BagelSMP's sidebar: the server name fading from the theme color to the second color, then money, shards, kills, deaths and playtime, each with its own icon and color. Your server address and ping are at the bottom. |
 | Team Invites, Team Chat | Off refuses team invites. Team Chat on sends your chat to your team only. |
 | Worth Display | The `Worth: $X` tooltip line (needs PacketEvents). |
 | Display Rank (+) | A `+` before your name in chat. It keeps any chat format another plugin sets. |
@@ -138,7 +138,7 @@ orders: { duration-hours: 168, max-amount: 10000, order-limit: 18, plus-order-li
 teams: { max-members: 50, friendly-fire: false }
 pay: { minimum: 1 }
 settings: { show-preference-only: true }
-sidebar: { enabled: true, footer: play.example.net }   # titled with the server name
+sidebar: { enabled: true, footer: play.example.net }   # footer: your address, shown with the player's ping
 rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
 spawners: { silk-touch: true }
@@ -154,8 +154,9 @@ When the server stops, open `/sell` and delivery chests are processed, and items
 
 - **Order matching from `/sell`.** DonutSMP sends `/sell` items to higher-paying orders first. SMPCore doesn't.
 - **AFK zones.** BagelSMP has several numbered AFK zones with a 200-player cap each. SMPCore has one AFK area.
-- **Crates.** The Shard Shop's keys need a crate plugin.
-- **Other systems.** Duels, bounties, treats and TPA aren't included, along with their leaderboards and stats.
+- **Crates.** The Shard Shop's keys need a crate plugin, and the sidebar has no Keyall countdown.
+- **Treats.** BagelSMP's Halloween currency (and its sidebar line) isn't included.
+- **Other systems.** Duels, bounties and TPA aren't included, along with their leaderboards and stats.
 
 ## Development
 

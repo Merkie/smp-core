@@ -98,7 +98,7 @@ public final class SetupMenu extends Menu {
             save(player);
         }, () -> new SetupMenu(player).open(player)));
         boolean sidebar = config.getBoolean("sidebar.enabled");
-        button(20, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, kills, deaths, playtime", "and team on the right"), e -> {
+        button(20, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, shards, kills, deaths", "and playtime on the right"), e -> {
             config.set("sidebar.enabled", !sidebar);
             save(player);
         });

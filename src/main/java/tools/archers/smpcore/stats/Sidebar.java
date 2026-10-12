@@ -7,6 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -18,11 +19,18 @@ import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.settings.Setting;
-import tools.archers.smpcore.teams.Team;
-import tools.archers.smpcore.teams.Teams;
 
-/** The sidebar, titled with the server name: money, kills, deaths, playtime and team, for players with the Scoreboard setting on. */
+/**
+ * BagelSMP's sidebar, for players with the Scoreboard setting on: the server name in a gradient,
+ * then money, shards, kills, deaths and playtime, each with its own icon color, and the server
+ * address with the player's ping at the bottom.
+ */
 public final class Sidebar {
+    private static final TextColor SHARDS = TextColor.color(0xA503FC);
+    private static final TextColor KILLS = TextColor.color(0xFF0000);
+    private static final TextColor DEATHS = TextColor.color(0xFC7703);
+    private static final TextColor PLAYTIME = TextColor.color(0xFFDD00);
+
     private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
 
     public void update(Player player) {
@@ -42,24 +50,30 @@ public final class Sidebar {
         }
         if (player.getScoreboard() != board) player.setScoreboard(board);
         Objective objective = board.getObjective("smpcore");
-        objective.displayName(SMPCore.get().brand().title().decorate(TextDecoration.BOLD));
+        objective.displayName(SMPCore.get().brand().sidebarTitle());
         Stats.PlayerStats stats = SMPCore.get().stats().of(player.getUniqueId()).orElse(null);
         if (stats == null) return;
-        Team team = SMPCore.get().teams().teamOf(player.getUniqueId());
+        String footer = SMPCore.get().getConfig().getString("sidebar.footer", "");
+        // BagelSMP's lines: a colored icon, the label in white, the value in the icon's color
         List<Component> lines = List.of(
             Component.empty(),
-            Text.of("$ ", Text.MONEY, "Money ", Text.WHITE, Money.number(SMPCore.get().accounts().balance(player.getUniqueId()) / 100), Text.MONEY),
-            Text.of("⚔ ", Text.RED, "Kills ", Text.WHITE, Money.number(stats.kills()), Text.accent()),
-            Text.of("☠ ", Text.NAME, "Deaths ", Text.WHITE, Money.number(stats.deaths()), Text.accent()),
-            Text.of("⌚ ", Text.accent(), "Playtime ", Text.WHITE, Text.duration(Duration.ofSeconds(stats.playtime())), Text.accent()),
-            Text.of("⚑ ", Text.GRAY, "Team ", Text.WHITE, team == null ? "None" : Teams.display(team), Text.accent()),
-            Component.empty(),
-            Text.of(SMPCore.get().getConfig().getString("sidebar.footer", ""), Text.GRAY));
+            Component.empty().append(Component.text("$ ", Text.MONEY, TextDecoration.BOLD)) // only the $ is bold
+                .append(Text.of("Money ", Text.WHITE, Money.number(SMPCore.get().accounts().balance(player.getUniqueId()) / 100), Text.MONEY)),
+            line("★", SHARDS, "Shards", Money.number(SMPCore.get().shards().balance(player.getUniqueId()))),
+            line("🗡", KILLS, "Kills", Money.number(stats.kills())),
+            line("☠", DEATHS, "Deaths", Money.number(stats.deaths())),
+            line("⌚", PLAYTIME, "Playtime", Text.duration(Duration.ofSeconds(stats.playtime()))),
+            Text.of(" ".repeat(24), Text.WHITE), // sets the sidebar's width, as on BagelSMP
+            Text.of((footer.isBlank() ? "Ping" : footer) + " (", Text.GRAY, player.getPing() + "ms", Text.NAME, ")", Text.GRAY));
         for (int i = 0; i < lines.size(); i++) {
             var score = objective.getScore("line" + i);
             score.setScore(lines.size() - i);
             score.customName(lines.get(i));
         }
+    }
+
+    private static Component line(String icon, TextColor color, String label, String value) {
+        return Text.of(icon + " ", color, label + " ", Text.WHITE, value, color);
     }
 
     public void remove(Player player) {

@@ -4,6 +4,7 @@ import java.util.Locale;
 import java.util.Optional;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 
@@ -85,6 +86,11 @@ public record Brand(String name, Color theme, Color second) {
     /** "ArcherSMP" in the brand colors. */
     public Component title() {
         return named() ? Text.of(name, theme.text, "SMP", second.text) : Text.of("SMP", theme.text);
+    }
+
+    /** The sidebar title: "ArcherSMP" in bold, fading from the theme color to the second color, like BagelSMP's. */
+    public Component sidebarTitle() {
+        return Text.gradient(named() ? plainTitle() : "SMP", theme.text, second.text).decorate(TextDecoration.BOLD);
     }
 
     public String plainTitle() {
