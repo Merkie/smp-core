@@ -1,0 +1,232 @@
+package tools.archers.smpcore.orders;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import tools.archers.smpcore.Database;
+import tools.archers.smpcore.Items;
+import tools.archers.smpcore.Money;
+import tools.archers.smpcore.SMPCore;
+import tools.archers.smpcore.Text;
+import tools.archers.smpcore.catalog.Catalog;
+import tools.archers.smpcore.economy.Accounts;
+import tools.archers.smpcore.settings.Setting;
+
+public final class Orders {
+    /** Something a player can order: any survival item, plus each enchanted book and potion in the catalog. */
+    public record Orderable(String key, ItemStack icon, String name) {}
+
+    private static final Set<String> UNORDERABLE = Set.of("AIR", "BARRIER", "LIGHT", "STRUCTURE_BLOCK", "STRUCTURE_VOID", "JIGSAW",
+        "DEBUG_STICK", "KNOWLEDGE_BOOK", "BEDROCK", "COMMAND_BLOCK_MINECART", "TEST_BLOCK", "TEST_INSTANCE_BLOCK", "END_PORTAL_FRAME",
+        "PETRIFIED_OAK_SLAB", "REINFORCED_DEEPSLATE", "BUNDLE", "FILLED_MAP", "WRITTEN_BOOK", "PLAYER_HEAD",
+        "ENCHANTED_BOOK", "POTION", "SPLASH_POTION", "LINGERING_POTION", "TIPPED_ARROW");
+
+    private final Database db;
+    private final Accounts accounts;
+    private final Map<Long, Order> orders = new LinkedHashMap<>();
+    private List<Orderable> orderables;
+
+    public Orders(Database db, Accounts accounts) {
+        this.db = db;
+        this.accounts = accounts;
+        for (Order order : db.query("SELECT id, owner, owner_name, item, amount, delivered, price, created, expires, open, stored FROM orders ORDER BY id",
+            r -> new Order(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), r.getString(4), r.getInt(5), r.getInt(6),
+                r.getLong(7), r.getLong(8), r.getLong(9), r.getInt(10) == 1, Order.unpack(r.getBytes(11))))) {
+            orders.put(order.id, order);
+        }
+    }
+
+    public List<Orderable> orderables() {
+        if (orderables != null) return orderables;
+        Catalog catalog = SMPCore.get().catalog();
+        Map<String, Orderable> all = new LinkedHashMap<>();
+        for (Material material : Material.values()) {
+            String name = material.name();
+            if (name.startsWith("LEGACY_") || !material.isItem() || UNORDERABLE.contains(name) || name.endsWith("_SPAWN_EGG") || name.contains("COMMAND_BLOCK")) continue;
+            ItemStack icon = new ItemStack(material);
+            all.put(Catalog.key(icon), new Orderable(Catalog.key(icon), icon, Catalog.name(icon)));
+        }
+        for (Catalog.Entry entry : catalog.entries()) {
+            if (entry.key().contains("[")) all.put(entry.key(), new Orderable(entry.key(), entry.icon(), entry.name()));
+        }
+        orderables = all.values().stream().sorted(Comparator.comparing(o -> o.name().toLowerCase(Locale.ROOT))).toList();
+        return orderables;
+    }
+
+    /** Rebuilds the orderable list next time, after prices.yml is reloaded. */
+    public void forgetOrderables() {
+        orderables = null;
+    }
+
+    public Optional<Orderable> orderable(String key) {
+        return orderables().stream().filter(o -> o.key().equals(key)).findFirst();
+    }
+
+    public ItemStack icon(Order order) {
+        return orderable(order.item).map(o -> o.icon().clone()).orElseGet(() -> new ItemStack(Material.BARRIER));
+    }
+
+    public String name(Order order) {
+        return orderable(order.item).map(Orderable::name).orElse(order.item);
+    }
+
+    /** Orders others can deliver to. */
+    public List<Order> open() {
+        long now = System.currentTimeMillis();
+        return orders.values().stream().filter(o -> o.open && o.expires > now && o.remaining() > 0).toList();
+    }
+
+    public List<Order> of(UUID owner) {
+        return orders.values().stream().filter(o -> o.owner.equals(owner)).toList();
+    }
+
+    public Optional<Order> get(long id) {
+        return Optional.ofNullable(orders.get(id));
+    }
+
+    public int limit(Player player) {
+        return SMPCore.get().getConfig().getInt(player.hasPermission("smpcore.plus") ? "orders.plus-order-limit" : "orders.order-limit");
+    }
+
+    /** Creates an order, taking amount * price from the owner now. Null if they can't afford it. */
+    public Order create(Player owner, Orderable item, int amount, long price) {
+        long total;
+        try {
+            total = Math.multiplyExact(price, amount);
+        } catch (ArithmeticException e) {
+            return null;
+        }
+        long now = System.currentTimeMillis();
+        long expires = now + Duration.ofHours(SMPCore.get().getConfig().getLong("orders.duration-hours")).toMillis();
+        long[] id = {-1};
+        db.transaction(() -> {
+            if (!accounts.withdraw(owner.getUniqueId(), total)) return;
+            id[0] = db.insert("INSERT INTO orders (owner, owner_name, item, amount, delivered, price, created, expires, open, stored) VALUES (?, ?, ?, ?, 0, ?, ?, ?, 1, ?)",
+                owner.getUniqueId(), owner.getName(), item.key(), amount, price, now, expires, Order.pack(List.of()));
+        });
+        if (id[0] < 0) return null;
+        Order order = new Order(id[0], owner.getUniqueId(), owner.getName(), item.key(), amount, 0, price, now, expires, true, new ArrayList<>());
+        orders.put(order.id, order);
+        return order;
+    }
+
+    /**
+     * Delivers matching items to an order, up to what it still needs, and pays the deliverer.
+     * Returns the items that weren't taken.
+     */
+    public List<ItemStack> deliver(Player deliverer, Order order, List<ItemStack> items) {
+        List<ItemStack> kept = new ArrayList<>();
+        if (!order.open || order.expires <= System.currentTimeMillis() || order.owner.equals(deliverer.getUniqueId())) {
+            kept.addAll(items);
+            return kept;
+        }
+        int taken = 0;
+        for (ItemStack item : items) {
+            int take = Catalog.key(item).equals(order.item) ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
+            if (take > 0) {
+                ItemStack part = item.clone();
+                part.setAmount(take);
+                store(order.stored, part);
+                taken += take;
+            }
+            if (take < item.getAmount()) kept.add(item.clone().subtract(take));
+        }
+        if (taken == 0) return kept;
+        order.delivered += taken;
+        if (order.remaining() == 0) order.open = false;
+        long pay = order.price * taken;
+        int count = taken;
+        db.transaction(() -> {
+            accounts.deposit(deliverer.getUniqueId(), pay);
+            accounts.addSpent(order.owner, pay);
+            save(order);
+        });
+        String name = name(order);
+        deliverer.sendMessage(Text.of("+" + Money.brief(pay), Text.MONEY));
+        SMPCore.get().effects().hotbar(deliverer, Text.of("Delivered " + count + " " + name + " for ", Text.GRAY, Money.brief(pay), Text.MONEY));
+        SMPCore.get().effects().alert(order.owner, Setting.ORDER_ALERTS,
+            Text.of(deliverer.getName(), Text.NAME, " delivered " + count + " " + name + " to your order.", Text.GRAY));
+        if (!order.open) SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS,
+            Text.of("Your order for " + order.amount + " " + name + " is complete. Collect it in ", Text.GRAY, "/orders", Text.ACCENT, ".", Text.GRAY));
+        return kept;
+    }
+
+    /** Gives the owner as many waiting items as fit; deletes the order once it's closed and empty. */
+    public void collect(Player owner, Order order) {
+        List<ItemStack> rest = new ArrayList<>();
+        for (ItemStack item : order.stored) {
+            int fit = Math.min(item.getAmount(), Items.room(owner, item));
+            if (fit > 0) {
+                ItemStack part = item.clone();
+                part.setAmount(fit);
+                owner.getInventory().addItem(part);
+            }
+            if (fit < item.getAmount()) rest.add(item.clone().subtract(fit));
+        }
+        if (!rest.isEmpty()) owner.sendMessage(Text.error("Your inventory is full. The rest is still waiting in this order."));
+        order.stored.clear();
+        order.stored.addAll(rest);
+        if (!order.open && order.stored.isEmpty()) delete(order);
+        else save(order);
+    }
+
+    /** Closes an open order and refunds what hasn't been delivered. */
+    public void cancel(Order order) {
+        if (!order.open) return;
+        long refund = order.price * order.remaining();
+        order.open = false;
+        db.transaction(() -> {
+            accounts.deposit(order.owner, refund);
+            save(order);
+        });
+        if (order.stored.isEmpty()) delete(order);
+    }
+
+    /** Closes expired orders with a refund. Runs every minute. */
+    public void expire() {
+        long now = System.currentTimeMillis();
+        for (Order order : List.copyOf(orders.values())) {
+            if (!order.open || order.expires > now) continue;
+            long refund = order.price * order.remaining();
+            cancel(order);
+            SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS, Text.of("Your order for " + name(order) + " expired. ", Text.GRAY,
+                Money.brief(refund), Text.MONEY, " was refunded.", Text.GRAY));
+        }
+    }
+
+    private void save(Order order) {
+        db.update("UPDATE orders SET delivered = ?, open = ?, stored = ? WHERE id = ?", order.delivered, order.open ? 1 : 0, Order.pack(order.stored), order.id);
+    }
+
+    private void delete(Order order) {
+        db.update("DELETE FROM orders WHERE id = ?", order.id);
+        orders.remove(order.id);
+    }
+
+    /** Merges item into a list of stacks. */
+    private static void store(List<ItemStack> stacks, ItemStack item) {
+        for (ItemStack stack : stacks) {
+            if (item.getAmount() == 0) return;
+            if (!stack.isSimilar(item)) continue;
+            int move = Math.min(item.getAmount(), stack.getMaxStackSize() - stack.getAmount());
+            stack.add(move);
+            item.subtract(move);
+        }
+        while (item.getAmount() > 0) {
+            ItemStack part = item.clone();
+            part.setAmount(Math.min(item.getAmount(), item.getMaxStackSize()));
+            stacks.add(part);
+            item.subtract(part.getAmount());
+        }
+    }
+}

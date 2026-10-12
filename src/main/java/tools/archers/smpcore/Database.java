@@ -1,0 +1,143 @@
+package tools.archers.smpcore;
+
+import java.io.File;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * One SQLite connection, used only from the server thread. Every change is written through
+ * immediately, so money and items survive a crash.
+ */
+public final class Database implements AutoCloseable {
+    private static final String[] SCHEMA = {
+        """
+        CREATE TABLE IF NOT EXISTS players (
+          uuid TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          balance INTEGER NOT NULL DEFAULT 0,
+          first_join INTEGER NOT NULL,
+          last_seen INTEGER NOT NULL,
+          playtime INTEGER NOT NULL DEFAULT 0,
+          kills INTEGER NOT NULL DEFAULT 0,
+          deaths INTEGER NOT NULL DEFAULT 0,
+          mobs_killed INTEGER NOT NULL DEFAULT 0,
+          blocks_placed INTEGER NOT NULL DEFAULT 0,
+          blocks_broken INTEGER NOT NULL DEFAULT 0,
+          money_sold INTEGER NOT NULL DEFAULT 0,
+          money_spent INTEGER NOT NULL DEFAULT 0
+        )""",
+        "CREATE INDEX IF NOT EXISTS players_name ON players (name COLLATE NOCASE)",
+        "CREATE TABLE IF NOT EXISTS settings (uuid TEXT NOT NULL, setting TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY (uuid, setting))",
+        "CREATE TABLE IF NOT EXISTS sell_progress (uuid TEXT NOT NULL, category TEXT NOT NULL, earned INTEGER NOT NULL, PRIMARY KEY (uuid, category))",
+        """
+        CREATE TABLE IF NOT EXISTS sell_history (
+          uuid TEXT NOT NULL, item TEXT NOT NULL, amount INTEGER NOT NULL, money INTEGER NOT NULL,
+          first_sold INTEGER NOT NULL, last_sold INTEGER NOT NULL, PRIMARY KEY (uuid, item)
+        )""",
+        """
+        CREATE TABLE IF NOT EXISTS listings (
+          id INTEGER PRIMARY KEY, seller TEXT NOT NULL, seller_name TEXT NOT NULL, item BLOB NOT NULL,
+          price INTEGER NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL
+        )""",
+        """
+        CREATE TABLE IF NOT EXISTS orders (
+          id INTEGER PRIMARY KEY, owner TEXT NOT NULL, owner_name TEXT NOT NULL, item TEXT NOT NULL,
+          amount INTEGER NOT NULL, delivered INTEGER NOT NULL, price INTEGER NOT NULL, created INTEGER NOT NULL,
+          expires INTEGER NOT NULL, open INTEGER NOT NULL, stored BLOB NOT NULL
+        )""",
+        "CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, owner TEXT NOT NULL, created INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS team_members (uuid TEXT PRIMARY KEY, team INTEGER NOT NULL REFERENCES teams (id) ON DELETE CASCADE, joined INTEGER NOT NULL)",
+    };
+
+    private final Connection connection;
+
+    public Database(File file) throws SQLException {
+        connection = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA journal_mode = WAL");
+            statement.execute("PRAGMA synchronous = NORMAL");
+            statement.execute("PRAGMA foreign_keys = ON");
+            for (String sql : SCHEMA) statement.execute(sql);
+        }
+    }
+
+    @FunctionalInterface
+    public interface Row<T> {
+        T read(ResultSet row) throws SQLException;
+    }
+
+    public int update(String sql, Object... args) {
+        try (PreparedStatement statement = prepare(sql, args)) {
+            return statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(sql, e);
+        }
+    }
+
+    /** Runs an INSERT and returns the new row's id. */
+    public long insert(String sql, Object... args) {
+        try (PreparedStatement statement = prepare(sql, args)) {
+            statement.executeUpdate();
+            try (ResultSet keys = statement.getGeneratedKeys()) {
+                keys.next();
+                return keys.getLong(1);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(sql, e);
+        }
+    }
+
+    public <T> List<T> query(String sql, Row<T> row, Object... args) {
+        try (PreparedStatement statement = prepare(sql, args); ResultSet results = statement.executeQuery()) {
+            List<T> list = new ArrayList<>();
+            while (results.next()) list.add(row.read(results));
+            return list;
+        } catch (SQLException e) {
+            throw new IllegalStateException(sql, e);
+        }
+    }
+
+    public <T> Optional<T> first(String sql, Row<T> row, Object... args) {
+        return query(sql, row, args).stream().findFirst();
+    }
+
+    public long number(String sql, Object... args) {
+        return first(sql, r -> r.getLong(1), args).orElse(0L);
+    }
+
+    /** Runs body in one transaction: all of its writes happen, or none do. */
+    public void transaction(Runnable body) {
+        try {
+            connection.setAutoCommit(false);
+            try {
+                body.run();
+                connection.commit();
+            } catch (RuntimeException e) {
+                connection.rollback();
+                throw e;
+            } finally {
+                connection.setAutoCommit(true);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private PreparedStatement prepare(String sql, Object... args) throws SQLException {
+        PreparedStatement statement = connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS);
+        for (int i = 0; i < args.length; i++) statement.setObject(i + 1, args[i] instanceof java.util.UUID id ? id.toString() : args[i]);
+        return statement;
+    }
+
+    @Override
+    public void close() throws SQLException {
+        connection.close();
+    }
+}

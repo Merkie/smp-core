@@ -1,0 +1,58 @@
+package tools.archers.smpcore.menu;
+
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.inventory.InventoryAction;
+import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.inventory.ItemStack;
+
+public final class MenuListener implements Listener {
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onClick(InventoryClickEvent event) {
+        if (!(event.getView().getTopInventory().getHolder(false) instanceof Menu menu)) return;
+        int slot = event.getRawSlot();
+        boolean inMenu = slot >= 0 && slot < event.getView().getTopInventory().getSize();
+        // Double-click collecting could pull menu icons onto the cursor
+        if (event.getAction() == InventoryAction.COLLECT_TO_CURSOR) {
+            event.setCancelled(true);
+            return;
+        }
+        if (inMenu) {
+            if (menu.isStorage(slot)) return;
+            event.setCancelled(true);
+            menu.clicked(event);
+            return;
+        }
+        // The player's own inventory: normal clicks are fine, but shift-clicking would push items into
+        // whatever menu slot the server picks, so store them in the menu's storage slots by hand
+        if (event.isShiftClick()) {
+            event.setCancelled(true);
+            ItemStack item = event.getCurrentItem();
+            if (item == null || item.isEmpty()) return;
+            event.setCurrentItem(menu.store(item.clone()));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onDrag(InventoryDragEvent event) {
+        if (!(event.getView().getTopInventory().getHolder(false) instanceof Menu menu)) return;
+        int size = event.getView().getTopInventory().getSize();
+        for (int slot : event.getRawSlots()) {
+            if (slot < size && !menu.isStorage(slot)) {
+                event.setCancelled(true);
+                return;
+            }
+        }
+    }
+
+    @EventHandler
+    public void onClose(InventoryCloseEvent event) {
+        if (event.getInventory().getHolder(false) instanceof Menu menu && event.getPlayer() instanceof Player player) {
+            menu.closed(player);
+        }
+    }
+}

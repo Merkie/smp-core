@@ -1,0 +1,44 @@
+package tools.archers.smpcore.settings;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.entity.Player;
+import tools.archers.smpcore.SMPCore;
+import tools.archers.smpcore.Text;
+import tools.archers.smpcore.menu.Icon;
+import tools.archers.smpcore.menu.Menu;
+
+/** /settings: one toggle per slot. A click flips it in place. */
+public final class SettingsMenu extends Menu {
+    private final Player player;
+    private final List<Setting> shown = new ArrayList<>();
+
+    public SettingsMenu(Player player) {
+        super(4, Text.smallCaps("Settings"));
+        this.player = player;
+        boolean all = SMPCore.get().getConfig().getBoolean("settings.show-preference-only", true);
+        for (Setting setting : Setting.values()) if (all || setting.works) shown.add(setting);
+        for (int slot = 0; slot < shown.size(); slot++) draw(slot);
+    }
+
+    private void draw(int slot) {
+        Setting setting = shown.get(slot);
+        Settings settings = SMPCore.get().settings();
+        boolean on = settings.on(player, setting);
+        Icon icon = Icon.of(setting.icon).name(setting.label)
+            .lore(Text.of("Currently: ", Text.WHITE).append(Component.text(on ? "ON" : "OFF", on ? Text.ON : Text.OFF).decorate(TextDecoration.BOLD)));
+        for (String line : setting.description) icon.lore(Text.of(line, Text.GRAY));
+        if (setting.plusOnly) icon.lore(Component.empty(), Text.of("+", Text.NAME, " access only.", Text.GRAY));
+        button(slot, icon.build(), event -> {
+            if (setting.plusOnly && !player.hasPermission(Settings.PLUS_PERMISSION)) {
+                player.sendMessage(Text.error("That setting is for + players only."));
+                return;
+            }
+            settings.set(player.getUniqueId(), setting, !on);
+            SMPCore.get().effects().apply(player, setting);
+            draw(slot);
+        });
+    }
+}

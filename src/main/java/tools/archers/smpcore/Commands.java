@@ -1,0 +1,363 @@
+package tools.archers.smpcore;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.Sound;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.jetbrains.annotations.NotNull;
+import tools.archers.smpcore.auction.AuctionMenu;
+import tools.archers.smpcore.auction.YourListingsMenu;
+import tools.archers.smpcore.catalog.Catalog;
+import tools.archers.smpcore.catalog.Group;
+import tools.archers.smpcore.catalog.SellCategory;
+import tools.archers.smpcore.economy.Accounts;
+import tools.archers.smpcore.menu.ConfirmMenu;
+import tools.archers.smpcore.menu.Icon;
+import tools.archers.smpcore.orders.OrdersMenu;
+import tools.archers.smpcore.sell.ProgressMenu;
+import tools.archers.smpcore.sell.SellHistoryMenu;
+import tools.archers.smpcore.sell.SellMenu;
+import tools.archers.smpcore.sell.SellMultiMenu;
+import tools.archers.smpcore.sell.WorthMenu;
+import tools.archers.smpcore.settings.Setting;
+import tools.archers.smpcore.settings.SettingsMenu;
+import tools.archers.smpcore.stats.Board;
+import tools.archers.smpcore.stats.LeaderboardMenu;
+import tools.archers.smpcore.stats.LeaderboardsMenu;
+import tools.archers.smpcore.teams.Team;
+import tools.archers.smpcore.teams.TeamLeaderboardMenu;
+import tools.archers.smpcore.teams.TeamMenu;
+import tools.archers.smpcore.teams.Teams;
+
+/** Every command in plugin.yml. */
+public final class Commands implements TabExecutor {
+    private static final List<String> TEAM_COMMANDS = List.of("create", "info", "invite", "join", "leave", "kick", "transfer", "disband", "chat", "leaderboard");
+
+    private final SMPCore plugin;
+    private final Map<UUID, UUID> lastMessaged = new ConcurrentHashMap<>();
+
+    public Commands(SMPCore plugin) {
+        this.plugin = plugin;
+    }
+
+    @Override
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
+        String name = command.getName();
+        switch (name) {
+            case "balance" -> balance(sender, args);
+            case "pay" -> pay(sender, args);
+            case "eco" -> eco(sender, args);
+            case "smpcore" -> {
+                plugin.reload();
+                sender.sendMessage(Text.of("SMPCore reloaded: " + plugin.catalog().entries().size() + " prices.", Text.MONEY));
+            }
+            case "msg" -> message(sender, args);
+            case "reply" -> reply(sender, args);
+            default -> {
+                if (!(sender instanceof Player player)) {
+                    sender.sendMessage(Text.error("Only players can use this."));
+                    return true;
+                }
+                playerCommand(player, name, args);
+            }
+        }
+        return true;
+    }
+
+    private void playerCommand(Player player, String name, String[] args) {
+        String rest = String.join(" ", args);
+        switch (name) {
+            case "sell" -> {
+                if (args.length > 0 && args[0].equalsIgnoreCase("multi")) new SellMultiMenu(player).open(player);
+                else if (args.length > 0 && args[0].equalsIgnoreCase("history")) new SellHistoryMenu(player, new SellHistoryMenu.View(0, 0, Group.ALL)).open(player);
+                else new SellMenu(player).open(player);
+            }
+            case "sellmulti" -> {
+                Optional<SellCategory> category = args.length > 0 ? SellCategory.parse(args[0]) : Optional.empty();
+                if (category.isPresent()) new ProgressMenu(player, category.get()).open(player);
+                else new SellMultiMenu(player).open(player);
+            }
+            case "sellhistory" -> new SellHistoryMenu(player, new SellHistoryMenu.View(0, 0, Group.ALL)).open(player);
+            case "worth" -> worth(player, rest);
+            case "ah" -> {
+                if (args.length >= 1 && args[0].equalsIgnoreCase("sell")) {
+                    if (args.length < 2) player.sendMessage(Text.error("Usage: /ah sell (price)"));
+                    else YourListingsMenu.sellHeld(player, args[1]);
+                } else {
+                    AuctionMenu.open(player, args.length == 0 ? null : rest);
+                }
+            }
+            case "orders" -> OrdersMenu.open(player, args.length == 0 ? null : rest);
+            case "settings" -> new SettingsMenu(player).open(player);
+            case "team" -> team(player, args);
+            case "leaderboard" -> {
+                if (args.length == 0) new LeaderboardsMenu(player).open(player);
+                else if (args[0].equalsIgnoreCase("teams")) new TeamLeaderboardMenu(player, 1, 0).open(player);
+                else Board.parse(args[0]).ifPresentOrElse(board -> new LeaderboardMenu(player, board, 0).open(player),
+                    () -> player.sendMessage(Text.error("Unknown leaderboard.")));
+            }
+            case "baltop" -> new LeaderboardMenu(player, Board.MONEY, 0).open(player);
+            case "nightvision" -> {
+                boolean on = !plugin.settings().on(player, Setting.NIGHT_VISION);
+                plugin.settings().set(player.getUniqueId(), Setting.NIGHT_VISION, on);
+                plugin.effects().apply(player, Setting.NIGHT_VISION);
+                player.sendMessage(Text.of(Text.smallCaps("Night vision is now "), Text.NAME, Text.smallCaps(on ? "on" : "off"), on ? Text.ON : Text.OFF));
+            }
+            default -> player.sendMessage(Text.error("Unknown command."));
+        }
+    }
+
+    private void worth(Player player, String query) {
+        if (query.isBlank()) {
+            new WorthMenu(player, new WorthMenu.View(0, 0, Group.ALL)).open(player);
+            return;
+        }
+        ItemStack item;
+        if (query.equalsIgnoreCase("hand")) {
+            item = player.getInventory().getItemInMainHand();
+            if (item.isEmpty()) {
+                player.sendMessage(Text.error("Hold the item you want to check."));
+                return;
+            }
+        } else {
+            Optional<Catalog.Entry> entry = plugin.catalog().find(query);
+            if (entry.isEmpty()) {
+                player.sendMessage(Text.error("That item can't be sold."));
+                return;
+            }
+            item = entry.get().icon();
+        }
+        long each = plugin.catalog().price(item);
+        if (each == 0) {
+            player.sendMessage(Text.error("That item can't be sold."));
+            return;
+        }
+        player.sendMessage(Text.of(item.getAmount() + " " + Catalog.name(item), Text.NAME, " is worth ", Text.GRAY,
+            Money.brief(each * item.getAmount()), Text.MONEY, ".", Text.GRAY));
+    }
+
+    private void balance(CommandSender sender, String[] args) {
+        if (args.length == 0 && sender instanceof Player player) {
+            sender.sendMessage(Text.of("You have ", Text.GRAY, Money.full(plugin.accounts().balance(player.getUniqueId())), Text.MONEY, ".", Text.GRAY));
+            return;
+        }
+        if (args.length == 0) {
+            sender.sendMessage(Text.error("Usage: /bal (player)"));
+            return;
+        }
+        plugin.accounts().find(args[0]).ifPresentOrElse(account -> sender.sendMessage(Text.of(account.name(), Text.NAME, " has ", Text.GRAY,
+            Money.full(plugin.accounts().balance(account.uuid())), Text.MONEY, ".", Text.GRAY)), () -> sender.sendMessage(Text.error("This user does not exist.")));
+    }
+
+    private void pay(CommandSender sender, String[] args) {
+        if (!(sender instanceof Player player)) {
+            sender.sendMessage(Text.error("Only players can pay. Use /eco give."));
+            return;
+        }
+        if (args.length < 2) {
+            player.sendMessage(Text.error("Usage: /pay (player) (amount)"));
+            return;
+        }
+        Optional<Accounts.Account> target = plugin.accounts().find(args[0]);
+        long amount = Money.parse(args[1]);
+        long minimum = Money.parse(plugin.getConfig().getString("pay.minimum", "1"));
+        if (target.isEmpty()) player.sendMessage(Text.error("This user does not exist."));
+        else if (target.get().uuid().equals(player.getUniqueId())) player.sendMessage(Text.error("You can not pay yourself."));
+        else if (args[1].trim().startsWith("-") || (amount >= 0 && amount < minimum)) player.sendMessage(Text.error("The minimum payment is " + Money.brief(minimum) + "."));
+        else if (amount < 0) player.sendMessage(Text.error("That number is invalid."));
+        else if (!plugin.settings().on(target.get().uuid(), Setting.PAYMENTS)) player.sendMessage(Text.error(target.get().name() + " has payments turned off."));
+        else {
+            boolean[] paid = new boolean[1];
+            plugin.database().transaction(() -> {
+                paid[0] = plugin.accounts().withdraw(player.getUniqueId(), amount);
+                if (paid[0]) plugin.accounts().deposit(target.get().uuid(), amount);
+            });
+            if (!paid[0]) {
+                player.sendMessage(Text.error("You don't have enough funds to do this."));
+                return;
+            }
+            player.sendMessage(Text.of("You paid ", Text.GRAY, target.get().name() + " ", Text.NAME, Money.brief(amount), Text.MONEY, ".", Text.GRAY));
+            plugin.effects().alert(target.get().uuid(), Setting.PAY_ALERTS,
+                Text.of(player.getName(), Text.NAME, " paid you ", Text.GRAY, Money.brief(amount), Text.MONEY, ".", Text.GRAY));
+        }
+    }
+
+    private void eco(CommandSender sender, String[] args) {
+        if (args.length < 3 || !List.of("give", "take", "set").contains(args[0].toLowerCase(Locale.ROOT))) {
+            sender.sendMessage(Text.error("Usage: /eco give|take|set (player) (amount)"));
+            return;
+        }
+        Optional<Accounts.Account> target = plugin.accounts().find(args[1]);
+        long amount = Money.parse(args[2]);
+        if (target.isEmpty()) {
+            sender.sendMessage(Text.error("This user does not exist."));
+            return;
+        }
+        if (amount < 0) {
+            sender.sendMessage(Text.error("That number is invalid."));
+            return;
+        }
+        UUID uuid = target.get().uuid();
+        switch (args[0].toLowerCase(Locale.ROOT)) {
+            case "give" -> plugin.accounts().deposit(uuid, amount);
+            case "take" -> plugin.accounts().set(uuid, Math.max(0, plugin.accounts().balance(uuid) - amount));
+            default -> plugin.accounts().set(uuid, amount);
+        }
+        sender.sendMessage(Text.of(target.get().name(), Text.NAME, " now has ", Text.GRAY, Money.full(plugin.accounts().balance(uuid)), Text.MONEY, ".", Text.GRAY));
+    }
+
+    private void message(CommandSender sender, String[] args) {
+        if (args.length < 2) {
+            sender.sendMessage(Text.error("Usage: /msg (player) (message)"));
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[0]);
+        if (target == null) {
+            sender.sendMessage(Text.error("That player isn't online."));
+            return;
+        }
+        deliver(sender, target, String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+    }
+
+    private void reply(CommandSender sender, String[] args) {
+        UUID last = sender instanceof Player player ? lastMessaged.get(player.getUniqueId()) : null;
+        Player target = last == null ? null : Bukkit.getPlayer(last);
+        if (target == null) sender.sendMessage(Text.error("You have nobody to reply to."));
+        else if (args.length == 0) sender.sendMessage(Text.error("Usage: /r (message)"));
+        else deliver(sender, target, String.join(" ", args));
+    }
+
+    // BagelSMP's format: "YOU -> name: message" for the sender, "name -> YOU: message" for the receiver
+    private void deliver(CommandSender sender, Player target, String message) {
+        if (sender == target) {
+            sender.sendMessage(Text.error("You can't message yourself."));
+            return;
+        }
+        if (!plugin.settings().on(target, Setting.PRIVATE_MESSAGES)) {
+            sender.sendMessage(Text.error(target.getName() + " has private messages turned off."));
+            return;
+        }
+        if (sender instanceof Player player && !plugin.settings().on(player, Setting.PRIVATE_MESSAGES)) {
+            sender.sendMessage(Text.error("Turn on private messages in /settings first."));
+            return;
+        }
+        sender.sendMessage(Text.of("YOU", Text.NAME, " -> ", Text.GRAY, target.getName(), Text.NAME, ": ", Text.GRAY, message, Text.WHITE));
+        target.sendMessage(Text.of(sender.getName(), Text.NAME, " -> ", Text.GRAY, "YOU", Text.NAME, ": ", Text.GRAY, message, Text.WHITE));
+        if (plugin.settings().on(target, Setting.SOUND_NOTIFICATIONS)) target.playSound(target, Sound.BLOCK_NOTE_BLOCK_PLING, 0.6f, 1.6f);
+        if (sender instanceof Player player) {
+            lastMessaged.put(player.getUniqueId(), target.getUniqueId());
+            lastMessaged.put(target.getUniqueId(), player.getUniqueId());
+        }
+    }
+
+    private void team(Player player, String[] args) {
+        Teams teams = plugin.teams();
+        String sub = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
+        String arg = args.length > 1 ? args[1] : null;
+        switch (sub) {
+            case "create" -> {
+                if (arg == null) player.sendMessage(Text.error("Usage: /team create (name)"));
+                else teams.create(player, arg);
+            }
+            case "info" -> {
+                Team team = arg == null ? teams.teamOf(player.getUniqueId()) : teams.named(arg).orElse(null);
+                if (team != null) new TeamMenu(player, team).open(player);
+                else if (arg == null) player.sendMessage(Text.of("You are not in a team. Use ", Text.GRAY, "/team create (name)", Text.ACCENT, ".", Text.GRAY));
+                else player.sendMessage(Text.error("That team doesn't exist."));
+            }
+            case "invite" -> {
+                if (arg == null) player.sendMessage(Text.error("Usage: /team invite (player)"));
+                else teams.invite(player, arg);
+            }
+            case "join" -> {
+                if (arg == null) player.sendMessage(Text.error("Usage: /team join (team)"));
+                else teams.join(player, arg);
+            }
+            case "leave" -> teams.leave(player);
+            case "kick" -> {
+                if (arg == null) player.sendMessage(Text.error("Usage: /team kick (player)"));
+                else teams.kick(player, arg);
+            }
+            case "transfer" -> {
+                if (arg == null) player.sendMessage(Text.error("Usage: /team transfer (player)"));
+                else teams.transfer(player, arg);
+            }
+            case "disband" -> {
+                Team team = teams.teamOf(player.getUniqueId());
+                if (team == null || !team.owner().equals(player.getUniqueId())) {
+                    player.sendMessage(Text.error("Only the team leader can do that."));
+                    return;
+                }
+                new ConfirmMenu("Disband Team", Icon.of(Material.WHITE_BANNER)
+                    .name(Teams.display(team)).lore("Everyone will be removed", "from the team.").build(), "Click to keep the team", "Click to disband it")
+                    .onConfirm(teams::disband)
+                    .open(player);
+            }
+            case "chat" -> {
+                if (args.length > 1) {
+                    teams.chat(player, String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
+                    return;
+                }
+                boolean on = !plugin.settings().on(player, Setting.TEAM_CHAT);
+                plugin.settings().set(player.getUniqueId(), Setting.TEAM_CHAT, on);
+                player.sendMessage(Text.of(Text.smallCaps("Team chat is now "), Text.NAME, Text.smallCaps(on ? "on" : "off"), on ? Text.ON : Text.OFF));
+            }
+            case "leaderboard", "top" -> new TeamLeaderboardMenu(player, 1, 0).open(player);
+            default -> player.sendMessage(Component.text("Team commands: /team " + String.join(", ", TEAM_COMMANDS), Text.GRAY));
+        }
+    }
+
+    @Override
+    public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
+        String last = args.length == 0 ? "" : args[args.length - 1];
+        List<String> options = switch (command.getName()) {
+            case "worth" -> {
+                String typed = String.join(" ", args).toLowerCase(Locale.ROOT);
+                List<String> names = new ArrayList<>(List.of("hand"));
+                names.addAll(plugin.catalog().names());
+                // Complete the whole name, but hand the client only the words after what's already typed
+                int done = typed.lastIndexOf(' ') + 1;
+                yield names.stream().filter(n -> n.toLowerCase(Locale.ROOT).startsWith(typed)).map(n -> n.substring(done)).limit(200).toList();
+            }
+            case "sell" -> args.length == 1 ? List.of("multi", "history") : List.of();
+            case "sellmulti" -> args.length == 1 ? Arrays.stream(SellCategory.values()).map(SellCategory::shortName).toList() : List.of();
+            case "ah" -> args.length == 1 ? List.of("sell") : List.of();
+            case "leaderboard" -> {
+                List<String> boards = new ArrayList<>(Arrays.stream(Board.values()).map(Board::id).toList());
+                boards.add("teams");
+                yield args.length == 1 ? boards : List.of();
+            }
+            case "team" -> {
+                if (args.length == 1) yield TEAM_COMMANDS;
+                if (args.length != 2) yield List.of();
+                yield switch (args[0].toLowerCase(Locale.ROOT)) {
+                    case "join", "info" -> plugin.teams().all().stream().map(Team::name).toList();
+                    case "invite" -> null;
+                    case "kick", "transfer" -> sender instanceof Player p && plugin.teams().teamOf(p.getUniqueId()) instanceof Team t
+                        ? plugin.teams().memberNames(t) : List.of();
+                    default -> List.of();
+                };
+            }
+            case "eco" -> args.length == 1 ? List.of("give", "take", "set") : args.length == 2 ? null : List.of();
+            case "pay", "balance" -> args.length == 1 ? null : List.of();
+            case "msg" -> args.length == 1 ? null : List.of();
+            default -> List.of();
+        };
+        if (options == null) return null;
+        String prefix = command.getName().equals("worth") ? "" : last.toLowerCase(Locale.ROOT);
+        return options.stream().filter(o -> o.toLowerCase(Locale.ROOT).startsWith(prefix)).toList();
+    }
+}

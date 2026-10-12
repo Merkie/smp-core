@@ -1,0 +1,76 @@
+package tools.archers.smpcore.menu;
+
+import java.util.ArrayList;
+import java.util.List;
+import net.kyori.adventure.text.Component;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemFlag;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+import tools.archers.smpcore.Text;
+
+/** Builds menu items: Icon.of(Material.ANVIL).name("Refresh").lore("Click to refresh").build(). */
+public final class Icon {
+    private final ItemStack item;
+    private final List<Component> lore = new ArrayList<>();
+
+    private Icon(ItemStack item) {
+        this.item = item;
+        List<Component> existing = item.getItemMeta() == null ? null : item.getItemMeta().lore();
+        if (existing != null) lore.addAll(existing);
+    }
+
+    public static Icon of(Material material) {
+        return new Icon(new ItemStack(material));
+    }
+
+    /** Starts from a copy of an existing item, keeping its lore. */
+    public static Icon of(ItemStack item) {
+        return new Icon(item.clone());
+    }
+
+    /** A small-caps name in the accent color, as BagelSMP names its buttons. */
+    public Icon name(String text) {
+        return name(Text.of(Text.smallCaps(text), Text.ACCENT));
+    }
+
+    public Icon name(Component name) {
+        item.editMeta(meta -> meta.displayName(name));
+        return this;
+    }
+
+    /** Lore lines in white. */
+    public Icon lore(String... lines) {
+        for (String line : lines) lore.add(Text.of(line, Text.WHITE));
+        return this;
+    }
+
+    public Icon lore(Component... lines) {
+        lore.addAll(List.of(lines));
+        return this;
+    }
+
+    public Icon lore(List<Component> lines) {
+        lore.addAll(lines);
+        return this;
+    }
+
+    public Icon amount(int amount) {
+        item.setAmount(Math.max(1, Math.min(amount, item.getMaxStackSize())));
+        return this;
+    }
+
+    public ItemStack build() {
+        item.editMeta(this::finish);
+        return item;
+    }
+
+    private void finish(ItemMeta meta) {
+        meta.lore(lore.isEmpty() ? null : lore);
+        meta.addItemFlags(ItemFlag.HIDE_ATTRIBUTES);
+    }
+
+    public static ItemStack filler(Material pane) {
+        return of(pane).name(Component.text(" ")).build();
+    }
+}

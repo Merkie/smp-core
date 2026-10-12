@@ -1,0 +1,135 @@
+package tools.archers.smpcore.auction;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import tools.archers.smpcore.Database;
+import tools.archers.smpcore.Items;
+import tools.archers.smpcore.Money;
+import tools.archers.smpcore.SMPCore;
+import tools.archers.smpcore.Text;
+import tools.archers.smpcore.catalog.Catalog;
+import tools.archers.smpcore.economy.Accounts;
+import tools.archers.smpcore.settings.Setting;
+
+/**
+ * Player listings. Each listing holds the real item until it is bought, taken back, or (after it
+ * expires) reclaimed from "Your Items".
+ */
+public final class AuctionHouse {
+    public record Listing(long id, UUID seller, String sellerName, ItemStack item, long price, long created, long expires) {
+        public boolean expired(long now) {
+            return now >= expires;
+        }
+
+        public ItemStack item() {
+            return item.clone();
+        }
+    }
+
+    public enum Result { OK, GONE, OWN, FUNDS, FULL }
+
+    private final Database db;
+    private final Accounts accounts;
+    private final Map<Long, Listing> listings = new LinkedHashMap<>();
+
+    public AuctionHouse(Database db, Accounts accounts) {
+        this.db = db;
+        this.accounts = accounts;
+        for (Listing listing : db.query("SELECT id, seller, seller_name, item, price, created, expires FROM listings ORDER BY id",
+            r -> new Listing(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), ItemStack.deserializeBytes(r.getBytes(4)),
+                r.getLong(5), r.getLong(6), r.getLong(7)))) {
+            listings.put(listing.id(), listing);
+        }
+    }
+
+    public List<Listing> active() {
+        long now = System.currentTimeMillis();
+        return listings.values().stream().filter(l -> !l.expired(now)).toList();
+    }
+
+    public List<Listing> of(UUID seller) {
+        return listings.values().stream().filter(l -> l.seller().equals(seller)).toList();
+    }
+
+    public Optional<Listing> get(long id) {
+        return Optional.ofNullable(listings.get(id));
+    }
+
+    public int limit(Player player) {
+        return SMPCore.get().getConfig().getInt(player.hasPermission("smpcore.plus") ? "auction.plus-listing-limit" : "auction.listing-limit");
+    }
+
+    public long duration() {
+        return Duration.ofHours(SMPCore.get().getConfig().getLong("auction.duration-hours")).toMillis();
+    }
+
+    public Listing list(Player seller, ItemStack item, long price) {
+        long now = System.currentTimeMillis();
+        long expires = now + duration();
+        long id = db.insert("INSERT INTO listings (seller, seller_name, item, price, created, expires) VALUES (?, ?, ?, ?, ?, ?)",
+            seller.getUniqueId(), seller.getName(), item.serializeAsBytes(), price, now, expires);
+        Listing listing = new Listing(id, seller.getUniqueId(), seller.getName(), item.clone(), price, now, expires);
+        listings.put(id, listing);
+        seller.sendMessage(Text.of("You listed ", Text.GRAY, describe(item), Text.NAME, " for ", Text.GRAY, Money.brief(price), Text.MONEY, ".", Text.GRAY));
+        return listing;
+    }
+
+    /** Buys a listing: money moves (less the configured tax), the buyer gets the item, the seller an alert. */
+    public Result buy(Player buyer, long id) {
+        Listing listing = listings.get(id);
+        if (listing == null || listing.expired(System.currentTimeMillis())) return Result.GONE;
+        if (listing.seller().equals(buyer.getUniqueId())) return Result.OWN;
+        if (Items.room(buyer, listing.item()) < listing.item().getAmount()) return Result.FULL;
+        double tax = SMPCore.get().getConfig().getDouble("auction.tax-percent") / 100.0;
+        long toSeller = listing.price() - (long) Math.floor(listing.price() * tax);
+        boolean[] paid = new boolean[1];
+        db.transaction(() -> {
+            if (!accounts.withdraw(buyer.getUniqueId(), listing.price())) return;
+            accounts.addSpent(buyer.getUniqueId(), listing.price());
+            accounts.deposit(listing.seller(), toSeller);
+            db.update("DELETE FROM listings WHERE id = ?", id);
+            paid[0] = true;
+        });
+        if (!paid[0]) return Result.FUNDS;
+        listings.remove(id);
+        Items.give(buyer, listing.item());
+        buyer.sendMessage(Text.of("You bought ", Text.GRAY, describe(listing.item()), Text.NAME, " for ", Text.GRAY, Money.brief(listing.price()), Text.MONEY, ".", Text.GRAY));
+        SMPCore.get().effects().alert(listing.seller(), Setting.AUCTION_ALERTS, Text.of(buyer.getName(), Text.NAME, " bought your ", Text.GRAY,
+            describe(listing.item()), Text.NAME, " for ", Text.GRAY, Money.brief(toSeller), Text.MONEY, ".", Text.GRAY));
+        return Result.OK;
+    }
+
+    /** The seller takes a listing back (active or expired). */
+    public boolean takeBack(Player seller, long id) {
+        Listing listing = listings.get(id);
+        if (listing == null || !listing.seller().equals(seller.getUniqueId())) return false;
+        db.update("DELETE FROM listings WHERE id = ?", id);
+        listings.remove(id);
+        Items.give(seller, listing.item());
+        seller.sendMessage(Text.of("You unlisted ", Text.GRAY, describe(listing.item()), Text.NAME, ".", Text.GRAY));
+        return true;
+    }
+
+    /** "Stone Sword", or "16x Cooked Beef". */
+    public static String describe(ItemStack item) {
+        return (item.getAmount() > 1 ? item.getAmount() + "x " : "") + Catalog.name(item);
+    }
+
+    public static List<Listing> sorted(List<Listing> list, int sort) {
+        List<Listing> copy = new ArrayList<>(list);
+        switch (sort) {
+            case 0 -> copy.sort((a, b) -> Long.compare(b.created(), a.created()));
+            case 1 -> copy.sort((a, b) -> Long.compare(a.created(), b.created()));
+            case 2 -> copy.sort((a, b) -> Long.compare(b.price(), a.price()));
+            default -> copy.sort((a, b) -> a.price() != b.price() ? Long.compare(a.price(), b.price()) : Long.compare(a.created(), b.created()));
+        }
+        return copy;
+    }
+}

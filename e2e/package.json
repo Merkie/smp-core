@@ -1,0 +1,12 @@
+{
+  "name": "smp-core-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Drives a local Paper server running SMPCore with two mineflayer bots",
+  "scripts": {
+    "test": "node e2e.js"
+  },
+  "dependencies": {
+    "mineflayer": "^4.39.0"
+  }
+}

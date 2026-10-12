@@ -1,0 +1,40 @@
+# Amounts accept 1500, 1.5k, 2m, 1b, 1t.
+starting-balance: 0
+
+sell-multiplier:
+  # Each threshold reached (money earned selling that category, in dollars) adds one step.
+  step: 0.1
+  thresholds: [25000, 150000, 500000, 1000000, 5000000, 25000000, 250000000, 550000000, 850000000, 1000000000,
+               2000000000, 4000000000, 8000000000, 10000000000, 20000000000, 40000000000, 80000000000,
+               160000000000, 320000000000, 640000000000]
+
+auction:
+  # BagelSMP listings show "Time Left: 89d 23h" when new.
+  duration-hours: 2160
+  tax-percent: 0
+  min-price: 1
+  max-price: 1t
+  listing-limit: 18
+  plus-listing-limit: 45
+
+orders:
+  duration-hours: 168
+  max-amount: 10000
+  order-limit: 18
+  plus-order-limit: 45
+
+teams:
+  max-members: 50
+  friendly-fire: false
+
+pay:
+  minimum: 1
+
+settings:
+  # false hides toggles SMPCore only stores (TPA, duels, particles...) for other plugins to read.
+  show-preference-only: true
+
+sidebar:
+  enabled: true
+  title: SMP
+  footer: play.example.net
