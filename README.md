@@ -54,7 +54,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 | Command | What it does |
 | --- | --- |
-| `/smp setup` | The setup menu. The first time, it asks for the server's name on a sign, then the theme color, then the second color. Type `Archer` (or `ArcherSMP`) and the server is ArcherSMP: Archer in the theme color, SMP in the second. The + rank becomes Archer+. The theme color also colors menu buttons. The menu also sets the `/rtp` radius, center and cooldown, Nether and End RTP, the AFK area, the starting balance and the sidebar, and reloads the files. |
+| `/smp setup` | The setup menu. The first time, it asks for the server's name on a sign, then the theme color, then the second color. Type `Archer` (or `ArcherSMP`) and the server is ArcherSMP: Archer in the theme color, SMP in the second. The + rank becomes Archer+. The theme color also colors menu buttons. The menu also turns the sidebar on or off and sets its bottom line, the starting balance, the `/rtp` radius, center and cooldown, Nether and End RTP and the AFK area. It can also reload the files. The sidebar's bottom line is typed in chat, so it can be any length, with `&` color codes (`&b`, `&l`, `&#FF8800`). |
 | `/smp setworth <item\|hand> <price> [category]` | Sets a sell price in `prices.yml` and reloads it: `/smp setworth stone 10`. `0` makes an item worth nothing. An item that wasn't sellable before goes in the blocks category unless you name one (crops, ores, mob, natural, fish, armor, enchanted, potions, blocks). |
 | `/smp plus give\|remove <player>`, `/smp plus list` | Gives or takes the + rank. It works offline and lasts until removed. |
 | `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
@@ -138,7 +138,7 @@ orders: { duration-hours: 168, max-amount: 10000, order-limit: 18, plus-order-li
 teams: { max-members: 50, friendly-fire: false }
 pay: { minimum: 1 }
 settings: { show-preference-only: true }
-sidebar: { enabled: true, footer: play.example.net }   # footer: your address, shown with the player's ping
+sidebar: { enabled: true, footer: play.example.net }   # footer: any text (& color codes work), shown with the player's ping
 rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
 spawners: { silk-touch: true }

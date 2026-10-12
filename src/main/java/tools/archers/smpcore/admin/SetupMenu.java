@@ -17,12 +17,13 @@ import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
+import tools.archers.smpcore.stats.Sidebar;
 import tools.archers.smpcore.world.AfkArea;
 
 /**
- * /smp setup: the server's name and colors on the left, random teleport and the AFK area on the
- * right, starting balance and sidebar below. Before the server has a name, it runs as a wizard:
- * name, then theme color, then second color, then this menu.
+ * /smp setup. Left: the server's name and colors, then the sidebar and starting balance. Right:
+ * random teleport and the AFK area. Reload at the bottom. Before the server has a name, it runs as
+ * a wizard: name, then theme color, then second color, then this menu.
  */
 public final class SetupMenu extends Menu {
     public static void start(Player player) {
@@ -48,7 +49,7 @@ public final class SetupMenu extends Menu {
     }
 
     public SetupMenu(Player player) {
-        super(3, Text.smallCaps("SMP Setup"));
+        super(4, Text.smallCaps("SMP Setup"));
         SMPCore plugin = SMPCore.get();
         var config = plugin.getConfig();
         Brand brand = plugin.brand();
@@ -87,8 +88,23 @@ public final class SetupMenu extends Menu {
             .lore("Click to change").build(),
             e -> askNumber(player, "Seconds", n -> n >= 0 && n <= 86_400, "Type a number of seconds from 0 to 86,400.", n -> config.set("rtp.cooldown-seconds", n)));
 
+        boolean sidebar = config.getBoolean("sidebar.enabled");
+        button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, shards, kills, deaths", "and playtime on the right"), e -> {
+            config.set("sidebar.enabled", !sidebar);
+            save(player);
+        });
+        button(20, Icon.of(Material.OAK_SIGN).name("Sidebar Text")
+            .lore(Text.of("Currently: ", Text.WHITE).append(Sidebar.footer()))
+            .lore(Text.of("The bottom line of the sidebar,", Text.GRAY), Text.of("before your ping. Any text, with", Text.GRAY),
+                Text.of("& color codes: &b, &l, &#FF8800", Text.GRAY), Component.empty())
+            .lore("Click to change").build(), e -> plugin.chatPrompt().ask(player, Text.of("Type the sidebar's bottom line, such as your server address.", Text.accent()), typed -> {
+            config.set("sidebar.footer", typed);
+            plugin.saveConfig();
+            player.sendMessage(Text.of("The sidebar now ends with ", Text.GRAY).append(Sidebar.footer()).append(Text.of(".", Text.GRAY)));
+            new SetupMenu(player).open(player);
+        }, () -> new SetupMenu(player).open(player)));
         long starting = Money.parse(config.getString("starting-balance", "0"));
-        button(19, Icon.of(Material.EMERALD).name("Starting Balance")
+        button(21, Icon.of(Material.EMERALD).name("Starting Balance")
             .lore(Text.of("Currently: ", Text.WHITE, Money.brief(Math.max(0, starting)), Text.MONEY))
             .lore(Text.of("What new players start with", Text.GRAY), Component.empty())
             .lore("Click to change").build(), e -> plugin.prompt().ask(player, "Amount", typed -> {
@@ -97,22 +113,6 @@ public final class SetupMenu extends Menu {
             else config.set("starting-balance", BigDecimal.valueOf(cents, 2).stripTrailingZeros().toPlainString());
             save(player);
         }, () -> new SetupMenu(player).open(player)));
-        boolean sidebar = config.getBoolean("sidebar.enabled");
-        button(20, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, shards, kills, deaths", "and playtime on the right"), e -> {
-            config.set("sidebar.enabled", !sidebar);
-            save(player);
-        });
-        AfkArea afk = plugin.afk();
-        Icon afkIcon = Icon.of(Material.AMETHYST_BLOCK).name("AFK Area");
-        afkIcon.lore(afk.spot().map(spot -> Text.of("Currently: ", Text.WHITE).append(AfkArea.describe(spot))).orElse(current("Not set")));
-        long perMinute = config.getLong("afk.shards-per-minute");
-        afkIcon.lore(Text.of("Players within " + config.getInt("afk.radius") + " blocks earn", Text.GRAY),
-            Text.of(perMinute + (perMinute == 1 ? " shard" : " shards") + " a minute (/afk)", Text.GRAY), Component.empty());
-        afkIcon.lore("Click to set it where you stand", "Right-click to remove it");
-        button(21, afkIcon.build(), e -> {
-            afk.set(e.isRightClick() ? null : player.getLocation());
-            new SetupMenu(player).open(player);
-        });
 
         boolean nether = config.getBoolean("rtp.nether");
         button(23, toggle(Material.NETHERRACK, "Nether RTP", nether, "/rtp nether"), e -> {
@@ -124,7 +124,19 @@ public final class SetupMenu extends Menu {
             config.set("rtp.end", !end);
             save(player);
         });
-        button(25, Icon.of(Material.ANVIL).name("Reload")
+        AfkArea afk = plugin.afk();
+        Icon afkIcon = Icon.of(Material.AMETHYST_BLOCK).name("AFK Area");
+        afkIcon.lore(afk.spot().map(spot -> Text.of("Currently: ", Text.WHITE).append(AfkArea.describe(spot))).orElse(current("Not set")));
+        long perMinute = config.getLong("afk.shards-per-minute");
+        afkIcon.lore(Text.of("Players within " + config.getInt("afk.radius") + " blocks earn", Text.GRAY),
+            Text.of(perMinute + (perMinute == 1 ? " shard" : " shards") + " a minute (/afk)", Text.GRAY), Component.empty());
+        afkIcon.lore("Click to set it where you stand", "Right-click to remove it");
+        button(25, afkIcon.build(), e -> {
+            afk.set(e.isRightClick() ? null : player.getLocation());
+            new SetupMenu(player).open(player);
+        });
+
+        button(31, Icon.of(Material.ANVIL).name("Reload")
             .lore(Text.of("Re-reads config.yml, prices.yml", Text.GRAY), Text.of("and shop.yml", Text.GRAY), Component.empty())
             .lore("Click to reload").build(), e -> {
             plugin.reload();

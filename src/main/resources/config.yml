@@ -46,7 +46,8 @@ settings:
 
 sidebar:
   enabled: true
-  # Your server address, shown at the bottom with the player's ping: play.example.net (41ms)
+  # The sidebar's bottom line, shown with the player's ping: play.example.net (41ms). Any text, with
+  # & color codes (&b, &l, &#FF8800). Set it in game with /smp setup.
   footer: play.example.net
 
 rtp:

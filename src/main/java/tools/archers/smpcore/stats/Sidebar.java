@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.scoreboard.Criteria;
@@ -22,14 +23,15 @@ import tools.archers.smpcore.settings.Setting;
 
 /**
  * BagelSMP's sidebar, for players with the Scoreboard setting on: the server name in a gradient,
- * then money, shards, kills, deaths and playtime, each with its own icon color, and the server
- * address with the player's ping at the bottom.
+ * then money, shards, kills, deaths and playtime, each with its own icon color, and the server's
+ * own text (its address, by default) with the player's ping at the bottom.
  */
 public final class Sidebar {
     private static final TextColor SHARDS = TextColor.color(0xA503FC);
     private static final TextColor KILLS = TextColor.color(0xFF0000);
     private static final TextColor DEATHS = TextColor.color(0xFC7703);
     private static final TextColor PLAYTIME = TextColor.color(0xFFDD00);
+    private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder().character('&').hexColors().build();
 
     private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
 
@@ -53,7 +55,6 @@ public final class Sidebar {
         objective.displayName(SMPCore.get().brand().sidebarTitle());
         Stats.PlayerStats stats = SMPCore.get().stats().of(player.getUniqueId()).orElse(null);
         if (stats == null) return;
-        String footer = SMPCore.get().getConfig().getString("sidebar.footer", "");
         // BagelSMP's lines: a colored icon, the label in white, the value in the icon's color
         List<Component> lines = List.of(
             Component.empty(),
@@ -64,12 +65,21 @@ public final class Sidebar {
             line("☠", DEATHS, "Deaths", Money.number(stats.deaths())),
             line("⌚", PLAYTIME, "Playtime", Text.duration(Duration.ofSeconds(stats.playtime()))),
             Text.of(" ".repeat(24), Text.WHITE), // sets the sidebar's width, as on BagelSMP
-            Text.of((footer.isBlank() ? "Ping" : footer) + " (", Text.GRAY, player.getPing() + "ms", Text.NAME, ")", Text.GRAY));
+            footer().append(Text.of(" (", Text.GRAY, player.getPing() + "ms", Text.NAME, ")", Text.GRAY)));
         for (int i = 0; i < lines.size(); i++) {
             var score = objective.getScore("line" + i);
             score.setScore(lines.size() - i);
             score.customName(lines.get(i));
         }
+    }
+
+    /**
+     * sidebar.footer, the bottom line before the ping: gray unless it has & color codes ("&b", "&l",
+     * "&#FF8800"). "Ping" when it's empty.
+     */
+    public static Component footer() {
+        String text = SMPCore.get().getConfig().getString("sidebar.footer", "");
+        return Component.text("", Text.GRAY).append(text.isBlank() ? Component.text("Ping") : LEGACY.deserialize(text));
     }
 
     private static Component line(String icon, TextColor color, String label, String value) {
