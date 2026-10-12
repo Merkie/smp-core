@@ -35,7 +35,7 @@ public enum Setting {
         "This setting spoofs your coordinates", "preventing leaks and block rotation."),
     NIGHT_VISION(Material.NETHER_STAR, "Night Vision", false, false, true),
     PHANTOM_SPAWNING(Material.PHANTOM_MEMBRANE, "Phantom Spawning", false, false, true),
-    DISPLAY_RANK(Material.ORANGE_CANDLE, "Display Rank", true, true, false),
+    DISPLAY_RANK(Material.ORANGE_CANDLE, "Display Rank", true, true, true),
     AUCTION_QUICK_SELL(Material.GOLD_BLOCK, "Auction Quick Sell", false, true, true),
     TPA_REQUESTS(Material.ENDER_PEARL, "TPA Requests", true, false, false),
     TPA_HERE_REQUESTS(Material.ENDER_EYE, "TPA Here Requests", true, false, false),

@@ -3,6 +3,7 @@ package tools.archers.smpcore.menu;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -13,11 +14,25 @@ import tools.archers.smpcore.catalog.Group;
 /** The controls BagelSMP repeats across menus. */
 public final class Buttons {
     public static final int PAGE_SIZE = 45;
+    /** BagelSMP's fixed button colors, which don't follow the theme. */
+    public static final TextColor BACK_RED = TextColor.color(0xE00202);
+    public static final TextColor CANCEL_RED = TextColor.color(0xFD0100);
+    public static final TextColor CONFIRM_GREEN = TextColor.color(0x01FC01);
 
     private Buttons() {}
 
     public static ItemStack back() {
-        return Icon.of(Material.RED_STAINED_GLASS_PANE).name("Back").lore("Click to return").build();
+        return Icon.of(Material.RED_STAINED_GLASS_PANE).name(Text.of(Text.smallCaps("Back"), BACK_RED)).lore("Click to return").build();
+    }
+
+    /** A red Cancel pane; add its lore. */
+    public static Icon cancel() {
+        return Icon.of(Material.RED_STAINED_GLASS_PANE).name(Text.of(Text.smallCaps("Cancel"), CANCEL_RED));
+    }
+
+    /** A lime Confirm pane; add its lore. */
+    public static Icon confirm() {
+        return Icon.of(Material.LIME_STAINED_GLASS_PANE).name(Text.of(Text.smallCaps("Confirm"), CONFIRM_GREEN));
     }
 
     public static ItemStack previous() {
@@ -40,7 +55,7 @@ public final class Buttons {
     public static ItemStack options(Material icon, String title, List<String> labels, int selected) {
         List<Component> lore = new ArrayList<>();
         for (int i = 0; i < labels.size(); i++) {
-            lore.add(i == selected ? Text.of("● " + labels.get(i), Text.ACCENT) : Text.of("○ " + labels.get(i), Text.WHITE));
+            lore.add(i == selected ? Text.of("● " + labels.get(i), Text.accent()) : Text.of("○ " + labels.get(i), Text.WHITE));
         }
         return Icon.of(icon).name(title).lore(lore).build();
     }

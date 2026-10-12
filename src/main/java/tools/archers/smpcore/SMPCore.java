@@ -11,12 +11,16 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerCommandSendEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import tools.archers.smpcore.admin.AdminCommand;
+import tools.archers.smpcore.admin.Plus;
 import tools.archers.smpcore.auction.AuctionHouse;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.economy.Accounts;
+import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.menu.Menu;
 import tools.archers.smpcore.menu.MenuListener;
 import tools.archers.smpcore.orders.Orders;
@@ -24,14 +28,18 @@ import tools.archers.smpcore.sell.SellService;
 import tools.archers.smpcore.sell.Tiers;
 import tools.archers.smpcore.sell.WorthDisplay;
 import tools.archers.smpcore.settings.SettingEffects;
+import tools.archers.smpcore.shop.Shop;
+import tools.archers.smpcore.shop.Spawners;
 import tools.archers.smpcore.settings.Settings;
 import tools.archers.smpcore.stats.Sidebar;
 import tools.archers.smpcore.stats.Stats;
 import tools.archers.smpcore.teams.Teams;
+import tools.archers.smpcore.world.AfkArea;
+import tools.archers.smpcore.world.RandomTeleport;
 
 public final class SMPCore extends JavaPlugin implements Listener {
     private static final List<String> COMMANDS = List.of("sell", "sellmulti", "sellhistory", "worth", "ah", "orders", "settings", "team",
-        "leaderboard", "baltop", "balance", "pay", "eco", "msg", "reply", "nightvision", "smpcore");
+        "leaderboard", "baltop", "balance", "pay", "eco", "msg", "reply", "nightvision", "shop", "rtp", "shards", "afk");
 
     private static SMPCore instance;
 
@@ -47,6 +55,12 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Stats stats;
     private Sidebar sidebar;
     private SignPrompt prompt;
+    private volatile Brand brand;
+    private Plus plus;
+    private Shards shards;
+    private Shop shop;
+    private RandomTeleport rtp;
+    private AfkArea afk;
 
     public static SMPCore get() {
         return instance;
@@ -61,7 +75,9 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
-        if (!new File(getDataFolder(), "prices.yml").exists()) saveResource("prices.yml", false);
+        for (String file : List.of("prices.yml", "shop.yml")) if (!new File(getDataFolder(), file).exists()) saveResource(file, false);
+        brand = Brand.load(getConfig());
+        brand.apply();
         try {
             database = new Database(new File(getDataFolder(), "data.db"));
         } catch (SQLException e) {
@@ -69,7 +85,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        accounts = new Accounts(database, Money.parse(getConfig().getString("starting-balance", "0")));
+        accounts = new Accounts(database, () -> Math.max(0, Money.parse(getConfig().getString("starting-balance", "0"))));
         settings = new Settings(database);
         effects = new SettingEffects(this, settings);
         auctions = new AuctionHouse(database, accounts);
@@ -78,16 +94,27 @@ public final class SMPCore extends JavaPlugin implements Listener {
         stats = new Stats(database);
         sidebar = new Sidebar();
         prompt = new SignPrompt();
+        plus = new Plus(this, database);
+        shards = new Shards(database);
+        rtp = new RandomTeleport();
+        afk = new AfkArea();
         loadPrices();
+        loadShop();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, new Spawners())) events.registerEvents(listener, this);
         Commands commands = new Commands(this);
         for (String name : COMMANDS) {
             PluginCommand command = getCommand(name);
             if (command == null) continue;
             command.setExecutor(commands);
             command.setTabCompleter(commands);
+        }
+        PluginCommand admin = getCommand("smp");
+        if (admin != null) {
+            AdminCommand adminCommand = new AdminCommand(this);
+            admin.setExecutor(adminCommand);
+            admin.setTabCompleter(adminCommand);
         }
         if (events.getPlugin("packetevents") != null) {
             WorthDisplay.register(this);
@@ -104,18 +131,35 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> orders.expire(), 20L * 60, 20L * 60);
         scheduler.runTaskTimer(this, () -> stats.saveAll(true), 20L * 300, 20L * 300);
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(sidebar::update), 40L, 40L);
+        scheduler.runTaskTimer(this, () -> afk.pay(), 20L * 60, 20L * 60);
 
         // After /reload, players are already online
         for (Player player : Bukkit.getOnlinePlayers()) {
             accounts.joined(player);
             settings.load(player.getUniqueId());
         }
+        plus.attachOnline();
     }
 
-    /** Re-reads config.yml and prices.yml. */
+    /** Re-reads config.yml, prices.yml and shop.yml. */
     public void reload() {
         reloadConfig();
+        brand = Brand.load(getConfig());
+        brand.apply();
         loadPrices();
+        loadShop();
+    }
+
+    /** Saves a new name or colors from /smp setup. */
+    public void brand(Brand brand) {
+        this.brand = brand;
+        brand.save(getConfig());
+        saveConfig();
+        brand.apply();
+    }
+
+    private void loadShop() {
+        shop = new Shop(YamlConfiguration.loadConfiguration(new File(getDataFolder(), "shop.yml")), getLogger());
     }
 
     private void loadPrices() {
@@ -155,6 +199,12 @@ public final class SMPCore extends JavaPlugin implements Listener {
         sell.progress(event.getPlayer().getUniqueId());
     }
 
+    /** Keeps "smpcore:sell" and the rest out of chat suggestions, so typing /smp shows only SMPCore's real commands. */
+    @EventHandler
+    public void onCommandList(PlayerCommandSendEvent event) {
+        event.getCommands().removeIf(command -> command.startsWith("smpcore:"));
+    }
+
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         sidebar.remove(event.getPlayer());
@@ -173,4 +223,10 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public Stats stats() { return stats; }
     public Sidebar sidebar() { return sidebar; }
     public SignPrompt prompt() { return prompt; }
+    public Brand brand() { return brand; }
+    public Plus plus() { return plus; }
+    public Shards shards() { return shards; }
+    public Shop shop() { return shop; }
+    public RandomTeleport rtp() { return rtp; }
+    public AfkArea afk() { return afk; }
 }

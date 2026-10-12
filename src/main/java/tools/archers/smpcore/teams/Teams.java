@@ -101,7 +101,7 @@ public final class Teams implements Listener {
             Team team = new Team(id, name, player.getUniqueId(), now);
             teams.put(id, team);
             add(team, player.getUniqueId());
-            player.sendMessage(Text.of("You created the team ", Text.GRAY, name, Text.NAME, ". Invite players with ", Text.GRAY, "/team invite (player)", Text.ACCENT, ".", Text.GRAY));
+            player.sendMessage(Text.of("You created the team ", Text.GRAY, name, Text.NAME, ". Invite players with ", Text.GRAY, "/team invite (player)", Text.accent(), ".", Text.GRAY));
         }
     }
 

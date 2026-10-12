@@ -36,10 +36,12 @@ class Player {
   async join() {
     // No physics: the bots stand still, and through ViaBackwards their movement packets get them kicked
     this.bot = mineflayer.createBot({ host: HOST, port: PORT, version: VERSION, username: this.name, auth: 'offline', hideErrors: true, physicsEnabled: false })
-    this.bot.on('message', (msg, position) => position !== 'game_info' && this.messages.push(msg.toString()))
+    // A chat message another plugin reformatted arrives as "unsigned" content, which is what players see
+    this.bot.on('message', (msg, position) => position !== 'game_info' && this.messages.push((msg.unsigned ?? msg).toString()))
     this.bot.on('windowOpen', (win) => this.windows.push(win))
     this.signs = []
     this.bot._client.on('open_sign_entity', (packet) => this.signs.push(packet))
+    this.bot._client.on('declare_commands', (packet) => (this.commands = packet.nodes.map((n) => n.extraNodeData?.name).filter(Boolean)))
     this.bot.on('kicked', (reason) => console.log(`${this.name} kicked:`, JSON.stringify(reason)))
     await new Promise((resolve, reject) => {
       this.bot.once('spawn', resolve)
@@ -108,7 +110,15 @@ class Player {
   item(slot) {
     const it = this.bot.currentWindow?.slots[slot]
     if (!it) return null
-    return { name: it.name, count: it.count, label: plain(it.customName), lore: (it.customLore ?? []).map(plain) }
+    return { name: it.name, count: it.count, label: plain(it.customName), lore: (it.customLore ?? []).map(plain), rawName: JSON.stringify(simple(it.customName)) }
+  }
+
+  async waitFor(check, what, timeout = 5000) {
+    const start = Date.now()
+    while (!check()) {
+      if (Date.now() - start > timeout) throw new Error(`${this.name}: timed out waiting for ${what}`)
+      await sleep(100)
+    }
   }
 
   async click(slot, button = 0, mode = 0) {
@@ -151,6 +161,9 @@ try {
   await buyer.join()
   await tester.say('/clear Tester')
   await tester.say('/clear Buyer')
+  // Start together in the overworld, wherever the last run left the bots, outside spawn protection
+  await tester.say('/execute in minecraft:overworld run spreadplayers 100 100 0 1 false @a')
+  await sleep(1000)
 
   await step('balance and /worth', async () => {
     await tester.say('/bal')
@@ -481,6 +494,222 @@ try {
     assert.equal(tester.count('bedrock'), 0)
     await rejoin()
     assert.equal(tester.count('bedrock'), 1, 'the item waiting for a price came back')
+  })
+
+  await step('/shop buys with money, in BagelSMP\'s amounts', async () => {
+    await tester.say('/shop')
+    await tester.expectWindow(/^ꜱʜᴏᴘ$/)
+    assert.equal(tester.item(11).label, 'ᴇɴᴅ')
+    assert.deepEqual(tester.item(11).lore, ['Click to view the end shop'])
+    assert.deepEqual(tester.item(15).lore, ['Click to view the shard shop'])
+    await tester.click(14)
+    await tester.expectWindow(/^ꜱʜᴏᴘ - ꜰᴏᴏᴅ$/)
+    assert.equal(tester.item(9).label, 'Potato')
+    assert.deepEqual(tester.item(9).lore, ['Buy Price: $50'])
+    await tester.click(9)
+    await tester.expectWindow(/^ʙᴜʏɪɴɢ ᴘᴏᴛᴀᴛᴏ$/)
+    assert.equal(tester.item(9), null, 'no minus panes at 1')
+    assert.deepEqual([tester.item(15).label, tester.item(16).label, tester.item(17).label], ['+1', '+16', '64'])
+    await tester.click(16)
+    await tester.expectWindow(/^ʙᴜʏɪɴɢ ᴘᴏᴛᴀᴛᴏ$/)
+    assert.equal(tester.item(13).count, 17)
+    assert.deepEqual(tester.item(13).lore, ['Buy Price: $850'])
+    assert.deepEqual([tester.item(9).label, tester.item(10).label, tester.item(11).label], ['1', '-16', '-1'])
+    await tester.click(9)
+    await tester.expectWindow(/^ʙᴜʏɪɴɢ ᴘᴏᴛᴀᴛᴏ$/)
+    await tester.click(23)
+    await tester.expectMessage(/^You bought 1 Potato for \$50\.$/)
+    await tester.click(17)
+    await tester.expectWindow(/^ʙᴜʏɪɴɢ ᴘᴏᴛᴀᴛᴏ$/)
+    assert.equal(tester.item(15), null, 'no plus panes at a full stack')
+    await tester.click(23)
+    await tester.expectMessage(/^You bought 64 Potato for \$3\.2K\.$/)
+    await sleep(300)
+    assert.equal(tester.count('potato'), 65)
+    await tester.click(21)
+    await tester.expectWindow(/^ꜱʜᴏᴘ - ꜰᴏᴏᴅ$/)
+    await tester.close()
+    await tester.say('/bal')
+    await tester.expectMessage(/^You have \$30,260\.00\.$/)
+
+    await buyer.say('/shop gear')
+    await buyer.expectWindow(/^ꜱʜᴏᴘ - ɢᴇᴀʀ$/)
+    await buyer.click(14)
+    await buyer.expectWindow(/^ʙᴜʏɪɴɢ ᴇɴᴅᴇʀ ᴘᴇᴀʀʟ$/)
+    assert.equal(buyer.item(16), null, 'no +16 for items that stack to 16')
+    assert.equal(buyer.item(17).label, '16')
+    await buyer.click(21)
+    await buyer.expectWindow(/^ꜱʜᴏᴘ - ɢᴇᴀʀ$/)
+    await buyer.click(17)
+    await buyer.expectWindow(/^ʙᴜʏɪɴɢ ᴀʀʀᴏᴡ$/)
+    await buyer.click(17)
+    await buyer.expectWindow(/^ʙᴜʏɪɴɢ ᴀʀʀᴏᴡ$/)
+    await buyer.click(23)
+    await buyer.expectMessage(/^You don't have enough funds to do this\.$/)
+    await buyer.close()
+  })
+
+  await step('/smp setup names the server and picks its colors', async () => {
+    assert.ok(!tester.commands.some((c) => c.startsWith('smpcore:')), 'smpcore: commands hidden from suggestions')
+    assert.ok(tester.commands.includes('smp') && tester.commands.includes('shop'))
+    assert.ok(!buyer.commands.includes('smp'), '/smp is admin only')
+    await tester.say('/smp setup')
+    await tester.answerSign('ArcherSMP')
+    await tester.expectMessage(/^Your server is now ArcherSMP\.$/)
+    await tester.expectWindow(/^ᴛʜᴇᴍᴇ ᴄᴏʟᴏʀ$/)
+    assert.equal(tester.item(4).label, 'ArcherSMP')
+    assert.equal(tester.item(11).name, 'yellow_stained_glass_pane')
+    assert.deepEqual(tester.item(11).lore, ['ArcherSMP', '', '● Selected'])
+    await tester.click(17) // purple
+    await tester.expectWindow(/^ꜱᴇᴄᴏɴᴅ ᴄᴏʟᴏʀ$/)
+    await tester.click(22) // white
+    await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
+    assert.equal(tester.item(11).name, 'purple_stained_glass_pane')
+    assert.match(tester.item(10).rawName, /#A303F9/i, 'buttons take the theme color')
+    assert.match(tester.item(4).rawName, /"Archer".*#A303F9.*"SMP"|#A303F9.*Archer/is)
+    await tester.click(14)
+    await tester.answerSign('5k')
+    await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
+    assert.equal(tester.item(14).lore[0], 'Currently: 5,000 blocks')
+    await tester.close()
+    await sleep(2500)
+    assert.equal(plain(tester.bot.scoreboard?.sidebar?.title), 'ArcherSMP', 'sidebar title')
+  })
+
+  await step('/smp setworth and /smp plus', async () => {
+    await tester.say('/smp setworth stone 10')
+    await tester.expectMessage(/^1 Stone is now worth \$10\.$/)
+    await tester.say('/worth stone')
+    await tester.expectMessage(/^1 Stone is worth \$10\.$/)
+    await tester.say('/smp setworth bedrock 1k')
+    await tester.expectMessage(/^1 Bedrock is now worth \$1K\.$/)
+    await tester.say('/worth bedrock')
+    await tester.expectMessage(/^1 Bedrock is worth \$1K\.$/)
+
+    await buyer.say('/settings')
+    await buyer.expectWindow(/^ꜱᴇᴛᴛɪɴɢꜱ$/)
+    assert.deepEqual(buyer.item(13).lore.slice(-1), ['Archer+ access only.'])
+    await buyer.close()
+    buyer.mark()
+    await tester.say('/smp plus give Buyer')
+    await tester.expectMessage(/^Gave Buyer Archer\+\.$/)
+    await buyer.expectMessage(/^You now have Archer\+!$/)
+    tester.mark()
+    await buyer.say('ranked hello')
+    await tester.expectMessage(/^<\+Buyer> ranked hello$/)
+    await buyer.say('/settings')
+    await buyer.expectWindow(/^ꜱᴇᴛᴛɪɴɢꜱ$/)
+    await buyer.click(13) // Quick Auction Buy, + only
+    await sleep(300)
+    assert.deepEqual(buyer.item(13).lore[0], 'Currently: ON')
+    await buyer.click(13)
+    await buyer.close()
+    await tester.say('/smp plus list')
+    await tester.expectMessage(/^Archer\+ players \(1\): Buyer$/)
+    await tester.say('/smp plus remove Buyer')
+    await tester.expectMessage(/^Took Archer\+ from Buyer\.$/)
+    tester.mark()
+    await buyer.say('plain hello')
+    await tester.expectMessage(/^<Buyer> plain hello$/)
+  })
+
+  await step('shards: /afk earns them, the Shard Shop sells spawners that work for anyone', async () => {
+    await tester.say('/smp shards give Buyer 800')
+    await tester.expectMessage(/^Buyer now has ★800\.$/)
+    await buyer.say('/shards')
+    await buyer.expectMessage(/^You have ★800\.$/)
+    await buyer.say('/shop shards')
+    await buyer.expectWindow(/^ꜱʜᴏᴘ - ꜱʜᴀʀᴅꜱ$/)
+    assert.equal(buyer.item(9).label, 'ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ')
+    assert.deepEqual(buyer.item(9).lore, ['Buy Price: 750x Shards'])
+    await buyer.click(9)
+    await buyer.expectWindow(/^ʙᴜʏɪɴɢ ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ$/)
+    await buyer.click(23)
+    await buyer.expectMessage(/^You bought 1 Pig Spawner for ★750\.$/)
+    await buyer.click(23)
+    await buyer.expectMessage(/^You don't have enough shards\.$/)
+    await buyer.close()
+    assert.equal(buyer.count('spawner'), 1)
+
+    // Buyer isn't an operator, so vanilla would place an empty spawner
+    const { Vec3 } = await import('vec3')
+    // Next to Buyer (so the mined spawner lands in reach) and not where Tester stands
+    const pos = buyer.bot.entity.position.floored()
+    const at = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => pos.offset(dx, 0, dz))
+      .find((p) => buyer.bot.blockAt(p)?.name === 'air' && p.offset(0.5, 0, 0.5).distanceTo(tester.bot.entity.position) > 1.5)
+    const ground = buyer.bot.blockAt(at.offset(0, -1, 0))
+    await buyer.bot.equip(buyer.bot.inventory.items().find((i) => i.name === 'spawner'), 'hand')
+    await buyer.bot.lookAt(at.offset(0.5, 0, 0.5), true)
+    await buyer.bot.placeBlock(ground, new Vec3(0, 1, 0)).catch((e) => console.log(`    placeBlock: ${e.message}`))
+    await buyer.waitFor(() => buyer.bot.blockAt(at)?.name === 'spawner' && buyer.count('spawner') === 0, 'the spawner to be placed')
+    await tester.say(`/data get block ${at.x} ${at.y} ${at.z} SpawnData.entity.id`)
+    await tester.expectMessage(/"minecraft:pig"/)
+
+    await tester.say('/give Buyer netherite_pickaxe[enchantments={silk_touch:1,efficiency:5}] 1')
+    await sleep(500)
+    await buyer.bot.equip(buyer.bot.inventory.items().find((i) => i.name === 'netherite_pickaxe'), 'hand')
+    await tester.say('/tp Tester ~ ~ ~10') // out of reach of the drop
+    // mineflayer's dig() can't read 1.21.11 enchantments, so send the digging packets directly
+    const dig = (status) => buyer.bot._client.write('block_dig', { status, location: at, face: 1, sequence: 0 })
+    dig(0)
+    await sleep(1000)
+    dig(2)
+    const dropped = () => Object.values(buyer.bot.entities).find((e) => e.name === 'item' && e.getDroppedItem()?.name === 'spawner')
+    await buyer.waitFor(() => buyer.bot.blockAt(at)?.name === 'air' && dropped(), 'the mined spawner to drop')
+    const { x, y, z } = dropped().position
+    await tester.say(`/tp Buyer ${x} ${y} ${z}`) // the bots don't walk; stand on the drop to pick it up
+    await buyer.waitFor(() => buyer.count('spawner') === 1, 'the mined spawner', 8000)
+    assert.equal(buyer.bot.inventory.items().find((i) => i.name === 'spawner').customName && plain(buyer.bot.inventory.items().find((i) => i.name === 'spawner').customName), 'ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ', 'mined spawners match the shop\'s')
+
+    // /afk pays once a minute, once there is an AFK area
+    await buyer.say('/afk')
+    await buyer.expectMessage(/^There is no AFK area yet\.$/)
+    await tester.say('/smp setup')
+    await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
+    await tester.click(21) // where Tester stands
+    await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
+    assert.match(tester.item(21).lore[0], /^Currently: world -?\d+, -?\d+, -?\d+$/)
+    await tester.close()
+    await buyer.say('/afk')
+    await buyer.expectMessage(/^You teleported to ᴀꜰᴋ\.$/)
+    const before = Date.now()
+    let shards = 50
+    while (shards === 50 && Date.now() - before < 65000) {
+      await sleep(5000)
+      await buyer.say('/shards')
+      shards = Number((await buyer.expectMessage(/^You have ★\d+\.$/)).match(/\d+/)[0])
+    }
+    assert.equal(shards, 51, 'one shard after a minute in the AFK area')
+  })
+
+  await step('/rtp lands on safe ground in each dimension', async () => {
+    await buyer.say('/rtp')
+    await buyer.expectWindow(/^ʀᴀɴᴅᴏᴍ ᴛᴇʟᴇᴘᴏʀᴛ$/)
+    assert.deepEqual([buyer.item(11).label, buyer.item(13).label, buyer.item(15).label], ['ᴏᴠᴇʀᴡᴏʀʟᴅ', 'ɴᴇᴛʜᴇʀ', 'ᴇɴᴅ'])
+    assert.equal(buyer.item(11).lore[0], 'Click to randomly teleport')
+    assert.match(buyer.item(11).lore[2], /^Players \(2\)$/)
+    const from = buyer.bot.entity.position.clone()
+    await buyer.click(11)
+    await buyer.expectMessage(/^You teleported to a random location\.$/, 30000)
+    await sleep(500)
+    const to = buyer.bot.entity.position
+    assert.ok(to.distanceTo(from) > 20, 'moved')
+    assert.ok(Math.abs(to.x) <= 5001 && Math.abs(to.z) <= 5001, 'within the 5k radius')
+    await buyer.say('/rtp overworld')
+    await buyer.expectMessage(/^You need to wait another \d+ seconds?\.$/)
+
+    for (const dimension of ['nether', 'end']) {
+      await tester.say(`/rtp ${dimension}`)
+      await tester.expectMessage(/^You teleported to a random location\.$/, 60000)
+      await sleep(1500)
+      assert.match(tester.bot.game.dimension, new RegExp(dimension))
+      const feet = tester.bot.entity.position.floored()
+      const below = tester.bot.blockAt(feet.offset(0, -1, 0))
+      assert.ok(below && below.boundingBox === 'block' && !/lava|water|magma|bedrock/.test(below.name), `standing on ${below?.name}`)
+      assert.equal(tester.bot.blockAt(feet)?.boundingBox, 'empty')
+      assert.equal(tester.bot.blockAt(feet.offset(0, 1, 0))?.boundingBox, 'empty')
+      console.log(`    ${dimension}: ${feet} on ${below.name}`)
+    }
   })
 
   console.log(`${passed} checks passed`)

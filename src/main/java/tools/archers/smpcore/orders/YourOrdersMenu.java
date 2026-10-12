@@ -35,7 +35,7 @@ public final class YourOrdersMenu extends Menu {
                 button(slot, Icon.of(Material.GRAY_STAINED_GLASS_PANE).name(Text.of("New Order", Text.WHITE)).lore("Click to create new order").build(),
                     e -> new NewOrderMenu(player, NewOrderMenu.Draft.start()).open(player));
             } else {
-                set(slot, Icon.of(Material.RED_STAINED_GLASS_PANE).name(Text.of("Max Orders", Text.RED)).lore(Text.of("+", Text.NAME, " access only.", Text.GRAY)).build());
+                set(slot, Icon.of(Material.RED_STAINED_GLASS_PANE).name(Text.of("Max Orders", Text.RED)).lore(SMPCore.get().brand().plusOnly()).build());
             }
         }
         button(45, Buttons.back(), e -> OrdersMenu.open(player, null));

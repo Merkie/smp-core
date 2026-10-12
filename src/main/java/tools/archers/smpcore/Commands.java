@@ -24,6 +24,7 @@ import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.catalog.Group;
 import tools.archers.smpcore.catalog.SellCategory;
 import tools.archers.smpcore.economy.Accounts;
+import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.menu.ConfirmMenu;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.orders.OrdersMenu;
@@ -34,6 +35,8 @@ import tools.archers.smpcore.sell.SellMultiMenu;
 import tools.archers.smpcore.sell.WorthMenu;
 import tools.archers.smpcore.settings.Setting;
 import tools.archers.smpcore.settings.SettingsMenu;
+import tools.archers.smpcore.shop.Shop;
+import tools.archers.smpcore.shop.ShopMenu;
 import tools.archers.smpcore.stats.Board;
 import tools.archers.smpcore.stats.LeaderboardMenu;
 import tools.archers.smpcore.stats.LeaderboardsMenu;
@@ -41,6 +44,8 @@ import tools.archers.smpcore.teams.Team;
 import tools.archers.smpcore.teams.TeamLeaderboardMenu;
 import tools.archers.smpcore.teams.TeamMenu;
 import tools.archers.smpcore.teams.Teams;
+import tools.archers.smpcore.world.RandomTeleport;
+import tools.archers.smpcore.world.RtpMenu;
 
 /** Every command in plugin.yml. */
 public final class Commands implements TabExecutor {
@@ -60,10 +65,7 @@ public final class Commands implements TabExecutor {
             case "balance" -> balance(sender, args);
             case "pay" -> pay(sender, args);
             case "eco" -> eco(sender, args);
-            case "smpcore" -> {
-                plugin.reload();
-                sender.sendMessage(Text.of("SMPCore reloaded: " + plugin.catalog().entries().size() + " prices.", Text.MONEY));
-            }
+            case "shards" -> shards(sender, args);
             case "msg" -> message(sender, args);
             case "reply" -> reply(sender, args);
             default -> {
@@ -110,6 +112,17 @@ public final class Commands implements TabExecutor {
                     () -> player.sendMessage(Text.error("Unknown leaderboard.")));
             }
             case "baltop" -> new LeaderboardMenu(player, Board.MONEY, 0).open(player);
+            case "shop" -> {
+                if (args.length == 0) new ShopMenu(player).open(player);
+                else plugin.shop().category(args[0]).ifPresentOrElse(category -> new ShopMenu.CategoryMenu(player, category).open(player),
+                    () -> player.sendMessage(Text.error("Unknown shop.")));
+            }
+            case "rtp" -> {
+                if (args.length == 0) new RtpMenu(player).open(player);
+                else RandomTeleport.Dimension.parse(args[0]).ifPresentOrElse(dimension -> plugin.rtp().teleport(player, dimension),
+                    () -> player.sendMessage(Text.error("Usage: /rtp [overworld|nether|end]")));
+            }
+            case "afk" -> plugin.afk().go(player);
             case "nightvision" -> {
                 boolean on = !plugin.settings().on(player, Setting.NIGHT_VISION);
                 plugin.settings().set(player.getUniqueId(), Setting.NIGHT_VISION, on);
@@ -160,6 +173,19 @@ public final class Commands implements TabExecutor {
         }
         plugin.accounts().find(args[0]).ifPresentOrElse(account -> sender.sendMessage(Text.of(account.name(), Text.NAME, " has ", Text.GRAY,
             Money.full(plugin.accounts().balance(account.uuid())), Text.MONEY, ".", Text.GRAY)), () -> sender.sendMessage(Text.error("This user does not exist.")));
+    }
+
+    private void shards(CommandSender sender, String[] args) {
+        if (args.length == 0 && sender instanceof Player player) {
+            sender.sendMessage(Text.of("You have ", Text.GRAY, Shards.format(plugin.shards().balance(player.getUniqueId())), Text.SHARDS, ".", Text.GRAY));
+            return;
+        }
+        if (args.length == 0) {
+            sender.sendMessage(Text.error("Usage: /shards (player)"));
+            return;
+        }
+        plugin.accounts().find(args[0]).ifPresentOrElse(account -> sender.sendMessage(Text.of(account.name(), Text.NAME, " has ", Text.GRAY,
+            Shards.format(plugin.shards().balance(account.uuid())), Text.SHARDS, ".", Text.GRAY)), () -> sender.sendMessage(Text.error("This user does not exist.")));
     }
 
     private void pay(CommandSender sender, String[] args) {
@@ -275,7 +301,7 @@ public final class Commands implements TabExecutor {
             case "info" -> {
                 Team team = arg == null ? teams.teamOf(player.getUniqueId()) : teams.named(arg).orElse(null);
                 if (team != null) new TeamMenu(player, team).open(player);
-                else if (arg == null) player.sendMessage(Text.of("You are not in a team. Use ", Text.GRAY, "/team create (name)", Text.ACCENT, ".", Text.GRAY));
+                else if (arg == null) player.sendMessage(Text.of("You are not in a team. Use ", Text.GRAY, "/team create (name)", Text.accent(), ".", Text.GRAY));
                 else player.sendMessage(Text.error("That team doesn't exist."));
             }
             case "invite" -> {
@@ -352,7 +378,11 @@ public final class Commands implements TabExecutor {
                 };
             }
             case "eco" -> args.length == 1 ? List.of("give", "take", "set") : args.length == 2 ? null : List.of();
-            case "pay", "balance" -> args.length == 1 ? null : List.of();
+            case "pay", "balance", "shards" -> args.length == 1 ? null : List.of();
+            case "shop" -> args.length == 1 ? plugin.shop().categories().stream().map(Shop.Category::id).toList() : List.of();
+            case "rtp" -> args.length == 1
+                ? Arrays.stream(RandomTeleport.Dimension.values()).filter(d -> plugin.rtp().world(d).isPresent()).map(RandomTeleport.Dimension::id).toList()
+                : List.of();
             case "msg" -> args.length == 1 ? null : List.of();
             default -> List.of();
         };

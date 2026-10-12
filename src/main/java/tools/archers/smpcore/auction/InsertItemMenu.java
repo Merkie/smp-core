@@ -8,6 +8,7 @@ import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.menu.Buttons;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
 
@@ -17,9 +18,9 @@ public final class InsertItemMenu extends Menu {
 
     public InsertItemMenu(Player player) {
         super(InventoryType.HOPPER, Text.smallCaps("Insert Item"));
-        button(0, Icon.of(Material.RED_STAINED_GLASS_PANE).name("Cancel").lore("Click to cancel").build(), e -> close(player));
+        button(0, Buttons.cancel().lore("Click to cancel").build(), e -> close(player));
         fill(Icon.filler(Material.GRAY_STAINED_GLASS_PANE), 1, 3);
-        button(4, Icon.of(Material.LIME_STAINED_GLASS_PANE).name("Confirm").lore("Click to confirm").build(), e -> {
+        button(4, Buttons.confirm().lore("Click to confirm").build(), e -> {
             List<ItemStack> items = takeStorage();
             if (items.isEmpty()) {
                 player.sendMessage(Text.error("Put the item you want to sell in the middle slot."));

@@ -6,6 +6,7 @@ import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.catalog.Group;
+import tools.archers.smpcore.menu.Buttons;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
 
@@ -20,7 +21,7 @@ public final class NewOrderMenu extends Menu {
     public NewOrderMenu(Player player, Draft draft) {
         super(3, Text.smallCaps("Orders") + " -> " + Text.smallCaps("New Order"));
         Orders orders = SMPCore.get().orders();
-        button(10, Icon.of(Material.RED_STAINED_GLASS_PANE).name("Cancel").lore("Click to return").build(), e -> new YourOrdersMenu(player, 2).open(player));
+        button(10, Buttons.cancel().lore("Click to return").build(), e -> new YourOrdersMenu(player, 2).open(player));
         button(12, Icon.of(draft.item().icon()).name("Item").lore(Text.of("(" + draft.item().name() + ")", Text.GRAY)).build(),
             e -> new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null)).open(player));
         button(13, Icon.of(Material.CHEST).name("Amount").lore("Click to type number of items").lore(Text.of("(" + draft.amount() + ")", Text.GRAY)).build(), e -> {
@@ -48,7 +49,7 @@ public final class NewOrderMenu extends Menu {
             }, () -> new NewOrderMenu(player, draft).open(player));
         });
         long total = draft.price() * draft.amount();
-        button(16, Icon.of(Material.LIME_STAINED_GLASS_PANE).name("Confirm").lore("Click to confirm order")
+        button(16, Buttons.confirm().lore("Click to confirm order")
             .lore(Text.of("(Total: " + Money.brief(total) + ")", Text.GRAY)).build(), e -> {
             if (draft.price() <= 0) {
                 player.sendMessage(Text.error("Set a price per item first."));

@@ -30,10 +30,10 @@ public final class SettingsMenu extends Menu {
         Icon icon = Icon.of(setting.icon).name(setting.label)
             .lore(Text.of("Currently: ", Text.WHITE).append(Component.text(on ? "ON" : "OFF", on ? Text.ON : Text.OFF).decorate(TextDecoration.BOLD)));
         for (String line : setting.description) icon.lore(Text.of(line, Text.GRAY));
-        if (setting.plusOnly) icon.lore(Component.empty(), Text.of("+", Text.NAME, " access only.", Text.GRAY));
+        if (setting.plusOnly) icon.lore(Component.empty(), SMPCore.get().brand().plusOnly());
         button(slot, icon.build(), event -> {
             if (setting.plusOnly && !player.hasPermission(Settings.PLUS_PERMISSION)) {
-                player.sendMessage(Text.error("That setting is for + players only."));
+                player.sendMessage(Text.error("That setting is for " + SMPCore.get().brand().plainPlus() + " players only."));
                 return;
             }
             settings.set(player.getUniqueId(), setting, !on);

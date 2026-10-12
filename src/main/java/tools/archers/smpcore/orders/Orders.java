@@ -157,7 +157,7 @@ public final class Orders {
         SMPCore.get().effects().alert(order.owner, Setting.ORDER_ALERTS,
             Text.of(deliverer.getName(), Text.NAME, " delivered " + count + " " + name + " to your order.", Text.GRAY));
         if (!order.open) SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS,
-            Text.of("Your order for " + order.amount + " " + name + " is complete. Collect it in ", Text.GRAY, "/orders", Text.ACCENT, ".", Text.GRAY));
+            Text.of("Your order for " + order.amount + " " + name + " is complete. Collect it in ", Text.GRAY, "/orders", Text.accent(), ".", Text.GRAY));
         return kept;
     }
 

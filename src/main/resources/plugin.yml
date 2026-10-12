@@ -2,7 +2,7 @@ name: SMPCore
 version: '${version}'
 main: tools.archers.smpcore.SMPCore
 api-version: '1.21'
-description: DonutSMP/BagelSMP-style /sell, /ah, /orders, /worth, /sellmulti, /settings, /team and /leaderboard.
+description: DonutSMP/BagelSMP-style /sell, /ah, /orders, /worth, /shop, /rtp, /settings, /team and /leaderboard.
 softdepend: [Vault, packetevents]
 commands:
   sell:
@@ -58,14 +58,26 @@ commands:
   nightvision:
     description: Toggle night vision
     aliases: [nv]
-  smpcore:
-    description: Reload SMPCore's config and prices
-    usage: /smpcore reload
+  shop:
+    description: Buy items
+    usage: /shop [category]
+  rtp:
+    description: Teleport to a random safe place
+    usage: /rtp [overworld|nether|end]
+    aliases: [randomtp, wild]
+  shards:
+    description: Check shards
+    usage: /shards [player]
+  afk:
+    description: Go to the AFK area to earn shards
+  smp:
+    description: Server setup and admin tools
+    usage: /smp setup|setworth|plus|shards|reload
     permission: smpcore.admin
 permissions:
   smpcore.admin:
-    description: /eco and /smpcore reload
+    description: /smp and /eco, and no /rtp cooldown
     default: op
   smpcore.plus:
-    description: + perks - more listings and orders, Quick Auction Buy, Auction Quick Sell
+    description: The + rank (also given with /smp plus) - more listings and orders, Quick Auction Buy, Auction Quick Sell, Display Rank
     default: false

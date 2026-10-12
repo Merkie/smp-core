@@ -4,6 +4,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.menu.Buttons;
 import tools.archers.smpcore.menu.ConfirmMenu;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
@@ -16,7 +17,7 @@ public final class EditOrderMenu extends Menu {
         fill(Icon.filler(Material.GRAY_STAINED_GLASS_PANE), 0, 1, 2, 9, 11, 18, 19, 20);
         set(10, OrdersMenu.owned(order));
         if (order.open()) {
-            button(13, Icon.of(Material.RED_STAINED_GLASS_PANE).name("Cancel").lore("Click to cancel this order").build(),
+            button(13, Buttons.cancel().lore("Click to cancel this order").build(),
                 e -> new ConfirmMenu("Orders -> Cancel Order", OrdersMenu.owned(order), "Click to return", "Click to cancel order", 10, 16)
                     .onConfirm(p -> {
                         orders.cancel(order);

@@ -21,7 +21,7 @@ import tools.archers.smpcore.settings.Setting;
 import tools.archers.smpcore.teams.Team;
 import tools.archers.smpcore.teams.Teams;
 
-/** The sidebar: money, kills, deaths, playtime and team, for players with the Scoreboard setting on. */
+/** The sidebar, titled with the server name: money, kills, deaths, playtime and team, for players with the Scoreboard setting on. */
 public final class Sidebar {
     private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
 
@@ -35,26 +35,26 @@ public final class Sidebar {
         }
         if (board == null) {
             board = Bukkit.getScoreboardManager().getNewScoreboard();
-            Objective objective = board.registerNewObjective("smpcore", Criteria.DUMMY,
-                Text.of(SMPCore.get().getConfig().getString("sidebar.title", "SMP"), Text.ACCENT).decorate(TextDecoration.BOLD));
+            Objective objective = board.registerNewObjective("smpcore", Criteria.DUMMY, Component.empty());
             objective.setDisplaySlot(DisplaySlot.SIDEBAR);
             objective.numberFormat(NumberFormat.blank());
             boards.put(player.getUniqueId(), board);
         }
         if (player.getScoreboard() != board) player.setScoreboard(board);
+        Objective objective = board.getObjective("smpcore");
+        objective.displayName(SMPCore.get().brand().title().decorate(TextDecoration.BOLD));
         Stats.PlayerStats stats = SMPCore.get().stats().of(player.getUniqueId()).orElse(null);
         if (stats == null) return;
         Team team = SMPCore.get().teams().teamOf(player.getUniqueId());
         List<Component> lines = List.of(
             Component.empty(),
             Text.of("$ ", Text.MONEY, "Money ", Text.WHITE, Money.number(SMPCore.get().accounts().balance(player.getUniqueId()) / 100), Text.MONEY),
-            Text.of("⚔ ", Text.RED, "Kills ", Text.WHITE, Money.number(stats.kills()), Text.ACCENT),
-            Text.of("☠ ", Text.NAME, "Deaths ", Text.WHITE, Money.number(stats.deaths()), Text.ACCENT),
-            Text.of("⌚ ", Text.ACCENT, "Playtime ", Text.WHITE, Text.duration(Duration.ofSeconds(stats.playtime())), Text.ACCENT),
-            Text.of("⚑ ", Text.GRAY, "Team ", Text.WHITE, team == null ? "None" : Teams.display(team), Text.ACCENT),
+            Text.of("⚔ ", Text.RED, "Kills ", Text.WHITE, Money.number(stats.kills()), Text.accent()),
+            Text.of("☠ ", Text.NAME, "Deaths ", Text.WHITE, Money.number(stats.deaths()), Text.accent()),
+            Text.of("⌚ ", Text.accent(), "Playtime ", Text.WHITE, Text.duration(Duration.ofSeconds(stats.playtime())), Text.accent()),
+            Text.of("⚑ ", Text.GRAY, "Team ", Text.WHITE, team == null ? "None" : Teams.display(team), Text.accent()),
             Component.empty(),
             Text.of(SMPCore.get().getConfig().getString("sidebar.footer", ""), Text.GRAY));
-        Objective objective = board.getObjective("smpcore");
         for (int i = 0; i < lines.size(); i++) {
             var score = objective.getScore("line" + i);
             score.setScore(lines.size() - i);

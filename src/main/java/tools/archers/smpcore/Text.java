@@ -12,12 +12,12 @@ import net.kyori.adventure.text.format.TextDecoration;
 
 /** Colors and text helpers matching BagelSMP's menus and chat. */
 public final class Text {
-    public static final TextColor ACCENT = TextColor.color(0xFFDD00);
     public static final TextColor MONEY = TextColor.color(0x00FF00);
     public static final TextColor NAME = TextColor.color(0xFFB347);
     public static final TextColor ON = TextColor.color(0x7AFC00);
     public static final TextColor OFF = TextColor.color(0xFC0000);
     public static final TextColor WORKING = TextColor.color(0xFCE300);
+    public static final TextColor SHARDS = TextColor.color(0xA303F9);
     public static final NamedTextColor GRAY = NamedTextColor.GRAY;
     public static final NamedTextColor WHITE = NamedTextColor.WHITE;
     public static final NamedTextColor DARK_GRAY = NamedTextColor.DARK_GRAY;
@@ -27,7 +27,18 @@ public final class Text {
     private static final String SMALL = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘǫʀꜱᴛᴜᴠᴡxʏᴢ";
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("MMM d, yyyy", Locale.US);
 
+    private static volatile TextColor accent = TextColor.color(0xFFDD00);
+
     private Text() {}
+
+    /** Button names and highlights: the server's theme color from /smp setup, BagelSMP's yellow by default. */
+    public static TextColor accent() {
+        return accent;
+    }
+
+    static void accent(TextColor color) {
+        accent = color;
+    }
 
     /** "Auction" becomes "ᴀᴜᴄᴛɪᴏɴ". */
     public static String smallCaps(String text) {
@@ -44,7 +55,7 @@ public final class Text {
         return Component.text(text, color).decoration(TextDecoration.ITALIC, false);
     }
 
-    /** Joins colored parts into one non-italic line: of("Price: ", WHITE, "$30", ACCENT). */
+    /** Joins colored parts into one non-italic line: of("Price: ", WHITE, "$30", MONEY). */
     public static Component of(Object... parts) {
         Component line = Component.empty().decoration(TextDecoration.ITALIC, false);
         for (int i = 0; i < parts.length; i += 2) line = line.append(Component.text((String) parts[i], (TextColor) parts[i + 1]));

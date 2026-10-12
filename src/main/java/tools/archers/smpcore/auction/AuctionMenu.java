@@ -85,10 +85,10 @@ public final class AuctionMenu extends Menu {
     /** The listing's item with its price, seller and time left. */
     static ItemStack display(AuctionHouse.Listing listing, long now, String... extra) {
         Icon icon = Icon.of(listing.item()).lore(
-            Text.of("Price: ", Text.WHITE, Money.brief(listing.price()), Text.ACCENT),
-            Text.of("Seller: ", Text.WHITE, listing.sellerName(), Text.ACCENT),
+            Text.of("Price: ", Text.WHITE, Money.brief(listing.price()), Text.accent()),
+            Text.of("Seller: ", Text.WHITE, listing.sellerName(), Text.accent()),
             listing.expired(now) ? Text.of("Expired", Text.RED)
-                : Text.of("Time Left: ", Text.WHITE, Text.duration(Duration.ofMillis(listing.expires() - now)), Text.ACCENT));
+                : Text.of("Time Left: ", Text.WHITE, Text.duration(Duration.ofMillis(listing.expires() - now)), Text.accent()));
         for (String line : extra) icon.lore(Text.of(line, Text.GRAY));
         return icon.build();
     }

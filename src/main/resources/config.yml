@@ -1,4 +1,14 @@
+# Most of this can be changed in game with /smp setup.
 # Amounts accept 1500, 1.5k, 2m, 1b, 1t.
+
+server:
+  # "Archer" shows as ArcherSMP: Archer in the theme color, SMP in the second color. The + rank is
+  # Archer+. The theme color is also the menus' accent. Colors: red, orange, yellow, lime, green,
+  # cyan, light_blue, blue, purple, magenta, pink, brown, white, light_gray, gray, black.
+  name: ""
+  theme: yellow
+  second: white
+
 starting-balance: 0
 
 sell-multiplier:
@@ -36,5 +46,28 @@ settings:
 
 sidebar:
   enabled: true
-  title: SMP
   footer: play.example.net
+
+rtp:
+  # /rtp lands up to this many blocks from the center in each direction.
+  radius: 10000
+  center-x: 0
+  center-z: 0
+  cooldown-seconds: 10
+  nether: true
+  end: true
+
+afk:
+  # /afk goes here. Set it with /smp setup. Players within the radius earn shards every minute.
+  world: ""
+  x: 0
+  y: 0
+  z: 0
+  yaw: 0
+  pitch: 0
+  radius: 25
+  shards-per-minute: 1
+
+spawners:
+  # Mining a spawner with Silk Touch drops it, keeping its mob.
+  silk-touch: true

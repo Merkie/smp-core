@@ -34,7 +34,7 @@ public final class YourListingsMenu extends Menu {
             boolean expired = listing.expired(now);
             button(i + 1, AuctionMenu.display(listing, now, expired ? "Click to take back" : "Click to cancel listing"), e -> {
                 ItemStack shown = Icon.of(listing.item()).lore(
-                    Text.of("Price: ", Text.WHITE, Money.brief(listing.price()), Text.ACCENT)).build();
+                    Text.of("Price: ", Text.WHITE, Money.brief(listing.price()), Text.accent())).build();
                 new ConfirmMenu("Confirm Cancel", shown, "Click to keep item listed", "Click to take item")
                     .onConfirm(p -> {
                         SMPCore.get().auctions().takeBack(p, listing.id());
@@ -45,7 +45,7 @@ public final class YourListingsMenu extends Menu {
             });
         }
         set(info, Icon.of(Material.WRITABLE_BOOK).name("Information")
-            .lore(Text.of("Listing Limit: ", Text.WHITE, listings.size() + "/" + SMPCore.get().auctions().limit(player), Text.ACCENT)).build());
+            .lore(Text.of("Listing Limit: ", Text.WHITE, listings.size() + "/" + SMPCore.get().auctions().limit(player), Text.accent())).build());
         button(info == 26 ? 31 : 49, Buttons.back(), e -> AuctionMenu.open(player, null));
     }
 
@@ -55,7 +55,7 @@ public final class YourListingsMenu extends Menu {
             finish(player, item, price);
             return;
         }
-        ItemStack shown = Icon.of(item).lore(Text.of("You're going to sell", Text.WHITE), Text.of("this item for ", Text.WHITE, Money.brief(price), Text.ACCENT)).build();
+        ItemStack shown = Icon.of(item).lore(Text.of("You're going to sell", Text.WHITE), Text.of("this item for ", Text.WHITE, Money.brief(price), Text.accent())).build();
         new ConfirmMenu("Confirm Listing", shown, "Click to cancel", "Click to sell")
             .onConfirm(p -> finish(p, item, price))
             .onCancel(() -> Items.give(player, item))

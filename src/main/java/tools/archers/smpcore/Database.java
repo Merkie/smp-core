@@ -54,6 +54,8 @@ public final class Database implements AutoCloseable {
         )""",
         "CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, owner TEXT NOT NULL, created INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS team_members (uuid TEXT PRIMARY KEY, team INTEGER NOT NULL REFERENCES teams (id) ON DELETE CASCADE, joined INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS plus (uuid TEXT PRIMARY KEY, granted INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS shards (uuid TEXT PRIMARY KEY, amount INTEGER NOT NULL)",
     };
 
     private final Connection connection;

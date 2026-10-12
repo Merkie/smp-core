@@ -1,0 +1,161 @@
+package tools.archers.smpcore.admin;
+
+import java.math.BigDecimal;
+import java.util.Locale;
+import java.util.function.Consumer;
+import java.util.function.LongConsumer;
+import java.util.function.LongPredicate;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextDecoration;
+import org.bukkit.Location;
+import org.bukkit.Material;
+import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import tools.archers.smpcore.Brand;
+import tools.archers.smpcore.Money;
+import tools.archers.smpcore.SMPCore;
+import tools.archers.smpcore.Text;
+import tools.archers.smpcore.menu.Icon;
+import tools.archers.smpcore.menu.Menu;
+import tools.archers.smpcore.world.AfkArea;
+
+/**
+ * /smp setup: the server's name and colors on the left, random teleport and the AFK area on the
+ * right, starting balance and sidebar below. Before the server has a name, it runs as a wizard:
+ * name, then theme color, then second color, then this menu.
+ */
+public final class SetupMenu extends Menu {
+    public static void start(Player player) {
+        if (SMPCore.get().brand().named()) {
+            new SetupMenu(player).open(player);
+            return;
+        }
+        askName(player, p -> new ColorMenu(p, true, p2 -> new ColorMenu(p2, false, p3 -> new SetupMenu(p3).open(p3)).open(p2)).open(p));
+    }
+
+    private static void askName(Player player, Consumer<Player> then) {
+        SMPCore.get().prompt().ask(player, "Server Name", typed -> {
+            String name = Brand.cleanName(typed);
+            if (name == null) {
+                player.sendMessage(Text.error("Use up to 16 letters, numbers or underscores."));
+                askName(player, then);
+                return;
+            }
+            SMPCore.get().brand(SMPCore.get().brand().withName(name));
+            player.sendMessage(Text.of("Your server is now ", Text.GRAY).append(SMPCore.get().brand().title()).append(Text.of(".", Text.GRAY)));
+            then.accept(player);
+        }, () -> new SetupMenu(player).open(player));
+    }
+
+    public SetupMenu(Player player) {
+        super(3, Text.smallCaps("SMP Setup"));
+        SMPCore plugin = SMPCore.get();
+        var config = plugin.getConfig();
+        Brand brand = plugin.brand();
+        set(4, Icon.of(Material.NETHER_STAR).name(brand.title().decorate(TextDecoration.BOLD))
+            .lore(Text.of("Plus rank: ", Text.GRAY).append(brand.plus())).build());
+
+        button(10, Icon.of(Material.NAME_TAG).name("Name")
+            .lore(current(brand.named() ? brand.name() : "Not set"))
+            .lore(Text.of("Shown as ", Text.GRAY).append(brand.title()), Component.empty())
+            .lore("Click to change").build(), e -> askName(player, p -> new SetupMenu(p).open(p)));
+        button(11, Icon.of(brand.theme().pane).name("Theme Color")
+            .lore(Text.of("Currently: ", Text.WHITE, brand.theme().label(), brand.theme().text))
+            .lore(Text.of("Colors the name and", Text.GRAY), Text.of("menu buttons", Text.GRAY), Component.empty())
+            .lore("Click to change").build(), e -> new ColorMenu(player, true, p -> new SetupMenu(p).open(p)).open(player));
+        button(12, Icon.of(brand.second().pane).name("Second Color")
+            .lore(Text.of("Currently: ", Text.WHITE, brand.second().label(), brand.second().text))
+            .lore(Text.of("Colors SMP and the +", Text.GRAY), Component.empty())
+            .lore("Click to change").build(), e -> new ColorMenu(player, false, p -> new SetupMenu(p).open(p)).open(player));
+
+        button(14, Icon.of(Material.COMPASS).name("RTP Radius")
+            .lore(current(String.format(Locale.US, "%,d blocks", config.getLong("rtp.radius"))))
+            .lore(Text.of("Random teleports land up to", Text.GRAY), Text.of("this far from the center", Text.GRAY), Component.empty())
+            .lore("Click to change").build(),
+            e -> askNumber(player, "Radius", n -> n >= 100 && n <= 29_000_000, "Type a radius from 100 to 29,000,000 blocks.", n -> config.set("rtp.radius", n)));
+        button(15, Icon.of(Material.LODESTONE).name("RTP Center")
+            .lore(current(config.getInt("rtp.center-x") + ", " + config.getInt("rtp.center-z")), Component.empty())
+            .lore("Click to center it where you stand", "Right-click to center it on 0, 0").build(), e -> {
+            Location at = player.getLocation();
+            boolean reset = e.isRightClick();
+            config.set("rtp.center-x", reset ? 0 : at.getBlockX());
+            config.set("rtp.center-z", reset ? 0 : at.getBlockZ());
+            save(player);
+        });
+        button(16, Icon.of(Material.CLOCK).name("RTP Cooldown")
+            .lore(current(config.getLong("rtp.cooldown-seconds") + " seconds"), Component.empty())
+            .lore("Click to change").build(),
+            e -> askNumber(player, "Seconds", n -> n >= 0 && n <= 86_400, "Type a number of seconds from 0 to 86,400.", n -> config.set("rtp.cooldown-seconds", n)));
+
+        long starting = Money.parse(config.getString("starting-balance", "0"));
+        button(19, Icon.of(Material.EMERALD).name("Starting Balance")
+            .lore(Text.of("Currently: ", Text.WHITE, Money.brief(Math.max(0, starting)), Text.MONEY))
+            .lore(Text.of("What new players start with", Text.GRAY), Component.empty())
+            .lore("Click to change").build(), e -> plugin.prompt().ask(player, "Amount", typed -> {
+            long cents = Money.parse(typed);
+            if (cents < 0) player.sendMessage(Text.error("That number is invalid."));
+            else config.set("starting-balance", BigDecimal.valueOf(cents, 2).stripTrailingZeros().toPlainString());
+            save(player);
+        }, () -> new SetupMenu(player).open(player)));
+        boolean sidebar = config.getBoolean("sidebar.enabled");
+        button(20, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, kills, deaths, playtime", "and team on the right"), e -> {
+            config.set("sidebar.enabled", !sidebar);
+            save(player);
+        });
+        AfkArea afk = plugin.afk();
+        Icon afkIcon = Icon.of(Material.AMETHYST_BLOCK).name("AFK Area");
+        afkIcon.lore(afk.spot().map(spot -> Text.of("Currently: ", Text.WHITE).append(AfkArea.describe(spot))).orElse(current("Not set")));
+        long perMinute = config.getLong("afk.shards-per-minute");
+        afkIcon.lore(Text.of("Players within " + config.getInt("afk.radius") + " blocks earn", Text.GRAY),
+            Text.of(perMinute + (perMinute == 1 ? " shard" : " shards") + " a minute (/afk)", Text.GRAY), Component.empty());
+        afkIcon.lore("Click to set it where you stand", "Right-click to remove it");
+        button(21, afkIcon.build(), e -> {
+            afk.set(e.isRightClick() ? null : player.getLocation());
+            new SetupMenu(player).open(player);
+        });
+
+        boolean nether = config.getBoolean("rtp.nether");
+        button(23, toggle(Material.NETHERRACK, "Nether RTP", nether, "/rtp nether"), e -> {
+            config.set("rtp.nether", !nether);
+            save(player);
+        });
+        boolean end = config.getBoolean("rtp.end");
+        button(24, toggle(Material.END_STONE, "End RTP", end, "/rtp end"), e -> {
+            config.set("rtp.end", !end);
+            save(player);
+        });
+        button(25, Icon.of(Material.ANVIL).name("Reload")
+            .lore(Text.of("Re-reads config.yml, prices.yml", Text.GRAY), Text.of("and shop.yml", Text.GRAY), Component.empty())
+            .lore("Click to reload").build(), e -> {
+            plugin.reload();
+            player.sendMessage(Text.of("SMPCore reloaded: " + plugin.catalog().entries().size() + " prices.", Text.MONEY));
+            new SetupMenu(player).open(player);
+        });
+    }
+
+    private static Component current(String value) {
+        return Text.of("Currently: ", Text.WHITE, value, Text.accent());
+    }
+
+    private static ItemStack toggle(Material icon, String name, boolean on, String... about) {
+        Icon item = Icon.of(icon).name(name)
+            .lore(Text.of("Currently: ", Text.WHITE).append(Component.text(on ? "ON" : "OFF", on ? Text.ON : Text.OFF).decorate(TextDecoration.BOLD)));
+        for (String line : about) item.lore(Text.of(line, Text.GRAY));
+        return item.lore(Component.empty()).lore("Click to toggle").build();
+    }
+
+    /** Asks for a whole number on a sign, stores it if valid, and comes back here. */
+    private static void askNumber(Player player, String label, LongPredicate valid, String error, LongConsumer store) {
+        SMPCore.get().prompt().ask(player, label, typed -> {
+            long cents = Money.parse(typed); // so "10k" works; whole numbers are multiples of 100
+            if (cents < 0 || cents % 100 != 0 || !valid.test(cents / 100)) player.sendMessage(Text.error(error));
+            else store.accept(cents / 100);
+            save(player);
+        }, () -> new SetupMenu(player).open(player));
+    }
+
+    private static void save(Player player) {
+        SMPCore.get().saveConfig();
+        new SetupMenu(player).open(player);
+    }
+}

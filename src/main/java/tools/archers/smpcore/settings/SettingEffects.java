@@ -1,13 +1,16 @@
 package tools.archers.smpcore.settings;
 
 import com.destroystokyo.paper.event.entity.PhantomPreSpawnEvent;
+import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
-import org.bukkit.entity.Monster;
+import org.bukkit.entity.Enemy;
+import org.bukkit.entity.Phantom;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
@@ -28,6 +31,8 @@ import tools.archers.smpcore.teams.Team;
 /** What the working settings do in game, plus alerts gated by them. */
 public final class SettingEffects implements Listener {
     private static final int MOB_SPAWN_RADIUS = 128;
+    private static final Set<CreatureSpawnEvent.SpawnReason> WORLD_SPAWNS = Set.of(CreatureSpawnEvent.SpawnReason.NATURAL,
+        CreatureSpawnEvent.SpawnReason.PATROL, CreatureSpawnEvent.SpawnReason.JOCKEY, CreatureSpawnEvent.SpawnReason.MOUNT);
 
     private final Plugin plugin;
     private final Settings settings;
@@ -106,7 +111,10 @@ public final class SettingEffects implements Listener {
         if (inventory.getBoots() == null) inventory.setBoots(new ItemStack(Material.CHAINMAIL_BOOTS));
     }
 
-    /** Team chat goes to the team only; everyone else's chat skips players with Public Chat off. */
+    /**
+     * Team chat goes to the team only; everyone else's chat skips players with Public Chat off.
+     * Display Rank (a + setting, so only + players have it) puts BagelSMP's "+" before their name.
+     */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChat(AsyncChatEvent event) {
         Player sender = event.getPlayer();
@@ -118,12 +126,20 @@ public final class SettingEffects implements Listener {
             return;
         }
         event.viewers().removeIf(viewer -> viewer instanceof Player p && p != sender && !settings.on(p, Setting.PUBLIC_CHAT));
+        if (settings.on(sender, Setting.DISPLAY_RANK)) {
+            ChatRenderer format = event.renderer(); // keep another plugin's chat format, with the + added to the name
+            event.renderer((source, name, message, viewer) -> format.render(source, Component.text("+", Text.NAME).append(name), message, viewer));
+        }
     }
 
-    /** Natural hostile spawns are skipped where every nearby player has Mob Spawning off. */
+    /**
+     * Hostile mobs that spawn on their own (in the dark, patrols, jockeys riding them) are skipped where
+     * every player within 128 blocks, the range mobs spawn in, has Mob Spawning off. Animals, spawners,
+     * spawn eggs, raids and phantoms (their own setting) are left alone.
+     */
     @EventHandler(ignoreCancelled = true)
     public void onSpawn(CreatureSpawnEvent event) {
-        if (event.getSpawnReason() != CreatureSpawnEvent.SpawnReason.NATURAL || !(event.getEntity() instanceof Monster)) return;
+        if (!WORLD_SPAWNS.contains(event.getSpawnReason()) || !(event.getEntity() instanceof Enemy) || event.getEntity() instanceof Phantom) return;
         boolean anyone = false;
         for (Player player : event.getLocation().getWorld().getPlayers()) {
             if (player.getLocation().distanceSquared(event.getLocation()) > MOB_SPAWN_RADIUS * MOB_SPAWN_RADIUS) continue;

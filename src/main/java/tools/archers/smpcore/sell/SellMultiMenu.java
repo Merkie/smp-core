@@ -34,6 +34,6 @@ public final class SellMultiMenu extends Menu {
         }
         return icon.lore(
             Text.of("Progress to ", Text.GRAY, Tiers.label(tiers.multiplier(reached + 1)), Text.WHITE),
-            Buttons.bar(tiers.fraction(earned, reached)).append(Component.text(" " + tiers.percent(earned, reached), Text.ACCENT))).build();
+            Buttons.bar(tiers.fraction(earned, reached)).append(Component.text(" " + tiers.percent(earned, reached), Text.accent()))).build();
     }
 }

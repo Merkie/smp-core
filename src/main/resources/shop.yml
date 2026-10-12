@@ -1,0 +1,85 @@
+# /shop, as on BagelSMP (2026-10-12). Each category is a button on the main menu (slot 0-26).
+# Items: price is for one item (cents allowed: 0.5). amount is where the buy screen starts.
+# slot is where the item shows in its category (0-44; default 9, 10, 11... in order). name and color
+# (hex) change how it's shown. A category with currency: shards is paid in shards from /afk.
+# Spawners take a mob (spawner: pig). Run /smp reload after editing.
+categories:
+  end:
+    name: End
+    icon: end_stone
+    slot: 11
+    items:
+      - {item: ender_chest, price: 2500}
+      - {item: ender_pearl, price: 75}
+      - {item: end_stone, price: 4, amount: 16}
+      - {item: dragon_breath, price: 64, name: "Dragon's Breath"}
+      - {item: end_rod, price: 100}
+      - {item: chorus_fruit, price: 54}
+      - {item: popped_chorus_fruit, price: 24}
+      - {item: shulker_shell, price: 350}
+      - {item: shulker_box, price: 800}
+  nether:
+    name: Nether
+    icon: netherrack
+    slot: 12
+    items:
+      - {item: blaze_rod, price: 150}
+      - {item: nether_wart, price: 48}
+      - {item: glowstone_dust, price: 15}
+      - {item: magma_cream, price: 48}
+      - {item: ghast_tear, price: 350}
+      - {item: quartz, price: 15}
+      - {item: soul_sand, price: 15}
+      - {item: magma_block, price: 35}
+      - {item: crying_obsidian, price: 150}
+  gear:
+    name: Gear
+    icon: totem_of_undying
+    slot: 13
+    items:
+      - {item: obsidian, price: 100}
+      - {item: end_crystal, price: 350}
+      - {item: respawn_anchor, price: 1000}
+      - {item: glowstone, price: 100}
+      - {item: totem_of_undying, price: 1500}
+      - {item: ender_pearl, price: 75}
+      - {item: golden_apple, price: 250}
+      - {item: experience_bottle, price: 100}
+      - {item: arrow, price: 500}
+  food:
+    name: Food
+    icon: cooked_beef
+    slot: 14
+    items:
+      - {item: potato, price: 50}
+      - {item: sweet_berries, price: 30}
+      - {item: melon_slice, price: 20}
+      - {item: carrot, price: 50}
+      - {item: apple, price: 25}
+      - {item: cooked_chicken, price: 30}
+      - {item: cooked_beef, price: 35}
+      - {item: golden_carrot, price: 100}
+      - {item: golden_apple, price: 250}
+  shards:
+    name: Shard Shop
+    title: Shards
+    icon: amethyst_shard
+    color: "#A303F9"
+    slot: 15
+    currency: shards
+    items:
+      # BagelSMP also sells crate keys here (slots 2-6). With a crate plugin, sell them by running
+      # its command; {player} and {amount} are filled in. For example:
+      # - {slot: 2, item: tripwire_hook, name: Common Key, color: "#3CA720", price: 300, commands: ["crates key give {player} common {amount}"]}
+      # - {slot: 3, item: tripwire_hook, name: Prime Key, color: "#2386D3", price: 2250, commands: [...]}
+      # - {slot: 4, item: tripwire_hook, name: Gold Key, color: "#E3B900", price: 2250, commands: [...]}
+      # - {slot: 5, item: tripwire_hook, name: Amethyst Key, color: "#6E3AAD", price: 6000, commands: [...]}
+      - {spawner: pig, price: 750, color: "#FFDD00"}
+      - {spawner: cow, price: 1050, color: "#C8A165"}
+      - {spawner: zombie, price: 1200, color: "#4C9656"}
+      - {spawner: spider, price: 2250, color: "#6B5160"}
+      - {spawner: skeleton, price: 2250, color: "#C6C6C6"}
+      - {spawner: creeper, price: 1875, color: "#4CBB17"}
+      - {spawner: zombified_piglin, price: 2250, color: "#E39191"}
+      - {spawner: blaze, price: 2250, color: "#FFA033"}
+      - {spawner: iron_golem, price: 2250, color: "#D8D8D8"}

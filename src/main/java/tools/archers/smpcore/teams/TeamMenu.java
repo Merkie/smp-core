@@ -20,7 +20,7 @@ public final class TeamMenu extends Menu {
     public TeamMenu(Player player, Team team) {
         super(6, Text.smallCaps(team.name()));
         Teams teams = SMPCore.get().teams();
-        set(4, Icon.of(Material.WHITE_BANNER).name(Text.of(Teams.display(team), Text.ACCENT)).lore(
+        set(4, Icon.of(Material.WHITE_BANNER).name(Text.of(Teams.display(team), Text.accent())).lore(
             "Owner: " + SMPCore.get().accounts().name(team.owner()),
             "Created: " + Text.date(team.created()),
             "Members: " + team.size() + "/" + teams.maxMembers()).build());

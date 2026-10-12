@@ -1,7 +1,6 @@
 package tools.archers.smpcore.menu;
 
 import java.util.function.Consumer;
-import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Text;
@@ -24,14 +23,14 @@ public final class ConfirmMenu extends Menu {
     /** With the buttons elsewhere: BagelSMP's order menus use 10 and 16. */
     public ConfirmMenu(String title, ItemStack shown, String cancelLore, String confirmLore, int cancelSlot, int confirmSlot) {
         super(3, Text.smallCaps(title));
-        button(cancelSlot, Icon.of(Material.RED_STAINED_GLASS_PANE).name("Cancel").lore(cancelLore).build(), event -> {
+        button(cancelSlot, Buttons.cancel().lore(cancelLore).build(), event -> {
             Player player = (Player) event.getWhoClicked();
             if (!decide(onCancel)) return;
             if (back != null) back.accept(player);
             else close(player);
         });
         set(13, shown);
-        button(confirmSlot, Icon.of(Material.LIME_STAINED_GLASS_PANE).name("Confirm").lore(confirmLore).build(), event -> {
+        button(confirmSlot, Buttons.confirm().lore(confirmLore).build(), event -> {
             Player player = (Player) event.getWhoClicked();
             // Close first, so a menu that onConfirm opens is not closed right after
             if (!decided) close(player);

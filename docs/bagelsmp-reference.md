@@ -5,7 +5,7 @@ Observed on BagelSMP (Minecraft 1.21.11 protocol) on 2026-10-12, with a bot acco
 ## Style
 
 - Titles and button names use small-caps Unicode (`ᴀᴜᴄᴛɪᴏɴ`), with page numbers in normal digits: `ᴀᴜᴄᴛɪᴏɴ (Page 1/562)`. Changing a page, sort or filter reopens the menu.
-- Button names are `#FFDD00`. Selected options read `● Name` in `#FFDD00`, the others `○ Name` in white.
+- Button names are `#FFDD00`. Selected options read `● Name` in `#FFDD00`, the others `○ Name` in white. Back panes are named in red `#E00202`; confirmation menus use `#FD0100` for Cancel and `#01FC01` for Confirm.
 - Prices are `#00FC00` or `#00FF00`. Names in chat are `#FFB347`. ON is bold `#7AFC00` and OFF is bold `#FC0000`.
 - Rounding: `$0.5`, `$120`, `$1.1K`, `$10.5K`, `$999K` (for $999,999, so it rounds down), `$2.1B`. Leaderboards show the same numbers without `$`. `/bal` prints the exact amount: `You have $32,242.50.`
 
@@ -34,6 +34,11 @@ Observed on BagelSMP (Minecraft 1.21.11 protocol) on 2026-10-12, with a bot acco
 | `ᴛᴇᴀᴍ ᴍᴏɴᴇʏ (Page x/y)` | 6 | Banners with `Money: 2.4B (#1)`, `Owner:`, `Members: 20/50`. 46 hopper sort (Kills, Money, Deaths, Mobs Killed, Blocks Placed, Blocks Broken, Playtime, Duel Wins, Duel Losses). |
 | Team page | 6 | 4 banner (`Owner`, `Created: Aug 27, 2026`, `Members`). 9–17 totals with ranks. Member heads from 18: `[Leader] name`, `Joined: date`. Gray `ᴏᴘᴇɴ ꜱʟᴏᴛ` panes after. 45 back. |
 | `/sellhistory` → `ꜱᴇʟʟ ʜɪꜱᴛᴏʀʏ (Page x/y)` | 6 | 48 sort (Most Sold, Least Sold, Most Money, Least Money, Recently Sold, Oldest Sold), 49 refresh, 50 filter. |
+| `/shop` → `ꜱʜᴏᴘ` | 3 | 11 End (end stone), 12 Nether (netherrack), 13 Gear (totem), 14 Food (cooked beef), 15 Shard Shop (amethyst shard, `#A303F9`). Lore `Click to view the end shop`. |
+| `ꜱʜᴏᴘ - ᴇɴᴅ` and the others | 3 | Items at 9–17 with white names and `Buy Price: $X` for the starting amount (End Stone starts at 16, $64). 18 red Back. `ꜱʜᴏᴘ - ꜱʜᴀʀᴅꜱ`: crate keys at 2–6 and spawners at 9–17, named like `ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ` in the mob's color, with `Buy Price: 750x Shards` (purple, `Shards` bold). |
+| `ʙᴜʏɪɴɢ ᴘᴏᴛᴀᴛᴏ` | 3 | 13 the item at the chosen amount, with the total. Red `1` (9), `-16` (10), `-1` (11); green `+1` (15), `+16` (16), `64` (17). A pane shows only if its change stays between 1 and a full stack, so unstackable items get none and ender pearls get `16` instead of `64`. 21 red Cancel goes back to the category; 23 green Confirm buys and stays open. Reds `#E00202`, greens `#02DE4F`. |
+| `/rtp` → `ʀᴀɴᴅᴏᴍ ᴛᴇʟᴇᴘᴏʀᴛ` | 3 | 11 Overworld (grass block), 13 Nether (netherrack), 15 End (end stone). Lore: `Click to randomly teleport`, blank, `Players (907)`, `NA East (290ms)`. `/rtp overworld\|nether\|end` skips the menu. |
+| `/afk` → `ᴀꜰᴋ ᴀʀᴇᴀꜱ (Page x/y)` | 6 | AFK zones (`ᴀꜰᴋ 1`, `119/200`). Arriving shows the title `ᴀꜰᴋ` (`#A500F8`) over `Earn one shard per minute`. |
 
 ## Signs
 
@@ -56,12 +61,17 @@ You listed Stone Sword for $999K.    You unlisted Stone Sword.
 Purchased Chainmail Chestplate from Seller!   (then back to /ah)
 You ordered 1 Stone.                 (then back to /orders)
 You cancelled the order successfully.
+You bought 1 Potato for $50.          (the buy screen stays open)
+You teleported to a random location.  (about 5 seconds after clicking)
+You have ★1.2K.                       (/shards)
 You are not in a team. Use /team create (name).
 Usage: /team join (team)             Link your Discord account with /link before creating a team.
 YOU -> name: message                 name -> YOU: message
 ᴍᴏʙ ꜱᴘᴀᴡɴɪɴɢ ɪꜱ ɴᴏᴡ ᴏɴ
 ```
 
+Public chat shows a `+` (`#FFB347`) before a + player's name, the name in `#B5B4B9` and `: message` in `#CDCFD7`.
+
 ## Not observed
 
-These weren't captured: delivering to an order, and an order that completed or expired.
+These weren't captured: delivering to an order, an order that completed or expired, and buying from the Shard Shop.

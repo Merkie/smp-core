@@ -100,7 +100,7 @@ public final class AuctionHouse {
         if (!paid[0]) return Result.FUNDS;
         listings.remove(id);
         Items.give(buyer, listing.item());
-        buyer.sendMessage(Text.of("Purchased", Text.ACCENT, " " + describe(listing.item()) + " from ", Text.GRAY, listing.sellerName(), Text.ACCENT, "!", Text.GRAY));
+        buyer.sendMessage(Text.of("Purchased", Text.accent(), " " + describe(listing.item()) + " from ", Text.GRAY, listing.sellerName(), Text.accent(), "!", Text.GRAY));
         SMPCore.get().effects().alert(listing.seller(), Setting.AUCTION_ALERTS, Text.of(buyer.getName(), Text.NAME, " bought your ", Text.GRAY,
             describe(listing.item()), Text.NAME, " for ", Text.GRAY, Money.brief(toSeller), Text.MONEY, ".", Text.GRAY));
         return Result.OK;

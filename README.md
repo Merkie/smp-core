@@ -1,6 +1,6 @@
 # SMPCore
 
-A Paper plugin with DonutSMP/BagelSMP's economy and social menus: `/sell`, `/sellmulti`, `/worth`, `/ah`, `/orders`, `/settings`, `/team` and `/leaderboard`, plus the money commands they need. Menu layouts, colors, small-caps titles, messages and the full price table were captured from BagelSMP (a DonutSMP copy) on 2026-10-12.
+A Paper plugin with DonutSMP/BagelSMP's economy and social menus: `/sell`, `/sellmulti`, `/worth`, `/ah`, `/orders`, `/shop`, `/rtp`, `/settings`, `/team` and `/leaderboard`, plus the money commands they need and an in-game setup menu for your server's name and colors. Menu layouts, colors, small-caps titles, messages and the full price table were captured from BagelSMP (a DonutSMP copy) on 2026-10-12.
 
 ## Existing plugins
 
@@ -17,7 +17,8 @@ Requires **Paper 1.21.11 or newer** and Java 21+. The full menu test suite passe
 1. Put `smp-core-<version>.jar` in `plugins/`.
 2. Optional: install [PacketEvents](https://modrinth.com/plugin/packetevents) 2.14+ for BagelSMP's `Worth: $X` line under items when you hover over them.
 3. Optional: install [Vault](https://github.com/MilkBowl/Vault). SMPCore then provides the server's economy, so shops and other plugins use the same balances. Remove any other economy plugin, such as EssentialsX Economy.
-4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml` and `data.db`.
+4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml`, `shop.yml` and `data.db`.
+5. Join as an operator and run `/smp setup` to name the server and pick its colors.
 
 SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin provides those, the one that loads first keeps the plain command name. Use the `smpcore:` prefix to reach SMPCore's version.
 
@@ -38,16 +39,31 @@ SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin prov
 | `/leaderboard [board\|teams]` (`/lb`) | Money, deaths, playtime, blocks placed or broken, mobs killed, kills, and team totals. Click a player for their stats page. |
 | `/bal [player]`, `/pay <player> <amount>`, `/baltop` | Money. `/pay` refuses amounts under `pay.minimum` and players with Payments off. |
 | `/msg`, `/r` | Private messages, shown as `YOU -> name: hi`. They honor the Private Messages setting. |
+| `/shop [category]` | BagelSMP's shop: End, Nether, Gear, Food and the Shard Shop. Pick an amount with the red and green panes, then Confirm. |
+| `/rtp [overworld\|nether\|end]` (`/wild`) | Random teleport to safe ground, up to 10,000 blocks out by default. Without a dimension it opens BagelSMP's menu. |
+| `/shards [player]`, `/afk` | Shards, spent in the Shard Shop. `/afk` goes to the AFK area, where players earn one shard a minute. |
 | `/nightvision` (`/nv`) | Toggles the Night Vision setting. |
 | `/eco give\|take\|set <player> <amount>` | Admin balance changes (`smpcore.admin`). |
-| `/smpcore reload` | Re-reads `config.yml` and `prices.yml` (`smpcore.admin`). |
+| `/smp ...` | Admin tools (`smpcore.admin`); see below. |
 
 Clicking cycles a sort or filter button forward; right-click cycles it back. Search, amount and price buttons open a sign, as on BagelSMP: type on the top line, above the arrows, and press Done. A blank sign cancels.
 
+SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/smp` lists only its real commands.
+
+### Admin: `/smp`
+
+| Command | What it does |
+| --- | --- |
+| `/smp setup` | The setup menu. The first time, it asks for the server's name on a sign, then the theme color, then the second color. Type `Archer` (or `ArcherSMP`) and the server is ArcherSMP: Archer in the theme color, SMP in the second. The + rank becomes Archer+. The theme color also colors menu buttons. The menu also sets the `/rtp` radius, center and cooldown, Nether and End RTP, the AFK area, the starting balance and the sidebar, and reloads the files. |
+| `/smp setworth <item\|hand> <price> [category]` | Sets a sell price in `prices.yml` and reloads it: `/smp setworth stone 10`. `0` makes an item worth nothing. An item that wasn't sellable before goes in the blocks category unless you name one (crops, ores, mob, natural, fish, armor, enchanted, potions, blocks). |
+| `/smp plus give\|remove <player>`, `/smp plus list` | Gives or takes the + rank. It works offline and lasts until removed. |
+| `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
+| `/smp reload` | Re-reads `config.yml`, `prices.yml` and `shop.yml`. |
+
 ### Permissions
 
-- `smpcore.admin` (ops by default) unlocks `/eco` and `/smpcore reload`.
-- `smpcore.plus` stands for BagelSMP's "+" rank. It raises the listing and order limits from 18 to 45 and unlocks the + settings: Quick Auction Buy (no purchase confirmation), Auction Quick Sell (no listing confirmation), Hide Name and Display Rank.
+- `smpcore.admin` (ops by default) unlocks `/smp` and `/eco`, and skips the `/rtp` cooldown.
+- `smpcore.plus` is BagelSMP's + rank, named after your server (Archer+). Give it with `/smp plus give` or a permissions plugin. It raises the listing and order limits from 18 to 45 and unlocks the + settings: Quick Auction Buy (no purchase confirmation), Auction Quick Sell (no listing confirmation), Hide Name and Display Rank (a `+` before your name in chat).
 
 ## How it works
 
@@ -56,6 +72,12 @@ Clicking cycles a sort or filter button forward; right-click cycles it back. Sea
 **Auction house.** A listing holds the real item until it's bought or taken back. Listings last `auction.duration-hours`; BagelSMP's last 90 days. Expired listings leave the auction and wait in the seller's Your Items. Optional `tax-percent` is taken from the seller's share.
 
 **Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can collect items or cancel. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type.
+
+**Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards. Spawners keep their mob when anyone places them; vanilla only does that for operators. With `spawners.silk-touch` on (the default), mining a spawner with Silk Touch drops it with its mob, so a bought spawner can be moved. BagelSMP also sells crate keys there. SMPCore has no crates, but `shop.yml` shows how to sell another plugin's keys by running its command.
+
+**Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
+
+**Random teleport.** `/rtp` picks a random spot within `rtp.radius` blocks of the center, loads that chunk without freezing the server, and checks it. It moves the player only to solid, dry ground with room to stand, and never to an ocean, lava, fire, magma, cactus or powder snow. Otherwise it tries another spot, up to 100 times. Nether trips land under the roof and above the lava sea, and End trips land on an island. A teleport usually takes 2 to 4 seconds. Players wait `rtp.cooldown-seconds` between trips.
 
 **Worth tooltips.** With PacketEvents installed, hovering over an item shows `Worth: $X` at the bottom of its tooltip: what `/sell` would pay for the whole stack at your current multiplier. For a shulker box, that's its sellable contents. The line exists only in what each player's game shows. Real items never change, and players in creative mode see plain items. SMPCore's own menu buttons don't get it. Turn it off per player with the Worth Display setting.
 
@@ -74,15 +96,16 @@ Clicking cycles a sort or filter button forward; right-click cycles it back. Sea
 | Sound Notifications | Sound with alerts and messages. |
 | Quick Auction Buy, Auction Quick Sell (+) | Skip the confirmation menus. |
 | Chainmail on Respawn | Equips chainmail armor in empty armor slots after you respawn. |
-| Mob Spawning | Natural hostile mobs don't spawn near players who all have it off. |
+| Mob Spawning | Off stops hostile mobs spawning on their own (in the dark, and patrols) wherever every player within 128 blocks has it off. Animals, spawners, spawn eggs and raids are unaffected; phantoms have their own setting. |
 | Phantom Spawning | Off (the default) stops phantoms spawning for you. |
 | Night Vision | Permanent night vision. |
 | Player Visibility | Off hides other players. |
 | Scoreboard | The sidebar with money, kills, deaths, playtime and team. |
 | Team Invites, Team Chat | Off refuses team invites. Team Chat on sends your chat to your team only. |
 | Worth Display | The `Worth: $X` tooltip line (needs PacketEvents). |
+| Display Rank (+) | A `+` before your name in chat. It keeps any chat format another plugin sets. |
 
-The rest are stored so players see BagelSMP's full menu: Chat Server Messages, Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, TP Auto, Voice Chat, Hide Name, TPA Confirm Menus, Random Coords, Display Rank, TPA Requests, TPA Here Requests, After Duel Songs and Quiet Spawn. Other plugins can read them with `SMPCore.get().settings().on(player, Setting.X)`. To hide them from the menu, set `settings.show-preference-only: false`.
+The rest are stored so players see BagelSMP's full menu: Chat Server Messages, Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, TP Auto, Voice Chat, Hide Name, TPA Confirm Menus, Random Coords, TPA Requests, TPA Here Requests, After Duel Songs and Quiet Spawn. Other plugins can read them with `SMPCore.get().settings().on(player, Setting.X)`. To hide them from the menu, set `settings.show-preference-only: false`.
 
 **Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join or leave, and before a leaderboard opens. Team totals are the sums of their members' totals.
 
@@ -96,7 +119,7 @@ The rest are stored so players see BagelSMP's full menu: Chat Server Messages, B
 "splash_potion[strong_healing]": { price: 10, category: potions, group: potions }
 ```
 
-Edit it and run `/smpcore reload`. Items without an entry can't be sold. BagelSMP lists 17 enchanted books at $0: both curses, and every level of Breach, Density, Wind Burst and Lunge. They show in `/worth` but sell for nothing.
+Edit it and run `/smp reload`, or change one price in game with `/smp setworth`. Items without an entry can't be sold. BagelSMP lists 17 enchanted books at $0: both curses, and every level of Breach, Density, Wind Burst and Lunge. They show in `/worth` but sell for nothing.
 
 [docs/bagelsmp-prices.csv](docs/bagelsmp-prices.csv) has the same table as a spreadsheet. BagelSMP rounds prices on screen ($1.1K, $0.3), so 34 entries marked `possibly_rounded` may be slightly off. Neither its menu nor `/worth` shows more precision.
 
@@ -104,7 +127,10 @@ Edit it and run `/smpcore reload`. Items without an entry can't be sold. BagelSM
 
 ## Configuration
 
+`/smp setup` changes most of these in game.
+
 ```yaml
+server: { name: "", theme: yellow, second: white }   # set by /smp setup
 starting-balance: 0
 sell-multiplier: { step: 0.1, thresholds: [25000, 150000, ...] }   # dollars, at most 20 tiers
 auction: { duration-hours: 2160, tax-percent: 0, min-price: 1, max-price: 1t, listing-limit: 18, plus-listing-limit: 45 }
@@ -112,19 +138,24 @@ orders: { duration-hours: 168, max-amount: 10000, order-limit: 18, plus-order-li
 teams: { max-members: 50, friendly-fire: false }
 pay: { minimum: 1 }
 settings: { show-preference-only: true }
-sidebar: { enabled: true, title: SMP, footer: play.example.net }
+sidebar: { enabled: true, footer: play.example.net }   # titled with the server name
+rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
+afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
+spawners: { silk-touch: true }
 ```
 
 ## Data
 
-Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, stats, settings, sell progress and history, listings with their items, orders with delivered items, and teams. Money is stored in cents. Back up this file with the world.
+Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, and teams. Money is stored in cents. Back up this file with the world.
 
 When the server stops, open `/sell` and delivery chests are processed, and items waiting in a menu or a price prompt go back to their owner.
 
 ## Not copied from BagelSMP
 
 - **Order matching from `/sell`.** DonutSMP sends `/sell` items to higher-paying orders first. SMPCore doesn't.
-- **Other systems.** Shards, duels, bounties, treats and TPA aren't included, along with their leaderboards and stats.
+- **AFK zones.** BagelSMP has several numbered AFK zones with a 200-player cap each. SMPCore has one AFK area.
+- **Crates.** The Shard Shop's keys need a crate plugin.
+- **Other systems.** Duels, bounties, treats and TPA aren't included, along with their leaderboards and stats.
 
 ## Development
 
@@ -141,6 +172,9 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 - sign input
 - /settings, /pay, /team, /msg, /leaderboard and /sellhistory
 - that leaving mid-menu loses nothing
+- /shop with money and shards, and placing and mining a bought spawner as a non-operator
+- /smp setup, setworth and plus, and that `smpcore:` commands are hidden
+- /afk earning, and /rtp in all three dimensions
 
 1. Start a Paper server with `online-mode=false`, `white-list=false`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder.
 2. Run:
@@ -148,4 +182,10 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 ```sh
 cd e2e && npm install
 MC_PORT=25565 MC_VERSION=1.21.11 npm test   # mineflayer speaks up to 1.21.11 and 26.1
+```
+
+`e2e/world.js` needs real terrain: a server with a normal world and `difficulty=normal`. It runs 20 random teleports across the three dimensions and checks each lands on safe ground outside oceans. It also checks that hostile mobs spawn at night with Mob Spawning on and none spawn with it off. It takes about two minutes:
+
+```sh
+MC_PORT=25565 MC_VERSION=1.21.11 node world.js
 ```

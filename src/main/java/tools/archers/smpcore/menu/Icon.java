@@ -31,7 +31,7 @@ public final class Icon {
 
     /** A small-caps name in the accent color, as BagelSMP names its buttons. */
     public Icon name(String text) {
-        return name(Text.of(Text.smallCaps(text), Text.ACCENT));
+        return name(Text.of(Text.smallCaps(text), Text.accent()));
     }
 
     public Icon name(Component name) {

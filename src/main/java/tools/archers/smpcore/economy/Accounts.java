@@ -2,6 +2,7 @@ package tools.archers.smpcore.economy;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.LongSupplier;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.Database;
 
@@ -10,9 +11,10 @@ public final class Accounts {
     public record Account(UUID uuid, String name) {}
 
     private final Database db;
-    private final long startingBalance;
+    private final LongSupplier startingBalance;
 
-    public Accounts(Database db, long startingBalance) {
+    /** startingBalance is read when a new player joins, so /smp setup changes apply at once. */
+    public Accounts(Database db, LongSupplier startingBalance) {
         this.db = db;
         this.startingBalance = startingBalance;
     }
@@ -23,7 +25,7 @@ public final class Accounts {
         db.update(
             "INSERT INTO players (uuid, name, balance, first_join, last_seen) VALUES (?, ?, ?, ?, ?) "
                 + "ON CONFLICT (uuid) DO UPDATE SET name = excluded.name, last_seen = excluded.last_seen",
-            player.getUniqueId(), player.getName(), startingBalance, now, now);
+            player.getUniqueId(), player.getName(), startingBalance.getAsLong(), now, now);
     }
 
     public void seen(UUID uuid) {
@@ -38,7 +40,7 @@ public final class Accounts {
     public void create(UUID uuid, String name) {
         long now = System.currentTimeMillis();
         db.update("INSERT OR IGNORE INTO players (uuid, name, balance, first_join, last_seen) VALUES (?, ?, ?, ?, ?)",
-            uuid, name == null ? uuid.toString().substring(0, 8) : name, startingBalance, now, now);
+            uuid, name == null ? uuid.toString().substring(0, 8) : name, startingBalance.getAsLong(), now, now);
     }
 
     public long balance(UUID uuid) {
