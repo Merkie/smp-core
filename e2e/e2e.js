@@ -41,10 +41,15 @@ class Player {
     this.bot.on('windowOpen', (win) => this.windows.push(win))
     this.signs = []
     this.bot._client.on('open_sign_entity', (packet) => this.signs.push(packet))
+    this.sidebarAt = null
+    this.bot._client.on('scoreboard_display_objective', (packet) => packet.position === 1 && (this.sidebarAt ??= Date.now()))
     this.bot._client.on('declare_commands', (packet) => (this.commands = packet.nodes.map((n) => n.extraNodeData?.name).filter(Boolean)))
     this.bot.on('kicked', (reason) => console.log(`${this.name} kicked:`, JSON.stringify(reason)))
     await new Promise((resolve, reject) => {
-      this.bot.once('spawn', resolve)
+      this.bot.once('spawn', () => {
+        this.spawnAt = Date.now()
+        resolve()
+      })
       this.bot.once('error', reject)
       this.bot.once('end', (reason) => reject(new Error(`${this.name} disconnected: ${reason}`)))
     })
@@ -476,6 +481,7 @@ try {
     await tester.expectWindow(/ꜱᴇʟʟ$/)
     await tester.shiftIn('diamond')
     await rejoin()
+    assert.ok(tester.sidebarAt && tester.sidebarAt - tester.spawnAt < 300, 'the sidebar shows as soon as you join')
     await tester.say('/bal')
     await tester.expectMessage(/^You have \$33,510\.00\.$/) // the 10 diamonds left in /sell sold at 1.1x
 
@@ -633,10 +639,11 @@ try {
 
     // Buyer isn't an operator, so vanilla would place an empty spawner
     const { Vec3 } = await import('vec3')
-    // Next to Buyer (so the mined spawner lands in reach) and not where Tester stands
+    // Next to Buyer, so the mined spawner lands in reach, with Tester out of the way
+    await tester.say('/tp Tester ~ ~ ~10')
+    await sleep(500)
     const pos = buyer.bot.entity.position.floored()
-    const at = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => pos.offset(dx, 0, dz))
-      .find((p) => buyer.bot.blockAt(p)?.name === 'air' && p.offset(0.5, 0, 0.5).distanceTo(tester.bot.entity.position) > 1.5)
+    const at = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => pos.offset(dx, 0, dz)).find((p) => buyer.bot.blockAt(p)?.name === 'air')
     const ground = buyer.bot.blockAt(at.offset(0, -1, 0))
     await buyer.bot.equip(buyer.bot.inventory.items().find((i) => i.name === 'spawner'), 'hand')
     await buyer.bot.lookAt(at.offset(0.5, 0, 0.5), true)
@@ -648,7 +655,6 @@ try {
     await tester.say('/give Buyer netherite_pickaxe[enchantments={silk_touch:1,efficiency:5}] 1')
     await sleep(500)
     await buyer.bot.equip(buyer.bot.inventory.items().find((i) => i.name === 'netherite_pickaxe'), 'hand')
-    await tester.say('/tp Tester ~ ~ ~10') // out of reach of the drop
     // mineflayer's dig() can't read 1.21.11 enchantments, so send the digging packets directly
     const dig = (status) => buyer.bot._client.write('block_dig', { status, location: at, face: 1, sequence: 0 })
     dig(0)

@@ -85,6 +85,7 @@ public final class SettingEffects implements Listener {
         settings.load(player.getUniqueId());
         apply(player, Setting.NIGHT_VISION);
         apply(player, Setting.PLAYER_VISIBILITY);
+        apply(player, Setting.SCOREBOARD); // draw the sidebar now rather than at the next 2-second refresh
         for (Player other : Bukkit.getOnlinePlayers()) {
             if (other != player && !settings.on(other, Setting.PLAYER_VISIBILITY)) other.hidePlayer(plugin, player);
         }
