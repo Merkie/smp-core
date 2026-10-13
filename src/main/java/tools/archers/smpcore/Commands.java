@@ -25,6 +25,8 @@ import tools.archers.smpcore.catalog.Group;
 import tools.archers.smpcore.catalog.SellCategory;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
+import tools.archers.smpcore.homes.Homes;
+import tools.archers.smpcore.homes.HomesMenu;
 import tools.archers.smpcore.menu.ConfirmMenu;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.orders.OrdersMenu;
@@ -123,6 +125,36 @@ public final class Commands implements TabExecutor {
                     () -> player.sendMessage(Text.error("Usage: /rtp [overworld|nether|end]")));
             }
             case "afk" -> plugin.afk().go(player);
+            case "tpa", "tpahere" -> {
+                if (args.length == 0) player.sendMessage(Text.error("Usage: /" + name + " (player)"));
+                else plugin.requests().request(player, args[0], name.equals("tpahere"));
+            }
+            case "tpaccept" -> plugin.requests().accept(player, args.length > 0 ? args[0] : null);
+            case "tpadeny" -> plugin.requests().deny(player, args.length > 0 ? args[0] : null);
+            case "tpacancel" -> plugin.requests().cancel(player, args.length > 0 ? args[0] : null);
+            case "tpauto" -> plugin.requests().toggleAuto(player);
+            case "homes" -> new HomesMenu(player).open(player);
+            case "home" -> {
+                if (args.length == 0) {
+                    new HomesMenu(player).open(player);
+                    return;
+                }
+                plugin.homes().of(player.getUniqueId()).stream()
+                    .filter(h -> args[0].equals(String.valueOf(h.slot())) || args[0].equalsIgnoreCase(h.name())).findFirst()
+                    .ifPresentOrElse(home -> plugin.homes().teleport(player, home), () -> player.sendMessage(Text.error("You don't have a home called " + args[0] + ".")));
+            }
+            case "sethome" -> {
+                Integer slot = null;
+                if (args.length > 0) {
+                    try {
+                        slot = Integer.parseInt(args[0]);
+                    } catch (NumberFormatException e) {
+                        player.sendMessage(Text.error("Usage: /sethome [1-" + Homes.SLOTS + "]"));
+                        return;
+                    }
+                }
+                plugin.homes().startSetHome(player, slot);
+            }
             case "nightvision" -> {
                 boolean on = !plugin.settings().on(player, Setting.NIGHT_VISION);
                 plugin.settings().set(player.getUniqueId(), Setting.NIGHT_VISION, on);
@@ -378,7 +410,17 @@ public final class Commands implements TabExecutor {
                 };
             }
             case "eco" -> args.length == 1 ? List.of("give", "take", "set") : args.length == 2 ? null : List.of();
-            case "pay", "balance", "shards" -> args.length == 1 ? null : List.of();
+            case "pay", "balance", "shards", "tpa", "tpahere" -> args.length == 1 ? null : List.of();
+            case "tpaccept", "tpadeny" -> args.length == 1 && sender instanceof Player p ? plugin.requests().requesters(p) : List.of();
+            case "tpacancel" -> args.length == 1 && sender instanceof Player p ? plugin.requests().asked(p) : List.of();
+            case "home" -> args.length == 1 && sender instanceof Player p
+                ? plugin.homes().of(p.getUniqueId()).stream().map(h -> h.name() != null ? h.name() : String.valueOf(h.slot())).toList() : List.of();
+            case "sethome" -> {
+                if (args.length != 1 || !(sender instanceof Player p)) yield List.of();
+                List<String> slots = new ArrayList<>();
+                for (int i = 1; i <= plugin.homes().limit(p); i++) slots.add(String.valueOf(i));
+                yield slots;
+            }
             case "shop" -> args.length == 1 ? plugin.shop().categories().stream().map(Shop.Category::id).toList() : List.of();
             case "rtp" -> args.length == 1
                 ? Arrays.stream(RandomTeleport.Dimension.values()).filter(d -> plugin.rtp().world(d).isPresent()).map(RandomTeleport.Dimension::id).toList()

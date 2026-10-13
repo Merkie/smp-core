@@ -27,10 +27,10 @@ import tools.archers.smpcore.settings.Setting;
  * own text (its address, by default) with the player's ping at the bottom.
  */
 public final class Sidebar {
-    private static final TextColor SHARDS = TextColor.color(0xA503FC);
-    private static final TextColor KILLS = TextColor.color(0xFF0000);
-    private static final TextColor DEATHS = TextColor.color(0xFC7703);
-    private static final TextColor PLAYTIME = TextColor.color(0xFFDD00);
+    static final TextColor SHARDS = TextColor.color(0xA503FC);
+    static final TextColor KILLS = TextColor.color(0xFF0000);
+    static final TextColor DEATHS = TextColor.color(0xFC7703);
+    static final TextColor PLAYTIME = TextColor.color(0xFFDD00);
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder().character('&').hexColors().build();
 
     private final Map<UUID, Scoreboard> boards = new ConcurrentHashMap<>();
@@ -58,8 +58,7 @@ public final class Sidebar {
         // BagelSMP's lines: a colored icon, the label in white, the value in the icon's color
         List<Component> lines = List.of(
             Component.empty(),
-            Component.empty().append(Component.text("$ ", Text.MONEY, TextDecoration.BOLD)) // only the $ is bold
-                .append(Text.of("Money ", Text.WHITE, Money.number(SMPCore.get().accounts().balance(player.getUniqueId()) / 100), Text.MONEY)),
+            money(SMPCore.get().accounts().balance(player.getUniqueId())),
             line("★", SHARDS, "Shards", Money.number(SMPCore.get().shards().balance(player.getUniqueId()))),
             line("🗡", KILLS, "Kills", Money.number(stats.kills())),
             line("☠", DEATHS, "Deaths", Money.number(stats.deaths())),
@@ -82,7 +81,13 @@ public final class Sidebar {
         return Component.text("", Text.GRAY).append(text.isBlank() ? Component.text("Ping") : LEGACY.deserialize(text));
     }
 
-    private static Component line(String icon, TextColor color, String label, String value) {
+    /** "$ Money 100K", with only the $ in bold. */
+    static Component money(long cents) {
+        return Component.empty().append(Component.text("$ ", Text.MONEY, TextDecoration.BOLD))
+            .append(Text.of("Money ", Text.WHITE, Money.number(cents / 100), Text.MONEY));
+    }
+
+    static Component line(String icon, TextColor color, String label, String value) {
         return Text.of(icon + " ", color, label + " ", Text.WHITE, value, color);
     }
 

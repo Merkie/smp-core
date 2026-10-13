@@ -28,6 +28,7 @@ import org.bukkit.persistence.PersistentDataType;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.homes.Homes;
 import tools.archers.smpcore.menu.Menu;
 import tools.archers.smpcore.settings.Setting;
 
@@ -120,6 +121,7 @@ public final class WorthDisplay implements PacketListener, Listener {
                                                                                     com.github.retrooper.packetevents.protocol.item.ItemStack packetItem) {
         if (packetItem == null || packetItem.isEmpty()) return null;
         ItemStack item = SpigotConversionUtil.toBukkitItemStack(packetItem);
+        if (Homes.isHomeBed(item)) return null;
         long worth = SMPCore.get().sell().worth(player.getUniqueId(), item);
         if (worth <= 0) return null;
         item.editMeta(meta -> {

@@ -2,6 +2,7 @@ package tools.archers.smpcore.world;
 
 import org.bukkit.World;
 import org.bukkit.entity.Player;
+import tools.archers.smpcore.Brand;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Icon;
@@ -19,7 +20,7 @@ public final class RtpMenu extends Menu {
                 button(slot, Icon.of(dimension.icon).name(dimension.label())
                     .lore("Click to randomly teleport", "")
                     .lore(Text.of("Players (", Text.GRAY, String.valueOf(world.getPlayers().size()), Text.NAME, ")", Text.GRAY),
-                        Text.of("Ping (", Text.GRAY, player.getPing() + "ms", Text.NAME, ")", Text.GRAY))
+                        Brand.region(player))
                     .build(), e -> {
                     close(player);
                     rtp.teleport(player, dimension);

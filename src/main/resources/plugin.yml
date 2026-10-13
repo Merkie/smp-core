@@ -2,7 +2,7 @@ name: SMPCore
 version: '${version}'
 main: tools.archers.smpcore.SMPCore
 api-version: '1.21'
-description: DonutSMP/BagelSMP-style /sell, /ah, /orders, /worth, /shop, /rtp, /settings, /team and /leaderboard.
+description: DonutSMP/BagelSMP-style /sell, /ah, /orders, /worth, /shop, /rtp, /tpa, /home, /settings, /team and /leaderboard.
 softdepend: [Vault, packetevents]
 commands:
   sell:
@@ -70,6 +70,31 @@ commands:
     usage: /shards [player]
   afk:
     description: Go to the AFK area to earn shards
+  tpa:
+    description: Ask to teleport to a player
+    usage: /tpa (player)
+  tpahere:
+    description: Ask a player to teleport to you
+    usage: /tpahere (player)
+  tpaccept:
+    description: Accept a teleport request
+    usage: /tpaccept [player]
+  tpadeny:
+    description: Deny a teleport request
+    usage: /tpadeny [player]
+  tpacancel:
+    description: Cancel your teleport request
+    usage: /tpacancel [player]
+  tpauto:
+    description: Accept teleport requests automatically
+  home:
+    description: Open your homes, or go to one
+    usage: /home [number|name]
+  homes:
+    description: Open your homes
+  sethome:
+    description: Get a bed to place as a home
+    usage: /sethome [number]
   smp:
     description: Server setup and admin tools
     usage: /smp setup|setworth|plus|shards|reload

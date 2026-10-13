@@ -21,6 +21,7 @@ import tools.archers.smpcore.auction.AuctionHouse;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
+import tools.archers.smpcore.homes.Homes;
 import tools.archers.smpcore.menu.Menu;
 import tools.archers.smpcore.menu.MenuListener;
 import tools.archers.smpcore.orders.Orders;
@@ -31,15 +32,18 @@ import tools.archers.smpcore.settings.SettingEffects;
 import tools.archers.smpcore.shop.Shop;
 import tools.archers.smpcore.shop.Spawners;
 import tools.archers.smpcore.settings.Settings;
+import tools.archers.smpcore.stats.PlayerCards;
 import tools.archers.smpcore.stats.Sidebar;
 import tools.archers.smpcore.stats.Stats;
 import tools.archers.smpcore.teams.Teams;
+import tools.archers.smpcore.teleport.Requests;
 import tools.archers.smpcore.world.AfkArea;
 import tools.archers.smpcore.world.RandomTeleport;
 
 public final class SMPCore extends JavaPlugin implements Listener {
     private static final List<String> COMMANDS = List.of("sell", "sellmulti", "sellhistory", "worth", "ah", "orders", "settings", "team",
-        "leaderboard", "baltop", "balance", "pay", "eco", "msg", "reply", "nightvision", "shop", "rtp", "shards", "afk");
+        "leaderboard", "baltop", "balance", "pay", "eco", "msg", "reply", "nightvision", "shop", "rtp", "shards", "afk",
+        "tpa", "tpahere", "tpaccept", "tpadeny", "tpacancel", "tpauto", "home", "homes", "sethome");
 
     private static SMPCore instance;
 
@@ -62,6 +66,9 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Shop shop;
     private RandomTeleport rtp;
     private AfkArea afk;
+    private Requests requests;
+    private Homes homes;
+    private PlayerCards cards;
 
     public static SMPCore get() {
         return instance;
@@ -100,11 +107,14 @@ public final class SMPCore extends JavaPlugin implements Listener {
         shards = new Shards(database);
         rtp = new RandomTeleport();
         afk = new AfkArea();
+        requests = new Requests();
+        homes = new Homes(database);
+        cards = new PlayerCards();
         loadPrices();
         loadShop();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, chatPrompt, effects, teams, stats, plus, new Spawners())) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, chatPrompt, effects, teams, stats, plus, new Spawners(), requests, homes)) events.registerEvents(listener, this);
         Commands commands = new Commands(this);
         for (String name : COMMANDS) {
             PluginCommand command = getCommand(name);
@@ -134,6 +144,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> stats.saveAll(true), 20L * 300, 20L * 300);
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(sidebar::update), 40L, 40L);
         scheduler.runTaskTimer(this, () -> afk.pay(), 20L * 60, 20L * 60);
+        scheduler.runTaskTimer(this, () -> requests.expire(), 20L, 20L);
+        scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(cards::update), 100L, 100L);
 
         // After /reload, players are already online
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -187,6 +199,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
             }
         }
         prompt.cancelAll();
+        homes.cancelAll();
         stats.saveAll(true);
         try {
             database.close();
@@ -199,6 +212,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public void onJoin(PlayerJoinEvent event) {
         accounts.joined(event.getPlayer());
         sell.progress(event.getPlayer().getUniqueId());
+        cards.update(event.getPlayer());
     }
 
     /** Keeps "smpcore:sell" and the rest out of chat suggestions, so typing /smp shows only SMPCore's real commands. */
@@ -211,6 +225,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public void onQuit(PlayerQuitEvent event) {
         sidebar.remove(event.getPlayer());
         sell.forget(event.getPlayer().getUniqueId());
+        cards.remove(event.getPlayer().getUniqueId());
     }
 
     public Database database() { return database; }
@@ -232,4 +247,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public Shop shop() { return shop; }
     public RandomTeleport rtp() { return rtp; }
     public AfkArea afk() { return afk; }
+    public Requests requests() { return requests; }
+    public Homes homes() { return homes; }
+    public PlayerCards cards() { return cards; }
 }

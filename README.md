@@ -1,6 +1,6 @@
 # SMPCore
 
-A Paper plugin with DonutSMP/BagelSMP's economy and social menus: `/sell`, `/sellmulti`, `/worth`, `/ah`, `/orders`, `/shop`, `/rtp`, `/settings`, `/team` and `/leaderboard`, plus the money commands they need and an in-game setup menu for your server's name and colors. Menu layouts, colors, small-caps titles, messages and the full price table were captured from BagelSMP (a DonutSMP copy) on 2026-10-12.
+A Paper plugin with DonutSMP/BagelSMP's economy and social menus: `/sell`, `/sellmulti`, `/worth`, `/ah`, `/orders`, `/shop`, `/rtp`, `/tpa`, `/home`, `/settings`, `/team` and `/leaderboard`, plus the money commands they need and an in-game setup menu for your server's name and colors. Menu layouts, colors, small-caps titles, messages and the full price table were captured from BagelSMP (a DonutSMP copy) on 2026-10-12.
 
 ## Existing plugins
 
@@ -42,6 +42,10 @@ SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin prov
 | `/shop [category]` | BagelSMP's shop: End, Nether, Gear, Food and the Shard Shop. Pick an amount with the red and green panes, then Confirm. |
 | `/rtp [overworld\|nether\|end]` (`/wild`) | Random teleport to safe ground, up to 10,000 blocks out by default. Without a dimension it opens BagelSMP's menu. |
 | `/shards [player]`, `/afk` | Shards, spent in the Shard Shop. `/afk` goes to the AFK area, where players earn one shard a minute. |
+| `/tpa <player>`, `/tpahere <player>` | Teleport requests. Confirm in BagelSMP's menu, and the other player gets a clickable request. Clicking anyone's chat message sends them a `/tpa`. |
+| `/tpaccept [player]`, `/tpadeny [player]`, `/tpacancel [player]`, `/tpauto` | Answer the newest request (or that player's), cancel yours, or accept every request automatically. |
+| `/sethome [number]` | Swaps what you're holding for a Home Bed; place it to set the home there. Scrolling away cancels and gives your item back. |
+| `/home [number\|name]`, `/homes` | Your homes: click a bed to go there, or a dye for that home's settings. `/home 1` or `/home Base` goes straight there. |
 | `/nightvision` (`/nv`) | Toggles the Night Vision setting. |
 | `/eco give\|take\|set <player> <amount>` | Admin balance changes (`smpcore.admin`). |
 | `/smp ...` | Admin tools (`smpcore.admin`); see below. |
@@ -79,6 +83,10 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 **Random teleport.** `/rtp` picks a random spot within `rtp.radius` blocks of the center, loads that chunk without freezing the server, and checks it. It moves the player only to solid, dry ground with room to stand, and never to an ocean, lava, fire, magma, cactus or powder snow. Otherwise it tries another spot, up to 100 times. Nether trips land under the roof and above the lava sea, and End trips land on an island. A teleport usually takes 2 to 4 seconds. Players wait `rtp.cooldown-seconds` between trips.
 
+**Teleport requests.** `/tpa` and `/tpahere` open BagelSMP's Confirm Request menu (the other player's location, head, and your region and ping), then send the request with a `[CLICK]` link. Accepting opens the same menu. A request lasts 60 seconds; the sender is told when it expires. Once accepted, the player moves after `teleport-delay-seconds` (5), silently, as on BagelSMP. Each player can turn off TPA Requests or TPA Here Requests, skip the menus (TPA Confirm Menus), or accept everything (TP Auto, `/tpauto`). Chat messages are clickable to `/tpa` their writer; hovering shows the writer's money, kills, playtime, deaths and shards.
+
+**Homes.** `/sethome` gives you a Home Bed in place of the item you're holding. Place it and that bed is your home; scroll away, drop it or move it and you get your item back. A home bed can't be slept in. Right-clicking it opens its settings for the owner: Rename (on a sign), Bed Color (cycles the bed through the 16 colors) and Set Respawn Point. Anyone else sees the owner's head. Anyone can break a home bed after a confirmation: it deletes the home and drops nothing, and the owner is told who did it. Explosions and pistons can't break one. `/sethome` on a used number moves that home and removes its old bed. Players get `homes.limit` (2) homes; + players get `homes.plus-limit` (5).
+
 **Worth tooltips.** With PacketEvents installed, hovering over an item shows `Worth: $X` at the bottom of its tooltip: what `/sell` would pay for the whole stack at your current multiplier. For a shulker box, that's its sellable contents. The line exists only in what each player's game shows. Real items never change, and players in creative mode see plain items. SMPCore's own menu buttons don't get it. Turn it off per player with the Worth Display setting.
 
 **Settings.** These change something in SMPCore:
@@ -104,8 +112,11 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | Team Invites, Team Chat | Off refuses team invites. Team Chat on sends your chat to your team only. |
 | Worth Display | The `Worth: $X` tooltip line (needs PacketEvents). |
 | Display Rank (+) | A `+` before your name in chat. It keeps any chat format another plugin sets. |
+| TPA Requests, TPA Here Requests | Off refuses `/tpa` or `/tpahere` requests to you. |
+| TPA Confirm Menus | Off sends and accepts requests without the confirmation menu. |
+| TP Auto | Accepts teleport requests as they arrive (`/tpauto` toggles it). |
 
-The rest are stored so players see BagelSMP's full menu: Chat Server Messages, Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, TP Auto, Voice Chat, Hide Name, TPA Confirm Menus, Random Coords, TPA Requests, TPA Here Requests, After Duel Songs and Quiet Spawn. Other plugins can read them with `SMPCore.get().settings().on(player, Setting.X)`. To hide them from the menu, set `settings.show-preference-only: false`.
+The rest are stored so players see BagelSMP's full menu: Chat Server Messages, Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, Voice Chat, Hide Name, Random Coords, After Duel Songs and Quiet Spawn. Other plugins can read them with `SMPCore.get().settings().on(player, Setting.X)`. To hide them from the menu, set `settings.show-preference-only: false`.
 
 **Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join or leave, and before a leaderboard opens. Team totals are the sums of their members' totals.
 
@@ -130,7 +141,7 @@ Edit it and run `/smp reload`, or change one price in game with `/smp setworth`.
 `/smp setup` changes most of these in game.
 
 ```yaml
-server: { name: "", theme: yellow, second: white }   # set by /smp setup
+server: { name: "", theme: yellow, second: white, region: "" }   # region: shown with ping, like BagelSMP's "NA East (41ms)"
 starting-balance: 0
 sell-multiplier: { step: 0.1, thresholds: [25000, 150000, ...] }   # dollars, at most 20 tiers
 auction: { duration-hours: 2160, tax-percent: 0, min-price: 1, max-price: 1t, listing-limit: 18, plus-listing-limit: 45 }
@@ -142,11 +153,13 @@ sidebar: { enabled: true, footer: play.example.net }   # footer: any text (& col
 rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
 spawners: { silk-touch: true }
+teleport-delay-seconds: 5   # after an accepted /tpa or a /home click
+homes: { limit: 2, plus-limit: 5 }
 ```
 
 ## Data
 
-Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, and teams. Money is stored in cents. Back up this file with the world.
+Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, homes, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, and teams. Money is stored in cents. Back up this file with the world.
 
 When the server stops, open `/sell` and delivery chests are processed, and items waiting in a menu or a price prompt go back to their owner.
 
@@ -156,7 +169,9 @@ When the server stops, open `/sell` and delivery chests are processed, and items
 - **AFK zones.** BagelSMP has several numbered AFK zones with a 200-player cap each. SMPCore has one AFK area.
 - **Crates.** The Shard Shop's keys need a crate plugin, and the sidebar has no Keyall countdown.
 - **Treats.** BagelSMP's Halloween currency (and its sidebar line) isn't included.
-- **Other systems.** Duels, bounties and TPA aren't included, along with their leaderboards and stats.
+- **Team homes and `/tphere`.** BagelSMP's homes menu has a team home, and staff have `/tphere`. SMPCore has neither.
+- **Respawning.** BagelSMP sends players to a random spot when they die without a respawn bed. SMPCore leaves respawning to the server unless a home is set as the respawn point.
+- **Other systems.** Duels and bounties aren't included, along with their leaderboards and stats.
 
 ## Development
 
@@ -176,6 +191,8 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 - /shop with money and shards, and placing and mining a bought spawner as a non-operator
 - /smp setup, setworth and plus, and that `smpcore:` commands are hidden
 - /afk earning, and /rtp in all three dimensions
+- /tpa, /tpahere, deny, cancel, TP Auto and click-to-/tpa in chat
+- /sethome with cancelling by scrolling, the home bed's menus, /homes, going home, and another player breaking a home
 
 1. Start a Paper server with `online-mode=false`, `white-list=false`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder.
 2. Run:

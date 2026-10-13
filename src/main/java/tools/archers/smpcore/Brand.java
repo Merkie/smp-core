@@ -7,6 +7,7 @@ import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
+import org.bukkit.entity.Player;
 
 /**
  * The server's name and colors, set with /smp setup. A name of "Archer" shows as ArcherSMP, with
@@ -109,6 +110,12 @@ public record Brand(String name, Color theme, Color second) {
     /** "Archer+ access only.", under perks only + players have. */
     public Component plusOnly() {
         return plus().append(Text.of(" access only.", Text.GRAY));
+    }
+
+    /** BagelSMP's "NA East (41ms)" line: server.region (or "Ping" without one) and the viewer's ping. */
+    public static Component region(Player viewer) {
+        String region = SMPCore.get().getConfig().getString("server.region", "");
+        return Text.of((region.isBlank() ? "Ping" : region) + " (", Text.GRAY, viewer.getPing() + "ms", Text.NAME, ")", Text.GRAY);
     }
 
     /** Makes the theme color the menus' accent. */

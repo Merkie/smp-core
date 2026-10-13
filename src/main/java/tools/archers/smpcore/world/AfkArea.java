@@ -47,12 +47,18 @@ public final class AfkArea {
         }
         player.teleportAsync(spot).thenAccept(done -> {
             if (!done) return;
-            player.sendMessage(Text.of("You teleported to ", Text.GRAY, Text.smallCaps("AFK"), Text.NAME, ".", Text.GRAY));
+            player.sendMessage(Text.of("You teleported to ", Text.GRAY, Text.smallCaps("AFK"), Text.SHARDS, ".", Text.GRAY));
             long perMinute = perMinute();
             player.showTitle(Title.title(Text.of(Text.smallCaps("AFK"), Text.SHARDS),
                 Text.of("Earn " + (perMinute == 1 ? "one shard" : perMinute + " shards") + " per minute", Text.WHITE),
                 Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
         });
+    }
+
+    public boolean contains(Player player) {
+        Location spot = spot().orElse(null);
+        double radius = SMPCore.get().getConfig().getDouble("afk.radius", 25);
+        return spot != null && player.getWorld().equals(spot.getWorld()) && player.getLocation().distanceSquared(spot) <= radius * radius;
     }
 
     /** Pays everyone in the area. Runs once a minute. */

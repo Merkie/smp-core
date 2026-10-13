@@ -56,6 +56,12 @@ public final class Database implements AutoCloseable {
         "CREATE TABLE IF NOT EXISTS team_members (uuid TEXT PRIMARY KEY, team INTEGER NOT NULL REFERENCES teams (id) ON DELETE CASCADE, joined INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS plus (uuid TEXT PRIMARY KEY, granted INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS shards (uuid TEXT PRIMARY KEY, amount INTEGER NOT NULL)",
+        """
+        CREATE TABLE IF NOT EXISTS homes (
+          uuid TEXT NOT NULL, slot INTEGER NOT NULL, name TEXT, world TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL,
+          z INTEGER NOT NULL, color TEXT NOT NULL, respawn INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uuid, slot)
+        )""",
+        "CREATE INDEX IF NOT EXISTS homes_bed ON homes (world, x, y, z)",
     };
 
     private final Connection connection;

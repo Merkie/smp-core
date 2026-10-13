@@ -40,6 +40,34 @@ Observed on BagelSMP (Minecraft 1.21.11 protocol) on 2026-10-12, with a bot acco
 | `/rtp` → `ʀᴀɴᴅᴏᴍ ᴛᴇʟᴇᴘᴏʀᴛ` | 3 | 11 Overworld (grass block), 13 Nether (netherrack), 15 End (end stone). Lore: `Click to randomly teleport`, blank, `Players (907)`, `NA East (290ms)`. `/rtp overworld\|nether\|end` skips the menu. |
 | `/afk` → `ᴀꜰᴋ ᴀʀᴇᴀꜱ (Page x/y)` | 6 | AFK zones (`ᴀꜰᴋ 1`, `119/200`). Arriving shows the title `ᴀꜰᴋ` (`#A500F8`) over `Earn one shard per minute`. |
 
+## Teleport requests
+
+Commands: `/tpa`, `/tpahere`, `/tpaccept`, `/tpadeny`, `/tpacancel`, `/tpauto` (and staff `/tphere`). `/tpa` and `/tpaccept` open `ᴄᴏɴꜰɪʀᴍ ʀᴇǫᴜᴇꜱᴛ` (3 rows): 10 red Cancel (closes; the request stays), 12 `ʟᴏᴄᴀᴛɪᴏɴ` (grass block `Overworld`, amethyst block `AFK Lobby`...), 13 the other player's head `ᴘʟᴀʏᴇʀ` with their name, 14 feather `ʀᴇɢɪᴏɴ` `NA East (41ms)`, 16 lime Confirm. Names `#FFDD00`, lore gray. Requests expire after 60 seconds. An accepted request teleports about 5 seconds later with no countdown.
+
+Public chat lines run `/tpa <name>` when clicked. Hovering shows the name (`#B5B4B9`), a strikethrough `----------` (`#BEC3CB`), the sidebar's Money, Kills, Playtime, Deaths and Shards lines, another rule, and `ᴄʟɪᴄᴋ ᴛᴏ ᴛᴇʟᴇᴘᴏʀᴛ` in gray.
+
+```text
+You sent Bot2 a teleport request. This teleport request might be a tp trap.   (trap warning red)
+Bot sent you a tpa request.          [CLICK] or type /tpaccept Bot.     This teleport request might be a tp trap.
+You sent Bot a tpahere.              Bot2 sent you a tpahere request.
+You accepted this tpa.               Bot2 accepted your teleport request.
+You denied Bot's teleport request.   Bot2 denied your teleport request.
+You cancelled your teleport request to Bot2.        Your teleport request to Bot2 expired.
+You've turned on tpauto.             You've turned off tpauto.
+You can not teleport to yourself.    This user is offline or does not exist.          (red)
+You already have a pending teleport request to this player.   You have no pending teleport requests.   You have no outgoing teleport requests.
+```
+
+## Homes
+
+`/home` and `/homes` open `ʜᴏᴍᴇꜱ` (4 rows): 10 and 19 the team home (red banner and dye, `You don't have a team.`). Homes 1-5 are beds at 12-16 and dyes at 21-25. A set home shows its bed color, named `ʜᴏᴍᴇ 1` (`#FFB347`) plus its name, with `Click to teleport to your home` or `Click to open home settings`. An empty slot is a light gray bed or gray dye, `ɴᴏ ʜᴏᴍᴇ ꜱᴇᴛ`, `Click to create a home`. A locked slot is a red bed or dye, `ɴᴏ ᴘᴇʀᴍɪꜱꜱɪᴏɴ`, `You need Bagel+ for this home.` Normal players get 2 homes.
+
+`/sethome [1-5]` puts an orange `ʜᴏᴍᴇ ʙᴇᴅ` (`#FFB347`, lore `Place it where you want your home.`) in place of the held item: `Place the bed where you want your home.` Scrolling to another slot gives the item back: `Home creation cancelled.` Placing it: `Home 1 set.` and the item comes back. Setting a used number moves the home and removes its old bed. Going home is silent and lands beside the bed about 5 seconds later.
+
+Right-clicking your own home bed opens a menu titled with the home's name (`ʜᴏᴍᴇ 1`): 11 oak sign `ʀᴇɴᴀᴍᴇ` (sign `Set home name`; `Home 1 renamed.`), 13 `ʙᴇᴅ ᴄᴏʟᴏʀ` (`Click to cycle.`, through the dye colors in order), 15 compass `ꜱᴇᴛ ʀᴇꜱᴘᴀᴡɴ ᴘᴏɪɴᴛ` (`Respawn at this bed when you die.`, then `Currently your respawn point.`; `Respawn point set.`). Names `#FFB347`, lore gray. Someone else's bed opens `ᴘʟᴀʏᴇʀ'ꜱ ʜᴏᴍᴇ` with the owner's head at 13 and `This bed is Player's home.`
+
+Breaking a home bed opens `ʙʀᴇᴀᴋ ʜᴏᴍᴇ`: 11 Cancel, 13 the bed (`ʙʀᴇᴀᴋ ʜᴏᴍᴇ 1`, `Breaking this bed deletes home 1.`, or for someone else's `ʙʀᴇᴀᴋ ᴘʟᴀʏᴇʀ'ꜱ ʜᴏᴍᴇ`, `This bed is Player's home.`, `Breaking it deletes their home.`), 15 Confirm. Confirming: `Home 1 Base deleted.`, or `You broke Player's home.` and the owner gets `Bot2 broke your home 1.` The bed drops nothing.
+
 ## Sidebar
 
 Title: `Bagel SMP` in bold, each letter a step from `#FFB347` to `#FFCC33`. Score numbers are hidden. The lines are built from team prefixes:

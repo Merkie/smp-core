@@ -6,6 +6,8 @@ import io.papermc.paper.event.player.AsyncChatEvent;
 import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -115,6 +117,7 @@ public final class SettingEffects implements Listener {
     /**
      * Team chat goes to the team only; everyone else's chat skips players with Public Chat off.
      * Display Rank (a + setting, so only + players have it) puts BagelSMP's "+" before their name.
+     * Clicking a message sends /tpa to its writer; hovering shows their stats.
      */
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onChat(AsyncChatEvent event) {
@@ -127,10 +130,13 @@ public final class SettingEffects implements Listener {
             return;
         }
         event.viewers().removeIf(viewer -> viewer instanceof Player p && p != sender && !settings.on(p, Setting.PUBLIC_CHAT));
-        if (settings.on(sender, Setting.DISPLAY_RANK)) {
-            ChatRenderer format = event.renderer(); // keep another plugin's chat format, with the + added to the name
-            event.renderer((source, name, message, viewer) -> format.render(source, Component.text("+", Text.NAME).append(name), message, viewer));
-        }
+        // Keep any other plugin's chat format; add the + before the name, and BagelSMP's click-to-/tpa and stats card
+        ChatRenderer format = event.renderer();
+        boolean rank = settings.on(sender, Setting.DISPLAY_RANK);
+        Component card = SMPCore.get().cards().of(sender);
+        event.renderer((source, name, message, viewer) -> format.render(source, rank ? Component.text("+", Text.NAME).append(name) : name, message, viewer)
+            .clickEvent(ClickEvent.runCommand("/tpa " + source.getName()))
+            .hoverEvent(HoverEvent.showText(card)));
     }
 
     /**
