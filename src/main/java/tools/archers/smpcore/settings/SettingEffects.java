@@ -57,6 +57,12 @@ public final class SettingEffects implements Listener {
         if (settings.on(player, Setting.HOTBAR_SERVER_MESSAGES)) player.sendActionBar(message);
     }
 
+    /** A chat message that BagelSMP also shows above the hotbar (with Hotbar Server Messages on). */
+    public void tell(Player player, Component message) {
+        player.sendMessage(message);
+        hotbar(player, message);
+    }
+
     /** Applies a setting that has an immediate effect, after it changes or on join. */
     public void apply(Player player, Setting setting) {
         switch (setting) {

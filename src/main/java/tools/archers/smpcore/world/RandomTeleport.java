@@ -24,6 +24,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.teleport.Teleports;
 
 /**
  * /rtp. Picks a random spot within rtp.radius of rtp.center, loads its chunk without blocking the
@@ -94,9 +95,10 @@ public final class RandomTeleport {
             player.sendMessage(Text.error("You need to wait another " + seconds + (seconds == 1 ? " second." : " seconds.")));
             return;
         }
-        searching.add(uuid);
-        SMPCore.get().effects().hotbar(player, Text.of("Finding a safe spot...", Text.GRAY));
-        search(player, world, MAX_TRIES);
+        // The search starts when the countdown ends, so a spot can't go bad while the player waits
+        Teleports.countdown(player, () -> {
+            if (searching.add(uuid)) search(player, world, MAX_TRIES);
+        });
     }
 
     private void search(Player player, World world, int triesLeft) {
@@ -125,7 +127,7 @@ public final class RandomTeleport {
                 searching.remove(player.getUniqueId());
                 if (!done) return;
                 lastUsed.put(player.getUniqueId(), System.currentTimeMillis());
-                player.sendMessage(Text.of("You teleported to a random location.", Text.GRAY));
+                SMPCore.get().effects().tell(player, Text.of("You teleported to a random location.", Text.GRAY));
             });
         }).exceptionally(e -> {
             searching.remove(player.getUniqueId());

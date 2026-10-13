@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "tools.archers"
-version = "0.4.0"
+version = "0.5.0"
 
 repositories {
     mavenCentral()
@@ -27,6 +27,11 @@ java {
 
 tasks.processResources {
     filesMatching("plugin.yml") { expand("version" to version) }
+}
+
+// Paper runs with Mojang's names; this skips remapping the jar, so FastHoppers' reflection finds them
+tasks.jar {
+    manifest { attributes("paperweight-mappings-namespace" to "mojang") }
 }
 
 tasks.test {

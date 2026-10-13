@@ -42,7 +42,7 @@ Observed on BagelSMP (Minecraft 1.21.11 protocol) on 2026-10-12, with a bot acco
 
 ## Teleport requests
 
-Commands: `/tpa`, `/tpahere`, `/tpaccept`, `/tpadeny`, `/tpacancel`, `/tpauto` (and staff `/tphere`). `/tpa` and `/tpaccept` open `ᴄᴏɴꜰɪʀᴍ ʀᴇǫᴜᴇꜱᴛ` (3 rows): 10 red Cancel (closes; the request stays), 12 `ʟᴏᴄᴀᴛɪᴏɴ` (grass block `Overworld`, amethyst block `AFK Lobby`...), 13 the other player's head `ᴘʟᴀʏᴇʀ` with their name, 14 feather `ʀᴇɢɪᴏɴ` `NA East (41ms)`, 16 lime Confirm. Names `#FFDD00`, lore gray. Requests expire after 60 seconds. An accepted request teleports about 5 seconds later with no countdown.
+Commands: `/tpa`, `/tpahere`, `/tpaccept`, `/tpadeny`, `/tpacancel`, `/tpauto` (and staff `/tphere`). `/tpa` and `/tpaccept` open `ᴄᴏɴꜰɪʀᴍ ʀᴇǫᴜᴇꜱᴛ` (3 rows): 10 red Cancel (closes; the request stays), 12 `ʟᴏᴄᴀᴛɪᴏɴ` (grass block `Overworld`, amethyst block `AFK Lobby`...), 13 the other player's head `ᴘʟᴀʏᴇʀ` with their name, 14 feather `ʀᴇɢɪᴏɴ` `NA East (41ms)`, 16 lime Confirm. Names `#FFDD00`, lore gray. Requests expire after 60 seconds. An accepted request starts the teleport countdown for whoever moves; when it ends, `You teleported.` shows above the hotbar.
 
 Public chat lines run `/tpa <name>` when clicked. Hovering shows the name (`#B5B4B9`), a strikethrough `----------` (`#BEC3CB`), the sidebar's Money, Kills, Playtime, Deaths and Shards lines, another rule, and `ᴄʟɪᴄᴋ ᴛᴏ ᴛᴇʟᴇᴘᴏʀᴛ` in gray.
 
@@ -60,13 +60,21 @@ You already have a pending teleport request to this player.   You have no pendin
 
 ## Homes
 
-`/home` and `/homes` open `ʜᴏᴍᴇꜱ` (4 rows): 10 and 19 the team home (red banner and dye, `You don't have a team.`). Homes 1-5 are beds at 12-16 and dyes at 21-25. A set home shows its bed color, named `ʜᴏᴍᴇ 1` (`#FFB347`) plus its name, with `Click to teleport to your home` or `Click to open home settings`. An empty slot is a light gray bed or gray dye, `ɴᴏ ʜᴏᴍᴇ ꜱᴇᴛ`, `Click to create a home`. A locked slot is a red bed or dye, `ɴᴏ ᴘᴇʀᴍɪꜱꜱɪᴏɴ`, `You need Bagel+ for this home.` Normal players get 2 homes.
+`/home` and `/homes` open `ʜᴏᴍᴇꜱ` (4 rows): 10 and 19 the team home (red banner and dye, `You don't have a team.`). Homes 1-5 are beds at 12-16 and dyes at 21-25 (SMPCore has no teams, so it centers them at 11-15 and 20-24). A set home shows its bed color, named `ʜᴏᴍᴇ 1` (`#FFB347`) plus its name, with `Click to teleport to your home` or `Click to open home settings`. An empty slot is a light gray bed or gray dye, `ɴᴏ ʜᴏᴍᴇ ꜱᴇᴛ`, `Click to create a home`. A locked slot is a red bed or dye, `ɴᴏ ᴘᴇʀᴍɪꜱꜱɪᴏɴ`, `You need Bagel+ for this home.` Normal players get 2 homes.
 
-`/sethome [1-5]` puts an orange `ʜᴏᴍᴇ ʙᴇᴅ` (`#FFB347`, lore `Place it where you want your home.`) in place of the held item: `Place the bed where you want your home.` Scrolling to another slot gives the item back: `Home creation cancelled.` Placing it: `Home 1 set.` and the item comes back. Setting a used number moves the home and removes its old bed. Going home is silent and lands beside the bed about 5 seconds later.
+`/sethome [1-5]` puts an orange `ʜᴏᴍᴇ ʙᴇᴅ` (`#FFB347`, lore `Place it where you want your home.`) in place of the held item: `Place the bed where you want your home.` Scrolling to another slot gives the item back: `Home creation cancelled.` Placing it: `Home 1 set.` and the item comes back. Setting a used number moves the home and removes its old bed. Going home runs the teleport countdown and lands beside the bed, with no message on arrival.
 
 Right-clicking your own home bed opens a menu titled with the home's name (`ʜᴏᴍᴇ 1`): 11 oak sign `ʀᴇɴᴀᴍᴇ` (sign `Set home name`; `Home 1 renamed.`), 13 `ʙᴇᴅ ᴄᴏʟᴏʀ` (`Click to cycle.`, through the dye colors in order), 15 compass `ꜱᴇᴛ ʀᴇꜱᴘᴀᴡɴ ᴘᴏɪɴᴛ` (`Respawn at this bed when you die.`, then `Currently your respawn point.`; `Respawn point set.`). Names `#FFB347`, lore gray. Someone else's bed opens `ᴘʟᴀʏᴇʀ'ꜱ ʜᴏᴍᴇ` with the owner's head at 13 and `This bed is Player's home.`
 
 Breaking a home bed opens `ʙʀᴇᴀᴋ ʜᴏᴍᴇ`: 11 Cancel, 13 the bed (`ʙʀᴇᴀᴋ ʜᴏᴍᴇ 1`, `Breaking this bed deletes home 1.`, or for someone else's `ʙʀᴇᴀᴋ ᴘʟᴀʏᴇʀ'ꜱ ʜᴏᴍᴇ`, `This bed is Player's home.`, `Breaking it deletes their home.`), 15 Confirm. Confirming: `Home 1 Base deleted.`, or `You broke Player's home.` and the owner gets `Bot2 broke your home 1.` The bed drops nothing.
+
+## Teleport countdown
+
+`/home`, `/rtp` and an accepted `/tpa` show `Teleporting in 5s` above the hotbar (gray, the `5s` `#FFB347`), then 4s, 3s, 2s, 1s, a second apart, and teleport a second after `1s`. Moving cancels it: `Teleport cancelled because you moved.` in red, in chat and above the hotbar. Turning in place doesn't.
+
+## Hotbar messages
+
+With Hotbar Server Messages on (the default), BagelSMP repeats most messages above the hotbar too: `Place the bed where you want your home.`, `Home 1 set.`, `Home 1 deleted.`, `You teleported to a random location.`, `X sent you a tpa request.` (the first line only), `You accepted this tpa.`, `X accepted your teleport request.` Sending a /tpa shows a shorter `You sent a teleport request.` there. mineflayer drops this packet (`action_bar`), so the explorer listens for it directly.
 
 ## Sidebar
 

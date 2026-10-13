@@ -24,7 +24,8 @@ import tools.archers.smpcore.menu.Menu;
 
 /**
  * Asks for an amount, price or search on a sign, as BagelSMP does: the player gets a sign that exists
- * only for them, reading "", "↑↑↑↑↑↑↑↑↑↑↑↑", the label, "", and types on the first line. A blank sign,
+ * only for them, reading "", "↑↑↑↑↑↑↑↑↑↑↑↑", the label, "", and types on the first line. Longer text
+ * (askLong) uses the first two lines, joined as typed, under the arrows and label. A blank sign,
  * leaving, being asked something else or a server stop runs onCancel, so anything held for the
  * answer can be given back.
  */
@@ -34,11 +35,13 @@ public final class SignPrompt implements Listener {
     private static final class Question {
         final Consumer<String> answer;
         final Runnable onCancel;
+        final int lines; // how many lines, from the top, make up the answer
         Location at; // set once the sign is shown
 
-        Question(Consumer<String> answer, Runnable onCancel) {
+        Question(Consumer<String> answer, Runnable onCancel, int lines) {
             this.answer = answer;
             this.onCancel = onCancel;
+            this.lines = lines;
         }
     }
 
@@ -49,7 +52,16 @@ public final class SignPrompt implements Listener {
     }
 
     public void ask(Player player, String label, Consumer<String> answer, Runnable onCancel) {
-        Question question = new Question(answer, onCancel);
+        ask(player, label, answer, onCancel, 1);
+    }
+
+    /** Two lines of answer (about 30 characters), for text such as the sidebar's address. */
+    public void askLong(Player player, String label, Consumer<String> answer, Runnable onCancel) {
+        ask(player, label, answer, onCancel, 2);
+    }
+
+    private void ask(Player player, String label, Consumer<String> answer, Runnable onCancel, int lines) {
+        Question question = new Question(answer, onCancel, lines);
         Question previous = waiting.put(player.getUniqueId(), question);
         if (previous != null) cancel(player, previous);
         // Next tick: a menu can't be closed inside its own click handler, and the sign has to open after it closes
@@ -59,8 +71,8 @@ public final class SignPrompt implements Listener {
             question.at = spot(player);
             player.sendBlockChange(question.at, Material.OAK_SIGN.createBlockData());
             Sign sign = (Sign) Material.OAK_SIGN.createBlockData().createBlockState();
-            sign.getSide(Side.FRONT).line(1, Component.text(ARROWS));
-            sign.getSide(Side.FRONT).line(2, Component.text(label));
+            sign.getSide(Side.FRONT).line(lines, Component.text(ARROWS));
+            sign.getSide(Side.FRONT).line(lines + 1, Component.text(label));
             player.sendBlockUpdate(question.at, sign);
             player.openVirtualSign(Position.block(question.at), Side.FRONT);
         });
@@ -72,7 +84,9 @@ public final class SignPrompt implements Listener {
         Question question = waiting.get(player.getUniqueId());
         if (question == null || question.at == null || !event.getEditedBlockPosition().equals(Position.block(question.at))) return;
         event.setCancelled(true);
-        String text = PlainTextComponentSerializer.plainText().serialize(event.lines().getFirst()).trim();
+        StringBuilder typed = new StringBuilder();
+        for (int i = 0; i < question.lines; i++) typed.append(PlainTextComponentSerializer.plainText().serialize(event.lines().get(i)));
+        String text = typed.toString().trim();
         SMPCore.later(() -> {
             if (!waiting.remove(player.getUniqueId(), question)) return;
             restore(player, question.at);

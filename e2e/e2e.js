@@ -46,6 +46,9 @@ class Player {
     this.bot.on('windowOpen', (win) => this.windows.push(win))
     this.signs = []
     this.bot._client.on('open_sign_entity', (packet) => this.signs.push(packet))
+    // Text above the hotbar; mineflayer ignores this packet
+    this.actionBars = []
+    this.bot._client.on('action_bar', (packet) => this.actionBars.push(plain(packet.text)))
     this.sidebarAt = null
     this.scores = {}
     this.bot._client.on('scoreboard_score', (packet) => (this.scores[packet.itemName] = { value: packet.value, name: simple(packet.display_name) }))
@@ -67,10 +70,11 @@ class Player {
     this.seen = this.messages.length
     this.windowsSeen = this.windows.length
     this.signsSeen = this.signs.length
+    this.actionBarsSeen = this.actionBars.length
   }
 
-  /** Waits for the server to open a sign editor, then types text on its first line. */
-  async answerSign(text, timeout = 5000) {
+  /** Waits for the server to open a sign editor, then types text on its first line (and second). */
+  async answerSign(text, second = '', timeout = 5000) {
     const start = Date.now()
     while (this.signs.length <= (this.signsSeen ?? 0)) {
       if (Date.now() - start > timeout) throw new Error(`${this.name}: no sign opened`)
@@ -78,7 +82,7 @@ class Player {
     }
     const sign = this.signs.at(-1)
     this.mark()
-    this.bot._client.write('update_sign', { location: sign.location, isFrontText: sign.isFrontText, text1: text, text2: '', text3: '', text4: '' })
+    this.bot._client.write('update_sign', { location: sign.location, isFrontText: sign.isFrontText, text1: text, text2: second, text3: '', text4: '' })
     await sleep(500)
   }
 
@@ -102,6 +106,16 @@ class Player {
       await sleep(100)
     }
     throw new Error(`${this.name}: no message matching ${re}. Recent: ${JSON.stringify(this.messages.slice(-8))}`)
+  }
+
+  async expectActionBar(re, timeout = 5000) {
+    const start = Date.now()
+    while (Date.now() - start < timeout) {
+      const found = this.actionBars.slice(this.actionBarsSeen ?? 0).find((m) => re.test(m))
+      if (found) return found
+      await sleep(100)
+    }
+    throw new Error(`${this.name}: no action bar matching ${re}. Recent: ${JSON.stringify(this.actionBars.slice(-8))}`)
   }
 
   async expectWindow(re, timeout = 5000) {
@@ -591,14 +605,12 @@ try {
     await tester.answerSign('5k')
     await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
     assert.equal(tester.item(14).lore[0], 'Currently: 5,000 blocks')
-    await tester.click(20) // Sidebar Text, typed in chat
-    await tester.expectMessage(/^Type the sidebar's bottom line/)
-    buyer.mark()
-    await tester.say('&bplay.archersmp.net')
+    await tester.click(20) // Sidebar Text, on a sign whose first two lines join
+    await tester.answerSign('&bplay.archer', 'smp.net')
     await tester.expectMessage(/^The sidebar now ends with play\.archersmp\.net\.$/)
     await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
     assert.equal(tester.item(20).lore[0], 'Currently: play.archersmp.net')
-    assert.ok(!buyer.messages.slice(buyer.seen).some((m) => m.includes('archersmp')), 'the answer is not sent to chat')
+    assert.equal(tester.item(22).lore[0], 'Currently: 12x', 'hopper speed')
     await tester.close()
     await sleep(2500)
     assert.equal(plain(tester.bot.scoreboard?.sidebar?.title), 'ArcherSMP', 'sidebar title')
@@ -736,6 +748,7 @@ try {
     tester.mark()
     await buyer.click(16)
     await buyer.expectMessage(/^You sent Tester a teleport request\. This teleport request might be a tp trap\.$/)
+    await buyer.expectActionBar(/^You sent a teleport request\.$/)
     await tester.expectMessage(/^Buyer sent you a tpa request\.$/)
     await tester.expectMessage(/^\[CLICK\] or type \/tpaccept Buyer\.$/)
     await tester.expectMessage(/^This teleport request might be a tp trap\.$/)
@@ -748,8 +761,11 @@ try {
     await tester.click(16)
     await tester.expectMessage(/^You accepted this tpa\.$/)
     await buyer.expectMessage(/^Tester accepted your teleport request\.$/)
+    await buyer.expectActionBar(/^Teleporting in 5s$/)
+    await buyer.expectActionBar(/^Teleporting in 1s$/, 6000)
     const there = tester.bot.entity.position.clone()
     await buyer.waitFor(() => buyer.bot.entity.position.distanceTo(there) < 1, 'Buyer to be teleported to Tester', 9000)
+    await buyer.expectActionBar(/^You teleported\.$/)
 
     await tester.say('/tpahere Buyer')
     await tester.expectWindow(/^ᴄᴏɴꜰɪʀᴍ ʀᴇǫᴜᴇꜱᴛ$/)
@@ -850,18 +866,31 @@ try {
 
     await tester.say('/homes')
     await tester.expectWindow(/^ʜᴏᴍᴇꜱ$/)
-    assert.equal(tester.item(12).name, 'magenta_bed')
-    assert.equal(tester.item(12).label, 'ʜᴏᴍᴇ 1 Base')
-    assert.deepEqual(tester.item(12).lore, ['Click to teleport to your home'])
-    assert.equal(tester.item(13).label, 'ɴᴏ ʜᴏᴍᴇ ꜱᴇᴛ')
-    assert.deepEqual(tester.item(14).lore, ['You need Archer+ for this home.'])
-    assert.equal(tester.item(21).name, 'magenta_dye')
+    // Centered: beds 11-15 and dyes 20-24, two empty columns each side
+    assert.equal(tester.item(10), null)
+    assert.equal(tester.item(11).name, 'magenta_bed')
+    assert.equal(tester.item(11).label, 'ʜᴏᴍᴇ 1 Base')
+    assert.deepEqual(tester.item(11).lore, ['Click to teleport to your home'])
+    assert.equal(tester.item(12).label, 'ɴᴏ ʜᴏᴍᴇ ꜱᴇᴛ')
+    assert.deepEqual(tester.item(13).lore, ['You need Archer+ for this home.'])
+    assert.equal(tester.item(15).label, 'ɴᴏ ᴘᴇʀᴍɪꜱꜱɪᴏɴ')
+    assert.equal(tester.item(16), null)
+    assert.equal(tester.item(20).name, 'magenta_dye')
     await tester.close()
     await tester.say('/tp Tester ~ ~ ~20')
     await sleep(500)
+    // Moving during the countdown cancels it
     await tester.say('/homes')
     await tester.expectWindow(/^ʜᴏᴍᴇꜱ$/)
-    await tester.click(12)
+    await tester.click(11)
+    await tester.expectActionBar(/^Teleporting in 5s$/)
+    await tester.say('/tp Tester ~ ~ ~2')
+    await tester.expectMessage(/^Teleport cancelled because you moved\.$/)
+    await sleep(1000)
+    await tester.say('/homes')
+    await tester.expectWindow(/^ʜᴏᴍᴇꜱ$/)
+    await tester.click(11)
+    await tester.expectActionBar(/^Teleporting in 3s$/, 3000)
     await tester.waitFor(() => tester.bot.entity.position.distanceTo(foot.offset(0.5, 0, 0.5)) < 3, 'Tester to arrive home', 9000)
 
     await buyer.bot.activateBlock(buyer.bot.blockAt(foot))
@@ -887,8 +916,31 @@ try {
     assert.ok(!Object.values(buyer.bot.entities).some((e) => e.name === 'item' && /_bed$/.test(e.getDroppedItem()?.name ?? '')), 'no bed dropped')
     await tester.say('/homes')
     await tester.expectWindow(/^ʜᴏᴍᴇꜱ$/)
-    assert.equal(tester.item(12).label, 'ɴᴏ ʜᴏᴍᴇ ꜱᴇᴛ')
+    assert.equal(tester.item(11).label, 'ɴᴏ ʜᴏᴍᴇ ꜱᴇᴛ')
     await tester.close()
+  })
+
+  await step('hoppers move 12 items a cycle', async () => {
+    // A chest over a hopper over a chest, in the air beside Tester: 128 stone across three slots
+    const at = tester.bot.entity.position.floored()
+    const [x, y, z] = [at.x + 3, 250, at.z]
+    await tester.say(`/setblock ${x} ${y - 1} ${z} chest`)
+    await tester.say(`/setblock ${x} ${y} ${z} hopper[facing=down]`)
+    await tester.say(`/setblock ${x} ${y + 1} ${z} chest{Items:[{Slot:0b,id:"minecraft:stone",count:5},{Slot:1b,id:"minecraft:stone",count:64},{Slot:2b,id:"minecraft:stone",count:59}]}`)
+    await sleep(2000)
+    await tester.say(`/data get block ${x} ${y - 1} ${z} Items[0].count`)
+    const early = Number((await tester.expectMessage(/has the following block data: \d+$/)).match(/(\d+)$/)[1])
+    console.log(`    ${early} items after 2s (vanilla moves about 6)`)
+    assert.ok(early >= 36, `fast: ${early} items after 2s`)
+    await sleep(5000)
+    for (const slot of [0, 1]) {
+      await tester.say(`/data get block ${x} ${y - 1} ${z} Items[${slot}].count`)
+      await tester.expectMessage(/has the following block data: 64$/)
+    }
+    await tester.say(`/data get block ${x} ${y - 1} ${z} Items[2]`)
+    await tester.expectMessage(/^Found no elements matching Items\[2\]$/)
+    for (const at of [y, y + 1]) await tester.say(`/setblock ${x} ${at} ${z} air`)
+    await tester.say(`/setblock ${x} ${y - 1} ${z} air`)
   })
 
   await step('/rtp lands on safe ground in each dimension', async () => {
@@ -899,6 +951,7 @@ try {
     assert.match(buyer.item(11).lore[2], /^Players \(2\)$/)
     const from = buyer.bot.entity.position.clone()
     await buyer.click(11)
+    await buyer.expectActionBar(/^Teleporting in 5s$/)
     await buyer.expectMessage(/^You teleported to a random location\.$/, 30000)
     await sleep(500)
     const to = buyer.bot.entity.position

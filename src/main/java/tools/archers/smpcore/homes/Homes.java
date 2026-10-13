@@ -126,7 +126,7 @@ public final class Homes implements Listener {
         pending.put(player.getUniqueId(), new Pending(slot, hotbar, held == null || held.isEmpty() ? null : held.clone()));
         DyeColor color = get(player.getUniqueId(), slot).map(Home::color).orElse(DyeColor.ORANGE);
         player.getInventory().setItem(hotbar, bedItem(slot, color));
-        player.sendMessage(Text.of("Place the bed where you want your home.", Text.GRAY));
+        SMPCore.get().effects().tell(player, Text.of("Place the bed where you want your home.", Text.GRAY));
     }
 
     private static ItemStack bedItem(int slot, DyeColor color) {
@@ -151,7 +151,7 @@ public final class Homes implements Listener {
         if (p == null) return;
         // Next tick, after the event that triggered this has put the bed wherever it was going
         SMPCore.later(() -> restore(player, p));
-        if (tell) player.sendMessage(Text.of("Home creation cancelled.", Text.GRAY));
+        if (tell) SMPCore.get().effects().tell(player, Text.of("Home creation cancelled.", Text.GRAY));
     }
 
     private static void restore(Player player, Pending p) {
@@ -189,7 +189,7 @@ public final class Homes implements Listener {
                 + "ON CONFLICT (uuid, slot) DO UPDATE SET world = excluded.world, x = excluded.x, y = excluded.y, z = excluded.z, color = excluded.color",
             player.getUniqueId(), p.slot(), old.map(Home::name).orElse(null), foot.getWorld().getName(), foot.getX(), foot.getY(), foot.getZ(),
             color.name(), 0);
-        player.sendMessage(Text.of("Home ", Text.GRAY, String.valueOf(p.slot()), Text.NAME, " set.", Text.GRAY));
+        SMPCore.get().effects().tell(player, Text.of("Home ", Text.GRAY, String.valueOf(p.slot()), Text.NAME, " set.", Text.GRAY));
         SMPCore.later(() -> restore(player, p));
     }
 
@@ -281,7 +281,7 @@ public final class Homes implements Listener {
             if (still == null) return;
             delete(still);
             if (own) {
-                p.sendMessage(Text.of("Home ", Text.GRAY, String.valueOf(home.slot()), Text.NAME).append(home.name() == null
+                SMPCore.get().effects().tell(p, Text.of("Home ", Text.GRAY, String.valueOf(home.slot()), Text.NAME).append(home.name() == null
                     ? Text.of(" deleted.", Text.GRAY) : Text.of(" ", Text.GRAY, home.name(), Text.WHITE, " deleted.", Text.GRAY)));
                 return;
             }
@@ -363,16 +363,18 @@ public final class Homes implements Listener {
         });
     }
 
-    /** Teleports the player to their home a few seconds from now, as BagelSMP does. */
+    /** Teleports the player to their home after the countdown. BagelSMP says nothing on arrival. */
     public void teleport(Player player, Home home) {
-        Teleports.later(player, () -> {
+        Teleports.countdown(player, () -> {
             Home now = get(home.owner(), home.slot()).orElse(null);
-            Location spot = now == null ? null : standSpot(now);
-            if (now != null && spot == null) {
-                delete(now);
-                player.sendMessage(Text.error("Home " + home.slot() + "'s bed is gone, so the home was deleted."));
+            if (now == null) return;
+            Location spot = standSpot(now);
+            if (spot != null) {
+                player.teleportAsync(spot);
+                return;
             }
-            return spot;
+            delete(now);
+            player.sendMessage(Text.error("Home " + home.slot() + "'s bed is gone, so the home was deleted."));
         });
     }
 

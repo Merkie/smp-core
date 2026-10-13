@@ -21,8 +21,8 @@ import tools.archers.smpcore.stats.Sidebar;
 import tools.archers.smpcore.world.AfkArea;
 
 /**
- * /smp setup. Left: the server's name and colors, then the sidebar and starting balance. Right:
- * random teleport and the AFK area. Reload at the bottom. Before the server has a name, it runs as
+ * /smp setup. Left: the server's name and colors, then the sidebar and starting balance. Middle:
+ * hopper speed. Right: random teleport and the AFK area. Reload at the bottom. Before the server has a name, it runs as
  * a wizard: name, then theme color, then second color, then this menu.
  */
 public final class SetupMenu extends Menu {
@@ -96,8 +96,9 @@ public final class SetupMenu extends Menu {
         button(20, Icon.of(Material.OAK_SIGN).name("Sidebar Text")
             .lore(Text.of("Currently: ", Text.WHITE).append(Sidebar.footer()))
             .lore(Text.of("The bottom line of the sidebar,", Text.GRAY), Text.of("before your ping. Any text, with", Text.GRAY),
-                Text.of("& color codes: &b, &l, &#FF8800", Text.GRAY), Component.empty())
-            .lore("Click to change").build(), e -> plugin.chatPrompt().ask(player, Text.of("Type the sidebar's bottom line, such as your server address.", Text.accent()), typed -> {
+                Text.of("& color codes: &b, &l, &#FF8800", Text.GRAY), Text.of("Long text continues on the", Text.GRAY),
+                Text.of("sign's second line", Text.GRAY), Component.empty())
+            .lore("Click to change").build(), e -> plugin.prompt().askLong(player, "Sidebar Text", typed -> {
             config.set("sidebar.footer", typed);
             plugin.saveConfig();
             player.sendMessage(Text.of("The sidebar now ends with ", Text.GRAY).append(Sidebar.footer()).append(Text.of(".", Text.GRAY)));
@@ -113,6 +114,14 @@ public final class SetupMenu extends Menu {
             else config.set("starting-balance", BigDecimal.valueOf(cents, 2).stripTrailingZeros().toPlainString());
             save(player);
         }, () -> new SetupMenu(player).open(player)));
+
+        long hopperItems = config.getLong("hoppers.items-per-transfer", 12);
+        button(22, Icon.of(Material.HOPPER).name("Hopper Speed")
+            .lore(current(hopperItems <= 1 ? "Vanilla" : hopperItems + "x"))
+            .lore(Text.of("Items a hopper moves each", Text.GRAY), Text.of("cycle. 1 is vanilla, 12 moves", Text.GRAY),
+                Text.of("30 items a second", Text.GRAY), Component.empty())
+            .lore("Click to change").build(),
+            e -> askNumber(player, "Items", n -> n >= 1 && n <= 64, "Type a number from 1 to 64.", n -> config.set("hoppers.items-per-transfer", n)));
 
         boolean nether = config.getBoolean("rtp.nether");
         button(23, toggle(Material.NETHERRACK, "Nether RTP", nether, "/rtp nether"), e -> {

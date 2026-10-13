@@ -15,12 +15,13 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.settings.Setting;
+import tools.archers.smpcore.settings.SettingEffects;
 import tools.archers.smpcore.settings.Settings;
 
 /**
  * /tpa and /tpahere requests, as on BagelSMP. A request lasts 60 seconds. Each player confirms in a
  * menu first (if they have TPA Confirm Menus on), and TP Auto accepts incoming requests at once.
- * Once accepted, the player who moves is teleported a few seconds later, without a countdown.
+ * Once accepted, the player who moves gets the teleport countdown.
  */
 public final class Requests implements Listener {
     /** here: the receiver comes to the sender (/tpahere) instead of the other way round. */
@@ -65,10 +66,14 @@ public final class Requests implements Listener {
         Request request = new Request(from.getUniqueId(), to.getUniqueId(), here, System.currentTimeMillis() + LIFETIME_MILLIS);
         pending.add(request);
         String name = from.getName();
-        from.sendMessage(here
-            ? Text.of("You sent ", Text.GRAY, to.getName(), Text.NAME, " a tpahere.", Text.GRAY)
-            : Text.of("You sent ", Text.GRAY, to.getName(), Text.NAME, " a teleport request. ", Text.GRAY, "This teleport request might be a tp trap.", Text.RED));
-        to.sendMessage(Text.of(name, Text.NAME, " sent you a " + request.kind() + " request.", Text.GRAY));
+        SettingEffects effects = SMPCore.get().effects();
+        if (here) {
+            effects.tell(from, Text.of("You sent ", Text.GRAY, to.getName(), Text.NAME, " a tpahere.", Text.GRAY));
+        } else {
+            from.sendMessage(Text.of("You sent ", Text.GRAY, to.getName(), Text.NAME, " a teleport request. ", Text.GRAY, "This teleport request might be a tp trap.", Text.RED));
+            effects.hotbar(from, Text.of("You sent a teleport request.", Text.GRAY));
+        }
+        effects.tell(to, Text.of(name, Text.NAME, " sent you a " + request.kind() + " request.", Text.GRAY));
         to.sendMessage(Text.of("[CLICK]", Text.NAME)
             .clickEvent(ClickEvent.runCommand("/tpaccept " + name))
             .hoverEvent(HoverEvent.showText(Text.of("Click to accept.", Text.NAME)))
@@ -95,11 +100,17 @@ public final class Requests implements Listener {
             player.sendMessage(Text.error("You have no pending teleport requests."));
             return;
         }
-        player.sendMessage(Text.of("You accepted this " + request.kind() + ".", Text.GRAY));
-        from.sendMessage(Text.of(player.getName(), Text.NAME, " accepted your teleport request.", Text.GRAY));
+        SettingEffects effects = SMPCore.get().effects();
+        effects.tell(player, Text.of("You accepted this " + request.kind() + ".", Text.GRAY));
+        effects.tell(from, Text.of(player.getName(), Text.NAME, " accepted your teleport request.", Text.GRAY));
         Player mover = request.here() ? player : from;
         Player destination = request.here() ? from : player;
-        Teleports.later(mover, () -> destination.isOnline() ? destination.getLocation() : null);
+        Teleports.countdown(mover, () -> {
+            if (!destination.isOnline()) return;
+            mover.teleportAsync(destination.getLocation()).thenAccept(done -> {
+                if (done) effects.hotbar(mover, Text.of("You teleported.", Text.GRAY));
+            });
+        });
     }
 
     /** /tpadeny [player]: the named request, or the newest. */

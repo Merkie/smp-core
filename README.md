@@ -58,7 +58,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 | Command | What it does |
 | --- | --- |
-| `/smp setup` | The setup menu. The first time, it asks for the server's name on a sign, then the theme color, then the second color. Type `Archer` (or `ArcherSMP`) and the server is ArcherSMP: Archer in the theme color, SMP in the second. The + rank becomes Archer+. The theme color also colors menu buttons. The menu also turns the sidebar on or off and sets its bottom line, the starting balance, the `/rtp` radius, center and cooldown, Nether and End RTP and the AFK area. It can also reload the files. The sidebar's bottom line is typed in chat, so it can be any length, with `&` color codes (`&b`, `&l`, `&#FF8800`). |
+| `/smp setup` | The setup menu. The first time, it asks for the server's name on a sign, then the theme color, then the second color. Type `Archer` (or `ArcherSMP`) and the server is ArcherSMP: Archer in the theme color, SMP in the second. The + rank becomes Archer+. The theme color also colors menu buttons. The menu also turns the sidebar on or off and sets its bottom line, the starting balance, the `/rtp` radius, center and cooldown, Nether and End RTP and the AFK area. It also sets the hopper speed and can reload the files. The sidebar's bottom line is typed on a sign whose first two lines join (about 30 characters), with `&` color codes (`&b`, `&l`, `&#FF8800`). |
 | `/smp setworth <item\|hand> <price> [category]` | Sets a sell price in `prices.yml` and reloads it: `/smp setworth stone 10`. `0` makes an item worth nothing. An item that wasn't sellable before goes in the blocks category unless you name one (crops, ores, mob, natural, fish, armor, enchanted, potions, blocks). |
 | `/smp plus give\|remove <player>`, `/smp plus list` | Gives or takes the + rank. It works offline and lasts until removed. |
 | `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
@@ -81,11 +81,13 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 **Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
 
-**Random teleport.** `/rtp` picks a random spot within `rtp.radius` blocks of the center, loads that chunk without freezing the server, and checks it. It moves the player only to solid, dry ground with room to stand, and never to an ocean, lava, fire, magma, cactus or powder snow. Otherwise it tries another spot, up to 100 times. Nether trips land under the roof and above the lava sea, and End trips land on an island. A teleport usually takes 2 to 4 seconds. Players wait `rtp.cooldown-seconds` between trips.
+**Random teleport.** `/rtp` picks a random spot within `rtp.radius` blocks of the center, loads that chunk without freezing the server, and checks it. It moves the player only to solid, dry ground with room to stand, and never to an ocean, lava, fire, magma, cactus or powder snow. Otherwise it tries another spot, up to 100 times. Nether trips land under the roof and above the lava sea, and End trips land on an island. The search starts after the teleport countdown and usually takes under a second. Players wait `rtp.cooldown-seconds` between trips.
 
-**Teleport requests.** `/tpa` and `/tpahere` open BagelSMP's Confirm Request menu (the other player's location, head, and your region and ping), then send the request with a `[CLICK]` link. Accepting opens the same menu. A request lasts 60 seconds; the sender is told when it expires. Once accepted, the player moves after `teleport-delay-seconds` (5), silently, as on BagelSMP. Each player can turn off TPA Requests or TPA Here Requests, skip the menus (TPA Confirm Menus), or accept everything (TP Auto, `/tpauto`). Chat messages are clickable to `/tpa` their writer; hovering shows the writer's money, kills, playtime, deaths and shards.
+**Teleport requests.** `/tpa` and `/tpahere` open BagelSMP's Confirm Request menu (the other player's location, head, and your region and ping), then send the request with a `[CLICK]` link. Accepting opens the same menu. A request lasts 60 seconds; the sender is told when it expires. Once accepted, the player who moves gets BagelSMP's countdown above the hotbar (`Teleporting in 5s`, then 4s...), which moving cancels. `/home` and `/rtp` use the same countdown, `teleport-delay-seconds` long. Each player can turn off TPA Requests or TPA Here Requests, skip the menus (TPA Confirm Menus), or accept everything (TP Auto, `/tpauto`). Chat messages are clickable to `/tpa` their writer; hovering shows the writer's money, kills, playtime, deaths and shards.
 
 **Homes.** `/sethome` gives you a Home Bed in place of the item you're holding. Place it and that bed is your home; scroll away, drop it or move it and you get your item back. A home bed can't be slept in. Right-clicking it opens its settings for the owner: Rename (on a sign), Bed Color (cycles the bed through the 16 colors) and Set Respawn Point. Anyone else sees the owner's head. Anyone can break a home bed after a confirmation: it deletes the home and drops nothing, and the owner is told who did it. Explosions and pistons can't break one. `/sethome` on a used number moves that home and removes its old bed. Players get `homes.limit` (2) homes; + players get `homes.plus-limit` (5).
+
+**Fast hoppers.** Hoppers move up to `hoppers.items-per-transfer` (12) items each cycle instead of 1, like the faster-hoppers mod: 30 items a second instead of 2.5. The cooldown stays vanilla's, and each extra item is the server's own one-item move, so furnaces, sided containers, redstone locks and protection plugins work as usual. Picking items up from the ground and hopper minecarts stay vanilla. Set it to 1 for vanilla hoppers, in `/smp setup` or the config. It relies on Paper's hopper events, so leave `hopper.disable-move-event` off in Paper's world config.
 
 **Worth tooltips.** With PacketEvents installed, hovering over an item shows `Worth: $X` at the bottom of its tooltip: what `/sell` would pay for the whole stack at your current multiplier. For a shulker box, that's its sellable contents. The line exists only in what each player's game shows. Real items never change, and players in creative mode see plain items. SMPCore's own menu buttons don't get it. Turn it off per player with the Worth Display setting.
 
@@ -95,7 +97,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | --- | --- |
 | Public Chat | Off hides other players' chat. |
 | Private Messages | Off blocks `/msg` to and from you. |
-| Hotbar Server Messages | Sale and delivery summaries above the hotbar. |
+| Hotbar Server Messages | Sale and delivery summaries, and BagelSMP's home and teleport messages, above the hotbar too. |
 | Pay Alerts | Messages when someone pays you. |
 | Payments | Off refuses `/pay` to you. |
 | Auction Alerts | Messages when your listing sells. |
@@ -153,7 +155,8 @@ sidebar: { enabled: true, footer: play.example.net }   # footer: any text (& col
 rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
 spawners: { silk-touch: true }
-teleport-delay-seconds: 5   # after an accepted /tpa or a /home click
+hoppers: { items-per-transfer: 12 }   # 1 is vanilla
+teleport-delay-seconds: 5   # the countdown before /tpa, /home and /rtp teleports (0 skips it)
 homes: { limit: 2, plus-limit: 5 }
 ```
 
@@ -192,6 +195,8 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 - /smp setup, setworth and plus, and that `smpcore:` commands are hidden
 - /afk earning, and /rtp in all three dimensions
 - /tpa, /tpahere, deny, cancel, TP Auto and click-to-/tpa in chat
+- the teleport countdown, and moving to cancel it
+- hoppers moving 12 items a cycle, without losing or copying any
 - /sethome with cancelling by scrolling, the home bed's menus, /homes, going home, and another player breaking a home
 
 1. Start a Paper server with `online-mode=false`, `white-list=false`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder.

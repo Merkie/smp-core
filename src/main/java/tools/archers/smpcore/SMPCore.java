@@ -38,6 +38,7 @@ import tools.archers.smpcore.stats.Stats;
 import tools.archers.smpcore.teams.Teams;
 import tools.archers.smpcore.teleport.Requests;
 import tools.archers.smpcore.world.AfkArea;
+import tools.archers.smpcore.world.FastHoppers;
 import tools.archers.smpcore.world.RandomTeleport;
 
 public final class SMPCore extends JavaPlugin implements Listener {
@@ -59,7 +60,6 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Stats stats;
     private Sidebar sidebar;
     private SignPrompt prompt;
-    private ChatPrompt chatPrompt;
     private volatile Brand brand;
     private Plus plus;
     private Shards shards;
@@ -102,7 +102,6 @@ public final class SMPCore extends JavaPlugin implements Listener {
         stats = new Stats(database);
         sidebar = new Sidebar();
         prompt = new SignPrompt();
-        chatPrompt = new ChatPrompt();
         plus = new Plus(this, database);
         shards = new Shards(database);
         rtp = new RandomTeleport();
@@ -114,7 +113,9 @@ public final class SMPCore extends JavaPlugin implements Listener {
         loadShop();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, chatPrompt, effects, teams, stats, plus, new Spawners(), requests, homes)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, new Spawners(), requests, homes)) events.registerEvents(listener, this);
+        FastHoppers hoppers = FastHoppers.create();
+        if (hoppers != null) events.registerEvents(hoppers, this);
         Commands commands = new Commands(this);
         for (String name : COMMANDS) {
             PluginCommand command = getCommand(name);
@@ -240,7 +241,6 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public Stats stats() { return stats; }
     public Sidebar sidebar() { return sidebar; }
     public SignPrompt prompt() { return prompt; }
-    public ChatPrompt chatPrompt() { return chatPrompt; }
     public Brand brand() { return brand; }
     public Plus plus() { return plus; }
     public Shards shards() { return shards; }

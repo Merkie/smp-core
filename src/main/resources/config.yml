@@ -83,3 +83,8 @@ afk:
 spawners:
   # Mining a spawner with Silk Touch drops it, keeping its mob.
   silk-touch: true
+
+hoppers:
+  # Items a hopper moves each cycle (every 8 ticks), like the faster-hoppers mod. 1 is vanilla,
+  # 12 moves 30 items a second. Applies to hopper blocks pushing and pulling from containers.
+  items-per-transfer: 12
