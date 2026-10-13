@@ -26,29 +26,32 @@ public final class NewOrderMenu extends Menu {
             e -> new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null)).open(player));
         button(13, Icon.of(Material.CHEST).name("Amount").lore("Click to type number of items").lore(Text.of("(" + draft.amount() + ")", Text.GRAY)).build(), e -> {
             SMPCore.get().prompt().ask(player, "Amount", text -> {
-                int max = SMPCore.get().getConfig().getInt("orders.max-amount");
-                long amount = Money.parse(text); // in cents, so "1.5k" works; a whole number of items is a multiple of 100
-                if (amount < 100 || amount % 100 != 0 || amount / 100 > max) {
-                    player.sendMessage(Text.error("Type a whole number from 1 to " + max + "."));
+                long amount = Money.count(text); // "1.5k" works
+                if (amount < 1 || amount > Integer.MAX_VALUE) {
+                    player.sendMessage(Text.error("That number is invalid."));
                     new NewOrderMenu(player, draft).open(player);
                     return;
                 }
-                new NewOrderMenu(player, new Draft(draft.item(), (int) (amount / 100), draft.price())).open(player);
+                new NewOrderMenu(player, new Draft(draft.item(), (int) amount, draft.price())).open(player);
             }, () -> new NewOrderMenu(player, draft).open(player));
         });
         button(14, Icon.of(Material.EMERALD).name("Price").lore("Click to type the price per item").lore(Text.of("(" + Money.brief(draft.price()) + ")", Text.GRAY)).build(), e -> {
             SMPCore.get().prompt().ask(player, "Price", text -> {
                 long price = Money.parse(text);
-                long max = Money.parse(SMPCore.get().getConfig().getString("auction.max-price", "1t"));
-                if (price <= 0 || price > max) {
-                    player.sendMessage(Text.error(price > max ? "The maximum price is " + Money.brief(max) + "." : "That number is invalid."));
+                if (price <= 0) {
+                    player.sendMessage(Text.error("That number is invalid."));
                     new NewOrderMenu(player, draft).open(player);
                     return;
                 }
                 new NewOrderMenu(player, new Draft(draft.item(), draft.amount(), price)).open(player);
             }, () -> new NewOrderMenu(player, draft).open(player));
         });
-        long total = draft.price() * draft.amount();
+        long total;
+        try {
+            total = Math.multiplyExact(draft.price(), (long) draft.amount());
+        } catch (ArithmeticException e) {
+            total = Long.MAX_VALUE; // more than anyone has; confirming says they can't afford it
+        }
         button(16, Buttons.confirm().lore("Click to confirm order")
             .lore(Text.of("(Total: " + Money.brief(total) + ")", Text.GRAY)).build(), e -> {
             if (draft.price() <= 0) {

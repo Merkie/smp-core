@@ -72,14 +72,12 @@ public final class YourListingsMenu extends Menu {
         auctions.list(player, item, price);
     }
 
-    /** Checks a typed price: at least the minimum, at most the maximum. Returns -1 after telling the player why not. */
+    /** Checks a typed price: at least the minimum. Returns -1 after telling the player why not. */
     static long price(Player player, String text) {
         long price = Money.parse(text);
         long min = Money.parse(SMPCore.get().getConfig().getString("auction.min-price", "1"));
-        long max = Money.parse(SMPCore.get().getConfig().getString("auction.max-price", "1t"));
         if (price < 0) player.sendMessage(Text.error("That number is invalid."));
         else if (price < min) player.sendMessage(Text.error("The minimum price is " + Money.brief(min) + "."));
-        else if (price > max) player.sendMessage(Text.error("The maximum price is " + Money.brief(max) + "."));
         else return price;
         return -1;
     }

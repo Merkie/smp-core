@@ -51,6 +51,12 @@ public final class Money {
      * Cents from player input such as "1500", "1.5k", "$2,000", "3m" or "1b". Returns -1 for anything
      * that isn't a finite amount with at most two decimal places once the suffix is applied.
      */
+    /** A whole number of things, typed like a price: "64", "1.5k", "10k", "33m". -1 if it isn't one. */
+    public static long count(String input) {
+        long cents = parse(input);
+        return cents < 0 || cents % 100 != 0 ? -1 : cents / 100;
+    }
+
     public static long parse(String input) {
         String text = input.trim().toLowerCase(Locale.ROOT).replace(",", "").replace("$", "");
         if (text.isEmpty()) return -1;

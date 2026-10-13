@@ -25,13 +25,11 @@ auction:
   duration-hours: 2160
   tax-percent: 0
   min-price: 1
-  max-price: 1t
   listing-limit: 18
   plus-listing-limit: 45
 
 orders:
   duration-hours: 168
-  max-amount: 10000
   order-limit: 18
   plus-order-limit: 45
 

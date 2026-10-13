@@ -86,7 +86,7 @@ public final class SetupMenu extends Menu {
         button(16, Icon.of(Material.CLOCK).name("RTP Cooldown")
             .lore(current(config.getLong("rtp.cooldown-seconds") + " seconds"), Component.empty())
             .lore("Click to change").build(),
-            e -> askNumber(player, "Seconds", n -> n >= 0 && n <= 86_400, "Type a number of seconds from 0 to 86,400.", n -> config.set("rtp.cooldown-seconds", n)));
+            e -> askNumber(player, "Seconds", n -> n >= 0, "That number is invalid.", n -> config.set("rtp.cooldown-seconds", n)));
 
         boolean sidebar = config.getBoolean("sidebar.enabled");
         button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, shards, kills, deaths", "and playtime on the right"), e -> {
@@ -121,7 +121,7 @@ public final class SetupMenu extends Menu {
             .lore(Text.of("Items a hopper moves each", Text.GRAY), Text.of("cycle. 1 is vanilla, 12 moves", Text.GRAY),
                 Text.of("30 items a second", Text.GRAY), Component.empty())
             .lore("Click to change").build(),
-            e -> askNumber(player, "Items", n -> n >= 1 && n <= 64, "Type a number from 1 to 64.", n -> config.set("hoppers.items-per-transfer", n)));
+            e -> askNumber(player, "Items", n -> n >= 1 && n <= Integer.MAX_VALUE, "Type a number, 1 or more.", n -> config.set("hoppers.items-per-transfer", n)));
 
         boolean nether = config.getBoolean("rtp.nether");
         button(23, toggle(Material.NETHERRACK, "Nether RTP", nether, "/rtp nether"), e -> {
@@ -168,9 +168,9 @@ public final class SetupMenu extends Menu {
     /** Asks for a whole number on a sign, stores it if valid, and comes back here. */
     private static void askNumber(Player player, String label, LongPredicate valid, String error, LongConsumer store) {
         SMPCore.get().prompt().ask(player, label, typed -> {
-            long cents = Money.parse(typed); // so "10k" works; whole numbers are multiples of 100
-            if (cents < 0 || cents % 100 != 0 || !valid.test(cents / 100)) player.sendMessage(Text.error(error));
-            else store.accept(cents / 100);
+            long number = Money.count(typed); // "10k" works
+            if (number < 0 || !valid.test(number)) player.sendMessage(Text.error(error));
+            else store.accept(number);
             save(player);
         }, () -> new SetupMenu(player).open(player));
     }

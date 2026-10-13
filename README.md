@@ -24,6 +24,8 @@ SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin prov
 
 ## Commands
 
+Every amount or price you type, in a command or on a sign, accepts `1500`, `1.5k`, `10k`, `33m`, `1b` or `1t`. Order amounts and prices have no cap beyond what you can pay for.
+
 | Command | What it does |
 | --- | --- |
 | `/sell` | 36-slot chest. Put items in, close it to sell. The bottom row shows your multiplier progress per category. Unsellable items come back. A shulker box's sellable contents are sold and the rest stay inside it. |
@@ -80,7 +82,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 **Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards (see Spawners). BagelSMP also sells crate keys there. SMPCore has no crates, but `shop.yml` shows how to sell another plugin's keys by running its command.
 
-**Spawners.** Spawners from the shop (or `/smp spawner`) work like BagelSMP's; natural spawners stay vanilla. A shop spawner never spawns mobs. While a player is within `spawners.player-range` (16) blocks, every `spawners.seconds-per-cycle` (25) each spawner in the block adds the drops of `spawners.mobs-per-cycle` (2) mobs to its storage, rolled from the mob's own loot table. Drops that need a player kill, such as spider eyes, don't come, and there's no XP. Each spawner holds `spawners.capacity-per-spawner` (2,304) items. Right-clicking one with the same kind of spawner stacks it into the block (`This spawner now holds 39 Skeleton spawners.`; sneak to add your whole hand). Right-clicking it otherwise opens its storage, titled `39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ`: click a stack to take it, Sell All (gold ingot) sells everything sellable at your `/sell` prices, the mob's head shows what's stored and how full it is, and Drop Page (dropper) drops the page at your feet. Mining one, with or without Silk Touch, drops one spawner; the block stays until the last one is mined, which drops what's stored like a chest. Explosions can't break them. Anyone can open or mine any spawner.
+**Spawners.** Spawners from the shop (or `/smp spawner`) work like BagelSMP's; natural spawners stay vanilla. A shop spawner never spawns mobs. While a player is within `spawners.player-range` (16) blocks, every `spawners.seconds-per-cycle` (25) each spawner in the block adds the drops of `spawners.mobs-per-cycle` (2) mobs to its storage, rolled from the mob's own loot table. Drops that need a player kill, such as spider eyes, don't come, and there's no XP. Each spawner holds `spawners.capacity-per-spawner` (2,304) items. Right-clicking one with the same kind of spawner stacks it into the block (`This spawner now holds 39 Skeleton spawners.`; sneak to add your whole hand). Right-clicking it otherwise opens its storage, titled `39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ`: click a stack to take it, Sell All (gold ingot) sells everything sellable at your `/sell` prices, the mob's head shows what's stored and how full it is, and Drop Page (dropper) throws the page's items where you're looking, like pressing Q. Mining one, with or without Silk Touch, drops one spawner; the block stays until the last one is mined, which drops what's stored like a chest. Explosions can't break them. Anyone can open or mine any spawner.
 
 **Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
 
@@ -149,8 +151,8 @@ Edit it and run `/smp reload`, or change one price in game with `/smp setworth`.
 server: { name: "", theme: yellow, second: white, region: "" }   # region: shown with ping, like BagelSMP's "NA East (41ms)"
 starting-balance: 0
 sell-multiplier: { step: 0.1, thresholds: [25000, 150000, ...] }   # dollars, at most 20 tiers
-auction: { duration-hours: 2160, tax-percent: 0, min-price: 1, max-price: 1t, listing-limit: 18, plus-listing-limit: 45 }
-orders: { duration-hours: 168, max-amount: 10000, order-limit: 18, plus-order-limit: 45 }
+auction: { duration-hours: 2160, tax-percent: 0, min-price: 1, listing-limit: 18, plus-listing-limit: 45 }
+orders: { duration-hours: 168, order-limit: 18, plus-order-limit: 45 }
 teams: { max-members: 50, friendly-fire: false }
 pay: { minimum: 1 }
 settings: { show-preference-only: true }

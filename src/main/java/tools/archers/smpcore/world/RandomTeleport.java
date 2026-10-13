@@ -89,7 +89,7 @@ public final class RandomTeleport {
             player.sendMessage(Text.error("You are already being teleported."));
             return;
         }
-        long wait = lastUsed.getOrDefault(uuid, 0L) + config().getLong("cooldown-seconds", 10) * 1000 - System.currentTimeMillis();
+        long wait = lastUsed.getOrDefault(uuid, 0L) + Math.min(config().getLong("cooldown-seconds", 10), Long.MAX_VALUE / 4000) * 1000 - System.currentTimeMillis();
         if (wait > 0 && !player.hasPermission("smpcore.admin")) {
             long seconds = (wait + 999) / 1000;
             player.sendMessage(Text.error("You need to wait another " + seconds + (seconds == 1 ? " second." : " seconds.")));

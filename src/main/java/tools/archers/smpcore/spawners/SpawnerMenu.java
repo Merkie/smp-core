@@ -2,7 +2,6 @@ package tools.archers.smpcore.spawners;
 
 import java.util.ArrayList;
 import java.util.List;
-import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
@@ -20,7 +19,7 @@ import tools.archers.smpcore.sell.SellService;
 /**
  * A shop spawner's storage, titled like BagelSMP's "39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ": the drops at 0-44 (click one
  * to take it), previous page at 45, Sell All at 48, the mob's head with what's stored and how full
- * at 49, Drop Page at 50 and next page at 53.
+ * at 49, Drop Page at 50 (throws the page's items like pressing Q) and next page at 53.
  */
 public final class SpawnerMenu extends Menu {
     private static final int PAGE_SIZE = Buttons.PAGE_SIZE;
@@ -123,7 +122,7 @@ public final class SpawnerMenu extends Menu {
         SMPCore.get().effects().hotbar(player, Text.of("Sold " + sale.count() + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
     }
 
-    /** Drops this page's items at the player's feet. */
+    /** Throws this page's items the way the player is looking, as if they pressed Q. */
     private void dropPage() {
         List<ItemStack> stacks = spawner.stacks();
         List<ItemStack> dropped = new ArrayList<>();
@@ -134,8 +133,7 @@ public final class SpawnerMenu extends Menu {
         }
         if (dropped.isEmpty()) return;
         SMPCore.get().spawners().save(spawner);
-        Location feet = player.getLocation();
-        for (ItemStack item : dropped) feet.getWorld().dropItemNaturally(feet, item);
+        for (ItemStack item : dropped) player.dropItem(item);
         SMPCore.get().spawners().refresh(spawner, false);
     }
 

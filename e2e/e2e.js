@@ -195,6 +195,11 @@ try {
   // Start together in the overworld, wherever the last run left the bots, outside spawn protection
   await tester.say('/execute in minecraft:overworld run spreadplayers 100 100 0 1 false @a')
   await sleep(1000)
+  // Spawners left by earlier runs are vanilla now (the plugin's data starts empty): they spawn mobs, and the
+  // bots, which don't fall, could land on one. Clear them and spread again.
+  await tester.say('/execute at Buyer run fill ~-8 ~-3 ~-8 ~8 ~3 ~8 air replace spawner')
+  await tester.say('/execute in minecraft:overworld run spreadplayers 100 100 0 1 false @a')
+  await sleep(1000)
 
   await step('balance and /worth', async () => {
     await tester.say('/bal')
@@ -360,6 +365,11 @@ try {
     assert.equal(tester.item(0).label, 'Diamond')
     await tester.click(0)
     await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
+    // Amounts take k/m/b and have no cap of their own
+    await tester.click(13)
+    await tester.answerSign('33m')
+    await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
+    assert.deepEqual(tester.item(13).lore, ['Click to type number of items', '(33000000)'])
     await tester.click(13)
     await tester.answerSign('10')
     await tester.expectWindow(/ɴᴇᴡ ᴏʀᴅᴇʀ$/)
@@ -664,7 +674,7 @@ try {
   })
 
   await step('shards: /afk earns them; shop spawners stack, store drops and sell', async () => {
-    await tester.say('/smp shards give Buyer 800')
+    await tester.say('/smp shards give Buyer 0.8k')
     await tester.expectMessage(/^Buyer now has ★800\.$/)
     await buyer.say('/shards')
     await buyer.expectMessage(/^You have ★800\.$/)
@@ -687,8 +697,6 @@ try {
     await tester.expectMessage(/^Gave Buyer 3 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀ\.$/)
     // Next to Buyer, so mined spawners land in reach, with Tester out of the way but within 16 blocks
     await tester.say('/tp Tester ~ ~ ~10')
-    // Spawners left by earlier runs are vanilla now (the plugin's data starts empty) and spawn mobs
-    await tester.say('/execute at Buyer run fill ~-8 ~-3 ~-8 ~8 ~3 ~8 air replace spawner')
     await tester.say('/kill @e[type=!player,distance=..30]')
     await sleep(500)
     const pos = buyer.bot.entity.position.floored()

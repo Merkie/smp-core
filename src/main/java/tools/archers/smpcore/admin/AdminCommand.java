@@ -178,19 +178,20 @@ public final class AdminCommand implements TabExecutor {
         }
         Player target = Bukkit.getPlayerExact(args[1]);
         EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
-        int amount = args.length > 3 && args[3].matches("\\d{1,4}") ? Integer.parseInt(args[3]) : args.length > 3 ? 0 : 1;
+        long amount = args.length > 3 ? Money.count(args[3]) : 1; // "1k" works
         if (target == null) {
             sender.sendMessage(Text.error("This user is offline or does not exist."));
         } else if (mob == null || !mob.isAlive() || !mob.isSpawnable()) {
             sender.sendMessage(Text.error("There is no mob called " + args[2] + "."));
         } else if (amount < 1) {
-            sender.sendMessage(Text.error("The amount must be from 1 to 9999."));
+            sender.sendMessage(Text.error("That number is invalid."));
         } else {
+            // Only what fits in their inventory, rather than thousands of items on the ground
             ItemStack item = plugin.shop().spawner(mob);
-            List<ItemStack> stacks = new ArrayList<>();
-            for (int left = amount; left > 0; left -= item.getMaxStackSize()) stacks.add(item.asQuantity(Math.min(left, item.getMaxStackSize())));
-            Items.give(target, stacks);
-            sender.sendMessage(Text.of("Gave ", Text.GRAY, target.getName(), Text.NAME, " " + amount + " ", Text.GRAY).append(item.effectiveName()).append(Text.of(".", Text.GRAY)));
+            long given = Math.min(amount, Items.room(target, item));
+            for (long left = given; left > 0; left -= item.getMaxStackSize()) target.getInventory().addItem(item.asQuantity((int) Math.min(left, item.getMaxStackSize())));
+            sender.sendMessage(Text.of("Gave ", Text.GRAY, target.getName(), Text.NAME, " " + given + " ", Text.GRAY).append(item.effectiveName()).append(Text.of(".", Text.GRAY)));
+            if (given < amount) sender.sendMessage(Text.error((amount - given) + " didn't fit in their inventory."));
         }
     }
 
@@ -201,12 +202,7 @@ public final class AdminCommand implements TabExecutor {
             return;
         }
         Optional<Accounts.Account> target = plugin.accounts().find(args[2]);
-        long amount;
-        try {
-            amount = Long.parseLong(args[3].replace(",", ""));
-        } catch (NumberFormatException e) {
-            amount = -1;
-        }
+        long amount = Money.count(args[3]); // "10k" works
         if (target.isEmpty()) {
             sender.sendMessage(Text.error("This user does not exist."));
             return;
