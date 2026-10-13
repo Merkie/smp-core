@@ -20,6 +20,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.spawners.Spawners;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.economy.Shards;
 
@@ -148,13 +149,14 @@ public final class Shop {
         return spawnerItem(type, Text.titleCase(type.getKey().getKey()) + " Spawner", Text.accent());
     }
 
-    /** A spawner of a mob, named like BagelSMP's: "ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ" in the mob's color. Placing it sets the mob (see Spawners). */
+    /** A shop spawner of a mob, named like BagelSMP's: "ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ" in the mob's color. It makes loot instead of mobs (see Spawners). */
     private static ItemStack spawnerItem(EntityType type, String name, TextColor color) {
         ItemStack item = new ItemStack(Material.SPAWNER);
         item.editMeta(BlockStateMeta.class, meta -> {
             CreatureSpawner state = (CreatureSpawner) meta.getBlockState();
             state.setSpawnedType(type);
             meta.setBlockState(state);
+            Spawners.mark(meta, type);
             meta.customName(Text.of(Text.smallCaps(name), color));
         });
         return item;

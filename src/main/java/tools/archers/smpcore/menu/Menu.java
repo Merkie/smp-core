@@ -57,6 +57,11 @@ public abstract class Menu implements InventoryHolder {
         return false;
     }
 
+    /** Slots whose items get the worth line in tooltips: storage, unless a menu shows real items elsewhere. */
+    public boolean showsWorth(int slot) {
+        return isStorage(slot);
+    }
+
     /** Runs when the player closes the menu, including by disconnecting or opening another menu. */
     public void closed(Player player) {}
 

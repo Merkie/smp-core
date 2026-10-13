@@ -30,7 +30,7 @@ import tools.archers.smpcore.sell.Tiers;
 import tools.archers.smpcore.sell.WorthDisplay;
 import tools.archers.smpcore.settings.SettingEffects;
 import tools.archers.smpcore.shop.Shop;
-import tools.archers.smpcore.shop.Spawners;
+import tools.archers.smpcore.spawners.Spawners;
 import tools.archers.smpcore.settings.Settings;
 import tools.archers.smpcore.stats.PlayerCards;
 import tools.archers.smpcore.stats.Sidebar;
@@ -65,6 +65,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Shards shards;
     private Shop shop;
     private RandomTeleport rtp;
+    private Spawners spawners;
     private AfkArea afk;
     private Requests requests;
     private Homes homes;
@@ -105,6 +106,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         plus = new Plus(this, database);
         shards = new Shards(database);
         rtp = new RandomTeleport();
+        spawners = new Spawners(database);
         afk = new AfkArea();
         requests = new Requests();
         homes = new Homes(database);
@@ -113,7 +115,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         loadShop();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, new Spawners(), requests, homes)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes)) events.registerEvents(listener, this);
         FastHoppers hoppers = FastHoppers.create();
         if (hoppers != null) events.registerEvents(hoppers, this);
         Commands commands = new Commands(this);
@@ -146,6 +148,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(sidebar::update), 40L, 40L);
         scheduler.runTaskTimer(this, () -> afk.pay(), 20L * 60, 20L * 60);
         scheduler.runTaskTimer(this, () -> requests.expire(), 20L, 20L);
+        long cycle = 20L * Math.max(1, getConfig().getLong("spawners.seconds-per-cycle", 25));
+        scheduler.runTaskTimer(this, () -> spawners.cycle(), cycle, cycle);
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(cards::update), 100L, 100L);
 
         // After /reload, players are already online
@@ -246,6 +250,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public Shards shards() { return shards; }
     public Shop shop() { return shop; }
     public RandomTeleport rtp() { return rtp; }
+    public Spawners spawners() { return spawners; }
     public AfkArea afk() { return afk; }
     public Requests requests() { return requests; }
     public Homes homes() { return homes; }

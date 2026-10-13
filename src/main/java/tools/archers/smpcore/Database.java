@@ -62,6 +62,11 @@ public final class Database implements AutoCloseable {
           z INTEGER NOT NULL, color TEXT NOT NULL, respawn INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (uuid, slot)
         )""",
         "CREATE INDEX IF NOT EXISTS homes_bed ON homes (world, x, y, z)",
+        """
+        CREATE TABLE IF NOT EXISTS spawners (
+          world TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, mob TEXT NOT NULL,
+          count INTEGER NOT NULL, loot BLOB NOT NULL, PRIMARY KEY (world, x, y, z)
+        )""",
     };
 
     private final Connection connection;

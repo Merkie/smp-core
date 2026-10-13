@@ -62,6 +62,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | `/smp setworth <item\|hand> <price> [category]` | Sets a sell price in `prices.yml` and reloads it: `/smp setworth stone 10`. `0` makes an item worth nothing. An item that wasn't sellable before goes in the blocks category unless you name one (crops, ores, mob, natural, fish, armor, enchanted, potions, blocks). |
 | `/smp plus give\|remove <player>`, `/smp plus list` | Gives or takes the + rank. It works offline and lasts until removed. |
 | `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
+| `/smp spawner <player> <mob> [amount]` | Gives shop spawners, which make loot instead of mobs. |
 | `/smp reload` | Re-reads `config.yml`, `prices.yml` and `shop.yml`. |
 
 ### Permissions
@@ -77,7 +78,9 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 **Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can collect items or cancel. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type.
 
-**Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards. Spawners keep their mob when anyone places them; vanilla only does that for operators. With `spawners.silk-touch` on (the default), mining a spawner with Silk Touch drops it with its mob, so a bought spawner can be moved. BagelSMP also sells crate keys there. SMPCore has no crates, but `shop.yml` shows how to sell another plugin's keys by running its command.
+**Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards (see Spawners). BagelSMP also sells crate keys there. SMPCore has no crates, but `shop.yml` shows how to sell another plugin's keys by running its command.
+
+**Spawners.** Spawners from the shop (or `/smp spawner`) work like BagelSMP's; natural spawners stay vanilla. A shop spawner never spawns mobs. While a player is within `spawners.player-range` (16) blocks, every `spawners.seconds-per-cycle` (25) each spawner in the block adds the drops of `spawners.mobs-per-cycle` (2) mobs to its storage, rolled from the mob's own loot table. Drops that need a player kill, such as spider eyes, don't come, and there's no XP. Each spawner holds `spawners.capacity-per-spawner` (2,304) items. Right-clicking one with the same kind of spawner stacks it into the block (`This spawner now holds 39 Skeleton spawners.`; sneak to add your whole hand). Right-clicking it otherwise opens its storage, titled `39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ`: click a stack to take it, Sell All (gold ingot) sells everything sellable at your `/sell` prices, the mob's head shows what's stored and how full it is, and Drop Page (dropper) drops the page at your feet. Mining one, with or without Silk Touch, drops one spawner; the block stays until the last one is mined, which drops what's stored like a chest. Explosions can't break them. Anyone can open or mine any spawner.
 
 **Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
 
@@ -154,7 +157,7 @@ settings: { show-preference-only: true }
 sidebar: { enabled: true, footer: play.example.net }   # footer: any text (& color codes work), shown with the player's ping
 rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
-spawners: { silk-touch: true }
+spawners: { seconds-per-cycle: 25, mobs-per-cycle: 2, capacity-per-spawner: 2304, player-range: 16 }   # shop spawners only
 hoppers: { items-per-transfer: 12 }   # 1 is vanilla
 teleport-delay-seconds: 5   # the countdown before /tpa, /home and /rtp teleports (0 skips it)
 homes: { limit: 2, plus-limit: 5 }
@@ -191,7 +194,7 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 - sign input
 - /settings, /pay, /team, /msg, /leaderboard and /sellhistory
 - that leaving mid-menu loses nothing
-- /shop with money and shards, and placing and mining a bought spawner as a non-operator
+- /shop with money and shards; shop spawners placing, stacking, mining one at a time, storing drops instead of spawning, taking and Sell All
 - /smp setup, setworth and plus, and that `smpcore:` commands are hidden
 - /afk earning, and /rtp in all three dimensions
 - /tpa, /tpahere, deny, cancel, TP Auto and click-to-/tpa in chat

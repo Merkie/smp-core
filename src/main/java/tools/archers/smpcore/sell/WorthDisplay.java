@@ -113,7 +113,7 @@ public final class WorthDisplay implements PacketListener, Listener {
     private static boolean shows(Player player, int window, int slot) {
         if (window == 0) return true;
         Inventory top = player.getOpenInventory().getTopInventory();
-        return !(top.getHolder(false) instanceof Menu menu) || slot >= top.getSize() || menu.isStorage(slot);
+        return !(top.getHolder(false) instanceof Menu menu) || slot >= top.getSize() || menu.showsWorth(slot);
     }
 
     /** The item with a "Worth: $X" line added, or null to leave it as it is. */

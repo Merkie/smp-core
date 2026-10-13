@@ -68,6 +68,10 @@ Right-clicking your own home bed opens a menu titled with the home's name (`ʜ�
 
 Breaking a home bed opens `ʙʀᴇᴀᴋ ʜᴏᴍᴇ`: 11 Cancel, 13 the bed (`ʙʀᴇᴀᴋ ʜᴏᴍᴇ 1`, `Breaking this bed deletes home 1.`, or for someone else's `ʙʀᴇᴀᴋ ᴘʟᴀʏᴇʀ'ꜱ ʜᴏᴍᴇ`, `This bed is Player's home.`, `Breaking it deletes their home.`), 15 Confirm. Confirming: `Home 1 Base deleted.`, or `You broke Player's home.` and the owner gets `Bot2 broke your home 1.` The bed drops nothing.
 
+## Spawners
+
+From the owner's screenshots and description (2026-10-12); the bots can't afford one (750+ shards). Natural spawners are vanilla. Spawners from the Shard Shop spawn no mobs and give no XP: they collect the drops their mobs would have given, like a chest. Right-clicking one with the same kind of spawner stacks it into the block, and chat says `This spawner now holds ` (gray) `39 Skeleton spawners` (`#FFB347`) `.` (gray), the only spawner message. Right-clicking it otherwise opens `39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ` (6 rows): the drops in full stacks at 0-44, a gold ingot at 48, the mob's head at 49, a dropper at 50, and an arrow at 53 (next page). The head is named like the title in `#FFDD00`, with lore lines such as `14K` (yellow) ` Bone` (white), `14.2K Arrow`, then `(32% filled)` (yellow). Mining a stacked spawner, with or without Silk Touch, drops one and leaves the rest until the last is mined. The gold ingot's and dropper's names weren't captured; SMPCore calls them Sell All and Drop Page, after DonutSMP.
+
 ## Teleport countdown
 
 `/home`, `/rtp` and an accepted `/tpa` show `Teleporting in 5s` above the hotbar (gray, the `5s` `#FFB347`), then 4s, 3s, 2s, 1s, a second apart, and teleport a second after `1s`. Moving cancels it: `Teleport cancelled because you moved.` in red, in chat and above the hotbar. Turning in place doesn't.

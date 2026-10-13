@@ -81,8 +81,14 @@ afk:
   shards-per-minute: 1
 
 spawners:
-  # Mining a spawner with Silk Touch drops it, keeping its mob.
-  silk-touch: true
+  # Spawners from the shop make loot instead of mobs, as on BagelSMP; natural spawners are vanilla.
+  # While a player is within player-range blocks, every seconds-per-cycle each spawner in a block
+  # adds the drops of mobs-per-cycle mobs to its storage, which holds capacity-per-spawner items
+  # per spawner. The cycle length applies after a restart.
+  seconds-per-cycle: 25
+  mobs-per-cycle: 2
+  capacity-per-spawner: 2304
+  player-range: 16
 
 hoppers:
   # Items a hopper moves each cycle (every 8 ticks), like the faster-hoppers mod. 1 is vanilla,

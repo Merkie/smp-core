@@ -663,7 +663,7 @@ try {
     await tester.expectMessage(/^<Buyer> plain hello$/)
   })
 
-  await step('shards: /afk earns them, the Shard Shop sells spawners that work for anyone', async () => {
+  await step('shards: /afk earns them; shop spawners stack, store drops and sell', async () => {
     await tester.say('/smp shards give Buyer 800')
     await tester.expectMessage(/^Buyer now has ★800\.$/)
     await buyer.say('/shards')
@@ -681,35 +681,72 @@ try {
     await buyer.close()
     assert.equal(buyer.count('spawner'), 1)
 
-    // Buyer isn't an operator, so vanilla would place an empty spawner
+    // Shop spawners: placed with their mob, stacked by right-clicking with the same kind, mined one at a time
     const { Vec3 } = await import('vec3')
-    // Next to Buyer, so the mined spawner lands in reach, with Tester out of the way
+    await tester.say('/smp spawner Buyer skeleton 3')
+    await tester.expectMessage(/^Gave Buyer 3 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀ\.$/)
+    // Next to Buyer, so mined spawners land in reach, with Tester out of the way but within 16 blocks
     await tester.say('/tp Tester ~ ~ ~10')
+    // Spawners left by earlier runs are vanilla now (the plugin's data starts empty) and spawn mobs
+    await tester.say('/execute at Buyer run fill ~-8 ~-3 ~-8 ~8 ~3 ~8 air replace spawner')
+    await tester.say('/kill @e[type=!player,distance=..30]')
     await sleep(500)
     const pos = buyer.bot.entity.position.floored()
-    const at = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => pos.offset(dx, 0, dz)).find((p) => buyer.bot.blockAt(p)?.name === 'air')
-    const ground = buyer.bot.blockAt(at.offset(0, -1, 0))
-    await buyer.bot.equip(buyer.bot.inventory.items().find((i) => i.name === 'spawner'), 'hand')
-    await buyer.bot.lookAt(at.offset(0.5, 0, 0.5), true)
-    await buyer.bot.placeBlock(ground, new Vec3(0, 1, 0)).catch((e) => console.log(`    placeBlock: ${e.message}`))
-    await buyer.waitFor(() => buyer.bot.blockAt(at)?.name === 'spawner' && buyer.count('spawner') === 0, 'the spawner to be placed')
-    await tester.say(`/data get block ${at.x} ${at.y} ${at.z} SpawnData.entity.id`)
+    await tester.say(`/tp Buyer ${pos.x + 0.5} ${pos.y} ${pos.z + 0.5}`) // centered, so Buyer doesn't block the spots beside it
+    await sleep(500)
+    const [pig, skeleton] = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([dx, dz]) => pos.offset(dx, 0, dz)).filter((p) => buyer.bot.blockAt(p)?.name === 'air')
+    const spawnerItem = (label) => buyer.bot.inventory.items().find((i) => i.name === 'spawner' && plain(i.customName) === label)
+    const place = async (label, at) => {
+      await buyer.bot.equip(spawnerItem(label), 'hand')
+      await buyer.bot.lookAt(at.offset(0.5, 0, 0.5), true)
+      await buyer.bot.placeBlock(buyer.bot.blockAt(at.offset(0, -1, 0)), new Vec3(0, 1, 0)).catch((e) => console.log(`    placeBlock: ${e.message}`))
+      await buyer.waitFor(() => buyer.bot.blockAt(at)?.name === 'spawner', 'the spawner to be placed')
+    }
+    await place('ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ', pig)
+    await tester.say(`/data get block ${pig.x} ${pig.y} ${pig.z} SpawnData.entity.id`)
     await tester.expectMessage(/"minecraft:pig"/)
+    await place('ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀ', skeleton)
+    await buyer.bot.equip(spawnerItem('ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀ'), 'hand')
+    for (const n of [2, 3]) {
+      buyer.mark()
+      await buyer.bot.activateBlock(buyer.bot.blockAt(skeleton))
+      await buyer.expectMessage(new RegExp(`^This spawner now holds ${n} Skeleton spawners\\.$`))
+    }
+    assert.equal(buyer.count('spawner'), 0)
+    await buyer.bot.activateBlock(buyer.bot.blockAt(skeleton)) // empty-handed: opens it
+    await buyer.expectWindow(/^3 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ$/)
+    assert.equal(buyer.item(49).name, 'skeleton_skull')
+    assert.equal(buyer.item(49).label, '3 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ')
+    assert.deepEqual(buyer.item(49).lore, ['(0% filled)'])
+    assert.deepEqual([buyer.item(48).name, buyer.item(50).name], ['gold_ingot', 'dropper'])
+    await buyer.close()
 
-    await tester.say('/give Buyer netherite_pickaxe[enchantments={silk_touch:1,efficiency:5}] 1')
+    // Mining one drops it and leaves the rest; mining the last removes the block. No Silk Touch needed.
+    await tester.say('/give Buyer netherite_pickaxe[enchantments={efficiency:5}] 1')
     await sleep(500)
     await buyer.bot.equip(buyer.bot.inventory.items().find((i) => i.name === 'netherite_pickaxe'), 'hand')
     // mineflayer's dig() can't read 1.21.11 enchantments, so send the digging packets directly
-    const dig = (status) => buyer.bot._client.write('block_dig', { status, location: at, face: 1, sequence: 0 })
-    dig(0)
-    await sleep(1000)
-    dig(2)
-    const dropped = () => Object.values(buyer.bot.entities).find((e) => e.name === 'item' && e.getDroppedItem()?.name === 'spawner')
-    await buyer.waitFor(() => buyer.bot.blockAt(at)?.name === 'air' && dropped(), 'the mined spawner to drop')
-    const { x, y, z } = dropped().position
-    await tester.say(`/tp Buyer ${x} ${y} ${z}`) // the bots don't walk; stand on the drop to pick it up
-    await buyer.waitFor(() => buyer.count('spawner') === 1, 'the mined spawner', 8000)
-    assert.equal(buyer.bot.inventory.items().find((i) => i.name === 'spawner').customName && plain(buyer.bot.inventory.items().find((i) => i.name === 'spawner').customName), 'ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ', 'mined spawners match the shop\'s')
+    const mine = async (at) => {
+      const dig = (status) => buyer.bot._client.write('block_dig', { status, location: at, face: 1, sequence: 0 })
+      dig(0)
+      await sleep(1500)
+      dig(2)
+    }
+    const dropped = () => Object.values(buyer.bot.entities).filter((e) => e.name === 'item' && e.getDroppedItem()?.name === 'spawner')
+    await mine(skeleton)
+    await buyer.waitFor(() => dropped().length === 1, 'a mined skeleton spawner to drop')
+    await sleep(500)
+    assert.equal(buyer.bot.blockAt(skeleton)?.name, 'spawner', 'the stack keeps its block')
+    await mine(pig)
+    // Buyer may already have picked up the first drop, standing next to it
+    await buyer.waitFor(() => buyer.bot.blockAt(pig)?.name === 'air' && dropped().length + buyer.count('spawner') === 2, 'the pig spawner to be mined')
+    for (const drop of dropped()) {
+      const { x, y, z } = drop.position
+      await tester.say(`/tp Buyer ${x} ${y} ${z}`) // the bots don't walk; stand on the drop to pick it up
+      await sleep(1000)
+    }
+    await buyer.waitFor(() => buyer.count('spawner') === 2, 'both mined spawners', 8000)
+    assert.ok(spawnerItem('ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ') && spawnerItem('ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀ'), 'mined spawners match the shop\'s')
 
     // /afk pays once a minute, once there is an AFK area
     await buyer.say('/afk')
@@ -730,6 +767,28 @@ try {
       shards = Number((await buyer.expectMessage(/^You have ★\d+\.$/)).match(/\d+/)[0])
     }
     assert.equal(shards, 51, 'one shard after a minute in the AFK area')
+
+    // Meanwhile, with Tester nearby, the two skeleton spawners made drops instead of skeletons
+    assert.ok(!Object.values(tester.bot.entities).some((e) => ['skeleton', 'pig'].includes(e.name) && e.position.distanceTo(skeleton) < 6), 'no mobs spawned')
+    const afkSpot = tester.bot.entity.position.clone()
+    await tester.say(`/tp Tester ${skeleton.x + 0.5} ${skeleton.y} ${skeleton.z + 2.5}`)
+    await sleep(1000)
+    await tester.bot.activateBlock(tester.bot.blockAt(skeleton))
+    await tester.expectWindow(/^2 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ$/)
+    const stored = tester.item(49).lore
+    console.log(`    after a minute: ${stored.join(', ')}`)
+    assert.match(stored.at(-1), /^\(\d+% filled\)$/)
+    assert.ok(stored.some((l) => /^\d+ Arrow$/.test(l)) && stored.some((l) => /^\d+ Bone$/.test(l)), 'bones and arrows stored')
+    const bones = tester.bot.currentWindow.slots.findIndex((i, slot) => slot < 45 && i?.name === 'bone')
+    const boneCount = tester.item(bones).count
+    await tester.click(bones) // takes the stack
+    await tester.waitFor(() => tester.count('bone') === boneCount, 'the bones taken')
+    await tester.click(48) // sells the arrows (bones have no price on BagelSMP)
+    await tester.expectMessage(/^\+\$\d/)
+    await sleep(500)
+    assert.ok(!tester.bot.currentWindow.slots.slice(0, 45).some((i) => i?.name === 'arrow'), 'arrows sold')
+    await tester.close()
+    await tester.say(`/tp Tester ${afkSpot.x} ${afkSpot.y} ${afkSpot.z}`)
   })
 
   await step('/tpa and /tpahere, with BagelSMP\'s menus and messages', async () => {

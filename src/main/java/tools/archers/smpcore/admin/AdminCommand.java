@@ -10,13 +10,17 @@ import java.util.Optional;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
+import org.bukkit.Registry;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
@@ -27,7 +31,7 @@ import tools.archers.smpcore.economy.Shards;
 
 /** /smp: server setup and admin tools (smpcore.admin). */
 public final class AdminCommand implements TabExecutor {
-    private static final List<String> SUBCOMMANDS = List.of("setup", "setworth", "plus", "shards", "reload");
+    private static final List<String> SUBCOMMANDS = List.of("setup", "setworth", "plus", "shards", "spawner", "reload");
 
     private final SMPCore plugin;
 
@@ -46,6 +50,7 @@ public final class AdminCommand implements TabExecutor {
             case "setworth" -> setWorth(sender, args);
             case "plus" -> plus(sender, args);
             case "shards" -> shards(sender, args);
+            case "spawner" -> spawner(sender, args);
             case "reload" -> {
                 plugin.reload();
                 sender.sendMessage(Text.of("SMPCore reloaded: " + plugin.catalog().entries().size() + " prices.", Text.MONEY));
@@ -58,6 +63,7 @@ public final class AdminCommand implements TabExecutor {
                     "/smp plus give|remove (player) - give or take the + rank",
                     "/smp plus list - everyone with the + rank",
                     "/smp shards give|take|set (player) (amount)",
+                    "/smp spawner (player) (mob) [amount] - give shop spawners",
                     "/smp reload - re-read config.yml, prices.yml and shop.yml")) {
                     sender.sendMessage(Text.of(line, Text.GRAY));
                 }
@@ -164,6 +170,30 @@ public final class AdminCommand implements TabExecutor {
         }
     }
 
+    /** Gives shop spawners, which make loot instead of mobs, like the Shard Shop's. */
+    private void spawner(CommandSender sender, String[] args) {
+        if (args.length < 3) {
+            sender.sendMessage(Text.error("Usage: /smp spawner (player) (mob) [amount]"));
+            return;
+        }
+        Player target = Bukkit.getPlayerExact(args[1]);
+        EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
+        int amount = args.length > 3 && args[3].matches("\\d{1,4}") ? Integer.parseInt(args[3]) : args.length > 3 ? 0 : 1;
+        if (target == null) {
+            sender.sendMessage(Text.error("This user is offline or does not exist."));
+        } else if (mob == null || !mob.isAlive() || !mob.isSpawnable()) {
+            sender.sendMessage(Text.error("There is no mob called " + args[2] + "."));
+        } else if (amount < 1) {
+            sender.sendMessage(Text.error("The amount must be from 1 to 9999."));
+        } else {
+            ItemStack item = plugin.shop().spawner(mob);
+            List<ItemStack> stacks = new ArrayList<>();
+            for (int left = amount; left > 0; left -= item.getMaxStackSize()) stacks.add(item.asQuantity(Math.min(left, item.getMaxStackSize())));
+            Items.give(target, stacks);
+            sender.sendMessage(Text.of("Gave ", Text.GRAY, target.getName(), Text.NAME, " " + amount + " ", Text.GRAY).append(item.effectiveName()).append(Text.of(".", Text.GRAY)));
+        }
+    }
+
     private void shards(CommandSender sender, String[] args) {
         String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
         if (args.length < 4 || !List.of("give", "take", "set").contains(action)) {
@@ -215,9 +245,12 @@ public final class AdminCommand implements TabExecutor {
                 }
                 case "plus" -> List.of("give", "remove", "list");
                 case "shards" -> List.of("give", "take", "set");
+                case "spawner" -> null;
                 default -> List.of();
             };
-            case 3 -> sub.equals("plus") || sub.equals("shards") ? null : List.of();
+            case 3 -> sub.equals("plus") || sub.equals("shards") ? null
+                : sub.equals("spawner") ? Registry.ENTITY_TYPE.stream().filter(t -> t.isAlive() && t.isSpawnable()).map(t -> t.getKey().getKey()).toList()
+                : List.of();
             case 4 -> sub.equals("setworth") ? categoryNames() : List.of();
             default -> List.of();
         };
