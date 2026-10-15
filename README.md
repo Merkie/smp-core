@@ -157,7 +157,11 @@ Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles,
 
 Edit it and run `/smp reload`, or change one price in game with `/smp setworth`. Items without an entry can't be sold. BagelSMP lists 17 enchanted books at $0: both curses, and every level of Breach, Density, Wind Burst and Lunge. They show in `/worth` but sell for nothing.
 
-[docs/bagelsmp-prices.csv](docs/bagelsmp-prices.csv) has the same table as a spreadsheet. BagelSMP rounds prices on screen ($1.1K, $0.3), so 34 entries marked `possibly_rounded` may be slightly off. Neither its menu nor `/worth` shows more precision.
+The prices are BagelSMP's as of 2026-10-15. Between 10-12 and 10-15 it cut 62 stone-family prices, such as cobblestone from $3 to $1.
+
+[docs/bagelsmp-prices.csv](docs/bagelsmp-prices.csv) has the same table as a spreadsheet, plus 289 rows with `in_worth_menu` false. Those are items that BagelSMP's `/worth <item>` prices but its `/worth` menu and `/sellmulti` leave out, such as Apple ($3), Bread ($58) and every boat, wall and pottery sherd. They have no category and aren't in `prices.yml`, so SMPCore doesn't sell them. Spawn eggs, command blocks, Mace, Nether Star, Enchanted Golden Apple, Spawner, Player Head and most music discs have no price at all on BagelSMP.
+
+BagelSMP rounds prices on screen ($1.1K, $0.3), so the 169 entries marked `possibly_rounded` (any shown in K/M/B or with one decimal) may be slightly off. Neither its menu nor `/worth` shows more precision.
 
 [docs/bagelsmp-guis.json](docs/bagelsmp-guis.json) has every BagelSMP screen captured: slots, items, names, lore and item components, with player and team names replaced. [docs/bagelsmp-reference.md](docs/bagelsmp-reference.md) summarizes the layouts and messages.
 
