@@ -6,6 +6,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.BooleanSupplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Bukkit;
@@ -36,12 +37,14 @@ public final class SignPrompt implements Listener {
         final Consumer<String> answer;
         final Runnable onCancel;
         final int lines; // how many lines, from the top, make up the answer
+        final BooleanSupplier allowed;
         Location at; // set once the sign is shown
 
-        Question(Consumer<String> answer, Runnable onCancel, int lines) {
+        Question(Consumer<String> answer, Runnable onCancel, int lines, BooleanSupplier allowed) {
             this.answer = answer;
             this.onCancel = onCancel;
             this.lines = lines;
+            this.allowed = allowed;
         }
     }
 
@@ -61,7 +64,9 @@ public final class SignPrompt implements Listener {
     }
 
     private void ask(Player player, String label, Consumer<String> answer, Runnable onCancel, int lines) {
-        Question question = new Question(answer, onCancel, lines);
+        var holder = player.getOpenInventory().getTopInventory().getHolder(false);
+        BooleanSupplier allowed = holder instanceof Menu menu ? () -> menu.canUse(player) : () -> true;
+        Question question = new Question(answer, onCancel, lines, allowed);
         Question previous = waiting.put(player.getUniqueId(), question);
         if (previous != null) cancel(player, previous);
         // Next tick: a menu can't be closed inside its own click handler, and the sign has to open after it closes
@@ -90,8 +95,14 @@ public final class SignPrompt implements Listener {
         SMPCore.later(() -> {
             if (!waiting.remove(player.getUniqueId(), question)) return;
             restore(player, question.at);
-            if (text.isEmpty()) question.onCancel.run();
-            else question.answer.accept(text);
+            if (text.isEmpty() || !player.isOnline() || !question.allowed.getAsBoolean()) question.onCancel.run();
+            else {
+                try { question.answer.accept(text); }
+                catch (IllegalArgumentException | ArithmeticException e) {
+                    player.sendMessage(Text.error(e.getMessage() == null ? "That value is too large." : e.getMessage()));
+                    question.onCancel.run();
+                }
+            }
         });
     }
 

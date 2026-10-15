@@ -11,6 +11,7 @@ import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
+import tools.archers.smpcore.menu.Buttons;
 
 /** A home's settings, from right-clicking its bed or its dye in /homes: Rename at 11, Bed Color at 13, Set Respawn Point at 15. */
 public final class HomeMenu extends Menu {
@@ -33,6 +34,7 @@ public final class HomeMenu extends Menu {
             player.sendMessage(Text.of("Respawn point set.", Text.GRAY));
             reopen(player, home);
         });
+        button(18, Buttons.back(), e -> new HomesMenu(player).open(player));
     }
 
     private static ItemStack item(Material icon, String name, String lore) {

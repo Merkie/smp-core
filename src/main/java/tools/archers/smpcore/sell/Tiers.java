@@ -19,7 +19,9 @@ public final class Tiers {
     private final BigDecimal step;
 
     public Tiers(List<Long> thresholdDollars, BigDecimal step) {
-        thresholds = thresholdDollars.stream().mapToLong(d -> d * 100).sorted().toArray();
+        if (thresholdDollars.isEmpty() || thresholdDollars.size() > 20 || step.signum() < 0) throw new IllegalArgumentException("Use 1 to 20 positive thresholds and a nonnegative step.");
+        thresholds = thresholdDollars.stream().mapToLong(d -> Math.multiplyExact(d, 100)).sorted().toArray();
+        for (int i = 0; i < thresholds.length; i++) if (thresholds[i] <= 0 || i > 0 && thresholds[i] == thresholds[i - 1]) throw new IllegalArgumentException("Thresholds must be positive and distinct.");
         this.step = step;
     }
 

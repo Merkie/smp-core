@@ -52,8 +52,16 @@ public final class Catalog {
                 skipped.add(key);
                 continue;
             }
-            long price = new BigDecimal(section.getString("price", "0")).movePointRight(2).longValue();
-            SellCategory category = SellCategory.valueOf(section.getString("category", "blocks").toUpperCase(Locale.ROOT));
+            long price;
+            SellCategory category;
+            try {
+                price = new BigDecimal(section.getString("price", "0")).movePointRight(2).longValueExact();
+                if (price < 0) throw new IllegalArgumentException("price cannot be negative");
+                category = SellCategory.valueOf(section.getString("category", "blocks").toUpperCase(Locale.ROOT));
+            } catch (IllegalArgumentException | ArithmeticException e) {
+                log.warning("prices.yml: skipped " + key + ": " + e.getMessage());
+                continue;
+            }
             Group group = Group.parse(section.getString("group", "utilities"));
             Entry entry = new Entry(key, icon, price, category, group, name(key));
             entries.put(key, entry);

@@ -100,6 +100,7 @@ public final class Orders {
 
     /** Creates an order, taking amount * price from the owner now. Null if they can't afford it. */
     public Order create(Player owner, Orderable item, int amount, long price) {
+        if (amount <= 0 || price <= 0) return null;
         long total;
         try {
             total = Math.multiplyExact(price, amount);
@@ -107,7 +108,7 @@ public final class Orders {
             return null;
         }
         long now = System.currentTimeMillis();
-        long expires = now + Duration.ofHours(SMPCore.get().getConfig().getLong("orders.duration-hours")).toMillis();
+        long expires = Math.addExact(now, Duration.ofHours(SMPCore.get().getConfig().getLong("orders.duration-hours")).toMillis());
         long[] id = {-1};
         db.transaction(() -> {
             if (!accounts.withdraw(owner.getUniqueId(), total)) return;
@@ -131,26 +132,34 @@ public final class Orders {
             return kept;
         }
         int taken = 0;
+        List<ItemStack> stored = new ArrayList<>(order.stored.stream().map(ItemStack::clone).toList());
         for (ItemStack item : items) {
             int take = Catalog.key(item).equals(order.item) ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
             if (take > 0) {
                 ItemStack part = item.clone();
                 part.setAmount(take);
-                store(order.stored, part);
+                store(stored, part);
                 taken += take;
             }
             if (take < item.getAmount()) kept.add(item.clone().subtract(take));
         }
         if (taken == 0) return kept;
-        order.delivered += taken;
-        if (order.remaining() == 0) order.open = false;
+        int delivered = order.delivered + taken;
+        boolean open = delivered < order.amount;
         long pay = order.price * taken;
         int count = taken;
-        db.transaction(() -> {
+        try { db.transaction(() -> {
             accounts.deposit(deliverer.getUniqueId(), pay);
             accounts.addSpent(order.owner, pay);
-            save(order);
-        });
+            db.update("UPDATE orders SET delivered = ?, open = ?, stored = ? WHERE id = ?", delivered, open ? 1 : 0, Order.pack(stored), order.id);
+        }); } catch (ArithmeticException e) {
+            deliverer.sendMessage(Text.error(e.getMessage()));
+            return items;
+        }
+        order.delivered = delivered;
+        order.open = open;
+        order.stored.clear();
+        order.stored.addAll(stored);
         String name = name(order);
         deliverer.sendMessage(Text.of("+" + Money.brief(pay), Text.MONEY));
         SMPCore.get().effects().hotbar(deliverer, Text.of("Delivered " + count + " " + name + " for ", Text.GRAY, Money.brief(pay), Text.MONEY));
@@ -184,11 +193,11 @@ public final class Orders {
     public void cancel(Order order) {
         if (!order.open) return;
         long refund = order.price * order.remaining();
-        order.open = false;
         db.transaction(() -> {
             accounts.deposit(order.owner, refund);
-            save(order);
+            db.update("UPDATE orders SET open = 0 WHERE id = ?", order.id);
         });
+        order.open = false;
         if (order.stored.isEmpty()) delete(order);
     }
 
@@ -198,7 +207,11 @@ public final class Orders {
         for (Order order : List.copyOf(orders.values())) {
             if (!order.open || order.expires > now) continue;
             long refund = order.price * order.remaining();
-            cancel(order);
+            try { cancel(order); }
+            catch (ArithmeticException e) {
+                SMPCore.get().getLogger().warning("Cannot refund order #" + order.id + ": " + e.getMessage());
+                continue;
+            }
             SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS, Text.of("Your order for " + name(order) + " expired. ", Text.GRAY,
                 Money.brief(refund), Text.MONEY, " was refunded.", Text.GRAY));
         }

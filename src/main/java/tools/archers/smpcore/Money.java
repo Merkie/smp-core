@@ -20,12 +20,12 @@ public final class Money {
 
     /** "$0.5", "$120", "$10.5K", "$999K", "$2.1B": prices, payments and lore. */
     public static String brief(long cents) {
-        return (cents < 0 ? "-$" : "$") + number(BigDecimal.valueOf(Math.abs(cents), 2));
+        return (cents < 0 ? "-$" : "$") + number(BigDecimal.valueOf(cents, 2).abs());
     }
 
     /** "3.3K", "1.6B": counts and leaderboard values, with no currency sign. */
     public static String number(long value) {
-        return value < 0 ? "-" + number(BigDecimal.valueOf(-value)) : number(BigDecimal.valueOf(value));
+        return (value < 0 ? "-" : "") + number(BigDecimal.valueOf(value).abs());
     }
 
     // Under 1,000: up to one decimal place. From 1,000: a suffix, with one decimal place below 100
@@ -47,17 +47,17 @@ public final class Money {
         return text.equals("-0") ? "0" : text;
     }
 
-    /**
-     * Cents from player input such as "1500", "1.5k", "$2,000", "3m" or "1b". Returns -1 for anything
-     * that isn't a finite amount with at most two decimal places once the suffix is applied.
-     */
     /** A whole number of things, typed like a price: "64", "1.5k", "10k", "33m". -1 if it isn't one. */
     public static long count(String input) {
-        long cents = parse(input);
-        return cents < 0 || cents % 100 != 0 ? -1 : cents / 100;
+        return parse(input, 0);
     }
 
+    /** Cents from "1500", "1.5k", "$2,000" or "3m"; -1 if invalid or outside the long range. */
     public static long parse(String input) {
+        return parse(input, 2);
+    }
+
+    private static long parse(String input, int decimals) {
         String text = input.trim().toLowerCase(Locale.ROOT).replace(",", "").replace("$", "");
         if (text.isEmpty()) return -1;
         int scale = 0;
@@ -68,7 +68,7 @@ public final class Money {
             text = text.substring(0, text.length() - 1);
         }
         try {
-            BigDecimal amount = new BigDecimal(text).movePointRight(scale + 2);
+            BigDecimal amount = new BigDecimal(text).movePointRight(scale + decimals);
             if (amount.signum() < 0 || amount.stripTrailingZeros().scale() > 0) return -1;
             return amount.longValueExact();
         } catch (NumberFormatException | ArithmeticException e) {

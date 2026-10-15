@@ -72,8 +72,10 @@ public final class Buttons {
     }
 
     public static int pages(int items) {
-        return Math.max(1, (items + PAGE_SIZE - 1) / PAGE_SIZE);
+        return (int) Math.max(1, ((long) items + PAGE_SIZE - 1) / PAGE_SIZE);
     }
+
+    public static int page(int requested, int items) { return Math.max(0, Math.min(requested, pages(items) - 1)); }
 
     /** A 21-character progress bar of strikethrough spaces, filled from the left. */
     public static Component bar(double fraction) {

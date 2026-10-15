@@ -28,7 +28,10 @@ import tools.archers.smpcore.economy.Accounts;
  */
 public final class SellService {
     /** What a sale paid, and the items it handed back because they can't be sold. */
-    public record Sale(long total, int count, List<ItemStack> kept) {}
+    public record Sale(long total, long count, List<ItemStack> kept) {}
+    /** Aggregated storage, so a million drops never need a million physical stacks in memory. */
+    public record Stock(ItemStack item, long amount) {}
+    public record StockSale(long total, long count, List<Stock> kept) {}
 
     public record HistoryRow(String item, long amount, long money, long firstSold, long lastSold) {}
 
@@ -64,6 +67,14 @@ public final class SellService {
         cached.remove(uuid);
     }
 
+    public void setProgress(UUID uuid, SellCategory category, long cents) {
+        if (cents < 0) throw new IllegalArgumentException("Progress cannot be negative.");
+        db.update("INSERT INTO sell_progress (uuid, category, earned) VALUES (?, ?, ?) ON CONFLICT (uuid, category) DO UPDATE SET earned = excluded.earned", uuid, category.id(), cents);
+        progress(uuid);
+        Player player = Bukkit.getPlayer(uuid);
+        if (player != null) player.updateInventory();
+    }
+
     /**
      * What /sell would pay for this stack right now (a shulker box: its sellable contents), or 0.
      * Safe off the server thread: it reads only the catalog and cached progress.
@@ -73,7 +84,7 @@ public final class SellService {
         if (item.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox box && !box.getInventory().isEmpty()) {
             long total = 0;
             for (ItemStack inside : box.getInventory().getContents()) {
-                if (inside != null && !inside.isEmpty() && sellable(inside)) total += value(earned, inside);
+                if (inside != null && !inside.isEmpty() && sellable(inside)) total = Math.addExact(total, value(earned, inside));
             }
             return total;
         }
@@ -81,7 +92,7 @@ public final class SellService {
     }
 
     private long value(Map<SellCategory, Long> earned, ItemStack item) {
-        return Tiers.apply(catalog.price(item) * item.getAmount(), tiers.multiplierFor(earned.getOrDefault(category(item), 0L)));
+        return Tiers.apply(Math.multiplyExact(catalog.price(item), item.getAmount()), tiers.multiplierFor(earned.getOrDefault(category(item), 0L)));
     }
 
     public BigDecimal multiplier(UUID uuid, SellCategory category) {
@@ -95,44 +106,83 @@ public final class SellService {
 
     /** One stack's value for this player, multiplier included. */
     public long quote(UUID uuid, ItemStack item) {
-        return Tiers.apply(catalog.price(item) * item.getAmount(), multiplier(uuid, category(item)));
+        Map<SellCategory, Long> earned = cached.get(uuid);
+        return value(earned == null ? progress(uuid) : earned, item);
+    }
+
+    /** The sum of full-stack payouts and the last partial stack, keeping per-stack rounding. */
+    public long quote(UUID uuid, Stock stock) {
+        int max = stock.item().getMaxStackSize();
+        long full = Math.multiplyExact(quote(uuid, stock.item().asQuantity(max)), stock.amount() / max);
+        return Math.addExact(full, quote(uuid, stock.item().asQuantity((int) (stock.amount() % max))));
+    }
+
+    /** Keeps the stock update and payment in one database transaction. */
+    public StockSale sellStock(Player player, List<Stock> stock, java.util.function.Consumer<List<Stock>> persistKept) {
+        List<Stock> kept = stock.stream().filter(s -> !sellable(s.item())).toList();
+        List<Stock> sold = stock.stream().filter(s -> sellable(s.item())).toList();
+        if (sold.isEmpty()) return new StockSale(0, 0, stock);
+        try {
+            Sale sale = payout(player.getUniqueId(), sold, List.of(), () -> persistKept.accept(kept));
+            return new StockSale(sale.total(), sale.count(), kept);
+        } catch (ArithmeticException e) {
+            player.sendMessage(tools.archers.smpcore.Text.error("That sale would exceed the supported amount. Your items were kept."));
+            return new StockSale(0, 0, stock);
+        }
     }
 
     public Sale sell(Player player, List<ItemStack> items) {
+        List<ItemStack> originals = items.stream().map(ItemStack::clone).toList();
+        try { return sellChecked(player, items.stream().map(ItemStack::clone).toList()); }
+        catch (ArithmeticException e) {
+            player.sendMessage(tools.archers.smpcore.Text.error("That sale would exceed the supported amount. Your items were kept."));
+            return new Sale(0, 0, originals);
+        }
+    }
+
+    private Sale sellChecked(Player player, List<ItemStack> items) {
         List<ItemStack> sold = new ArrayList<>();
         List<ItemStack> kept = new ArrayList<>();
         for (ItemStack item : items) sort(item, sold, kept);
         if (sold.isEmpty()) return new Sale(0, 0, kept);
 
-        UUID uuid = player.getUniqueId();
+        return payout(player.getUniqueId(), sold.stream().map(item -> new Stock(item.asOne(), item.getAmount())).toList(), kept, () -> {});
+    }
+
+    private Sale payout(UUID uuid, List<Stock> sold, List<ItemStack> kept, Runnable persist) {
         Map<SellCategory, Long> earned = progress(uuid);
         Map<SellCategory, Long> paid = new EnumMap<>(SellCategory.class);
         Map<String, long[]> history = new HashMap<>();
         long total = 0;
-        int count = 0;
-        for (ItemStack item : sold) {
+        long count = 0;
+        for (Stock stock : sold) {
+            ItemStack item = stock.item();
             SellCategory category = category(item);
-            long pay = Tiers.apply(catalog.price(item) * item.getAmount(), tiers.multiplierFor(earned.get(category)));
-            paid.merge(category, pay, Long::sum);
+            int max = item.getMaxStackSize();
+            BigDecimal multiplier = tiers.multiplierFor(earned.get(category));
+            long pay = Math.addExact(Math.multiplyExact(Tiers.apply(Math.multiplyExact(catalog.price(item), max), multiplier), stock.amount() / max),
+                Tiers.apply(Math.multiplyExact(catalog.price(item), stock.amount() % max), multiplier));
+            paid.merge(category, pay, Math::addExact);
             long[] row = history.computeIfAbsent(Catalog.key(item), k -> new long[2]);
-            row[0] += item.getAmount();
-            row[1] += pay;
-            total += pay;
-            count += item.getAmount();
+            row[0] = Math.addExact(row[0], stock.amount());
+            row[1] = Math.addExact(row[1], pay);
+            total = Math.addExact(total, pay);
+            count = Math.addExact(count, stock.amount());
         }
         long sum = total;
         long now = System.currentTimeMillis();
         db.transaction(() -> {
             accounts.deposit(uuid, sum);
+            persist.run();
             accounts.addSold(uuid, sum);
             paid.forEach((category, pay) -> db.update(
                 "INSERT INTO sell_progress (uuid, category, earned) VALUES (?, ?, ?) "
-                    + "ON CONFLICT (uuid, category) DO UPDATE SET earned = earned + excluded.earned",
-                uuid, category.id(), pay));
+                    + "ON CONFLICT (uuid, category) DO UPDATE SET earned = CASE WHEN earned > ? THEN ? ELSE earned + excluded.earned END",
+                uuid, category.id(), pay, Long.MAX_VALUE - pay, Long.MAX_VALUE));
             history.forEach((key, row) -> db.update(
                 "INSERT INTO sell_history (uuid, item, amount, money, first_sold, last_sold) VALUES (?, ?, ?, ?, ?, ?) "
-                    + "ON CONFLICT (uuid, item) DO UPDATE SET amount = amount + excluded.amount, money = money + excluded.money, last_sold = excluded.last_sold",
-                uuid, key, row[0], row[1], now, now));
+                    + "ON CONFLICT (uuid, item) DO UPDATE SET amount = CASE WHEN amount > ? THEN ? ELSE amount + excluded.amount END, money = CASE WHEN money > ? THEN ? ELSE money + excluded.money END, last_sold = excluded.last_sold",
+                uuid, key, row[0], row[1], now, now, Long.MAX_VALUE - row[0], Long.MAX_VALUE, Long.MAX_VALUE - row[1], Long.MAX_VALUE));
         });
         progress(uuid);
         return new Sale(total, count, kept);

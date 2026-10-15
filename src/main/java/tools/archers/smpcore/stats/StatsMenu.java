@@ -2,6 +2,7 @@ package tools.archers.smpcore.stats;
 
 import java.time.Duration;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -17,10 +18,14 @@ import tools.archers.smpcore.teams.Teams;
 /** "<Name> Stats": one player's totals. */
 public final class StatsMenu extends Menu {
     public StatsMenu(Player viewer, UUID uuid) {
-        this(viewer, SMPCore.get().stats().of(uuid).orElseThrow());
+        this(viewer, uuid, p -> new LeaderboardsMenu(p).open(p));
     }
 
-    private StatsMenu(Player viewer, Stats.PlayerStats stats) {
+    public StatsMenu(Player viewer, UUID uuid, Consumer<Player> back) {
+        this(viewer, SMPCore.get().stats().of(uuid).orElseThrow(), back);
+    }
+
+    private StatsMenu(Player viewer, Stats.PlayerStats stats, Consumer<Player> back) {
         super(4, Text.smallCaps(stats.name() + " Stats"));
         long now = System.currentTimeMillis();
         stat(10, Material.EMERALD, "Money", Money.number(stats.balance() / 100));
@@ -37,7 +42,7 @@ public final class StatsMenu extends Menu {
             : Text.duration(Duration.ofMillis(now - stats.lastSeen())) + " ago");
         Team team = SMPCore.get().teams().teamOf(stats.uuid());
         stat(23, Material.WHITE_BANNER, "Team", team == null ? "None" : Teams.display(team));
-        button(27, Buttons.back(), e -> new LeaderboardsMenu(viewer).open(viewer));
+        button(27, Buttons.back(), e -> back.accept(viewer));
     }
 
     private void stat(int slot, Material icon, String label, String value) {

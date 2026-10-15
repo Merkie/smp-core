@@ -39,6 +39,7 @@ public final class Teams implements Listener {
 
     private final Database db;
     private final Accounts accounts;
+    private final TeamHomes homes;
     private final Map<Long, Team> teams = new ConcurrentHashMap<>();
     private final Map<UUID, Team> byMember = new ConcurrentHashMap<>();
     private final Map<UUID, Invite> invites = new HashMap<>();
@@ -46,6 +47,7 @@ public final class Teams implements Listener {
     public Teams(Database db, Accounts accounts) {
         this.db = db;
         this.accounts = accounts;
+        homes = new TeamHomes(db);
         for (Team team : db.query("SELECT id, name, owner, created FROM teams",
             r -> new Team(r.getLong(1), r.getString(2), UUID.fromString(r.getString(3)), r.getLong(4)))) {
             teams.put(team.id, team);
@@ -64,6 +66,8 @@ public final class Teams implements Listener {
     public Team teamOf(UUID uuid) {
         return byMember.get(uuid);
     }
+
+    public TeamHomes homes() { return homes; }
 
     public Optional<Team> named(String name) {
         return teams.values().stream().filter(t -> t.name.equalsIgnoreCase(name)).findFirst();
@@ -165,11 +169,17 @@ public final class Teams implements Listener {
         } else if (target.equals(leader.getUniqueId())) {
             leader.sendMessage(Text.error("You can't kick yourself."));
         } else {
-            remove(team, target);
-            tell(team, Text.of(accounts.name(target), Text.NAME, " was kicked from the team.", Text.GRAY));
-            Player kicked = Bukkit.getPlayer(target);
-            if (kicked != null) kicked.sendMessage(Text.of("You were kicked from ", Text.GRAY, team.name, Text.NAME, ".", Text.GRAY));
+            kick(team, target);
         }
+    }
+
+    public void kick(Team team, UUID target) {
+        if (!team.has(target)) throw new IllegalArgumentException("That player isn't in the team.");
+        if (team.owner.equals(target)) throw new IllegalArgumentException("Transfer leadership before removing the leader.");
+        remove(team, target);
+        tell(team, Text.of(accounts.name(target), Text.NAME, " was kicked from the team.", Text.GRAY));
+        Player kicked = Bukkit.getPlayer(target);
+        if (kicked != null) kicked.sendMessage(Text.of("You were kicked from ", Text.GRAY, team.name, Text.NAME, ".", Text.GRAY));
     }
 
     public void transfer(Player leader, String name) {
@@ -180,17 +190,29 @@ public final class Teams implements Listener {
             leader.sendMessage(Text.error("That player isn't in your team."));
             return;
         }
-        team.owner = target;
+        transfer(team, target);
+    }
+
+    public void transfer(Team team, UUID target) {
+        if (!team.has(target)) throw new IllegalArgumentException("That player isn't in the team.");
         db.update("UPDATE teams SET owner = ? WHERE id = ?", target, team.id);
+        team.owner = target;
         tell(team, Text.of(accounts.name(target), Text.NAME, " now leads the team.", Text.GRAY));
     }
 
     public void disband(Player leader) {
         Team team = leading(leader);
         if (team == null) return;
+        disband(team);
+    }
+
+    public void disband(Team team) {
         tell(team, Text.of(team.name, Text.NAME, " was disbanded.", Text.GRAY));
         db.update("DELETE FROM teams WHERE id = ?", team.id);
-        team.members.keySet().forEach(byMember::remove);
+        team.members.keySet().forEach(uuid -> {
+            byMember.remove(uuid);
+            SMPCore.get().settings().set(uuid, Setting.TEAM_CHAT, false);
+        });
         teams.remove(team.id);
         invites.values().removeIf(invite -> invite.team == team.id);
     }
@@ -240,6 +262,7 @@ public final class Teams implements Listener {
         db.update("DELETE FROM team_members WHERE uuid = ?", uuid);
         team.members.remove(uuid);
         byMember.remove(uuid);
+        SMPCore.get().settings().set(uuid, Setting.TEAM_CHAT, false);
     }
 
     private static void tell(Team team, Component message) {

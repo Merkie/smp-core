@@ -27,7 +27,8 @@ public final class LeaderboardsMenu extends Menu {
     /** A player's head named after them. */
     public static ItemStack head(UUID uuid, String name) {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        head.editMeta(SkullMeta.class, meta -> meta.setPlayerProfile(Bukkit.createProfile(uuid, name)));
+        // Offline-mode UUIDs have no Mojang skin. Looking them up on each redraw floods the profile service.
+        if (Bukkit.getOnlineMode()) head.editMeta(SkullMeta.class, meta -> meta.setPlayerProfile(Bukkit.createProfile(uuid, name)));
         return Icon.of(head).name(Text.of(name, Text.WHITE)).build();
     }
 }

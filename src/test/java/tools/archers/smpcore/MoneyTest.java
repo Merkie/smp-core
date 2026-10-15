@@ -45,4 +45,14 @@ class MoneyTest {
         assertEquals(-1, Money.parse("0.001"));
         assertEquals(-1, Money.parse(""));
     }
+
+    @Test
+    void countsUseTheWholeLongRangeWithoutConvertingThroughCents() {
+        assertEquals(Long.MAX_VALUE, Money.count("9223372036854775807"));
+        assertEquals(-1, Money.count("9223372036854775808"));
+        assertEquals(33_000_000L, Money.count("33m"));
+        assertEquals(-1, Money.count("1.1"));
+        assertEquals("-9223Q", Money.number(Long.MIN_VALUE));
+        assertEquals("-$92.2Q", Money.brief(Long.MIN_VALUE));
+    }
 }

@@ -25,10 +25,10 @@ public final class SpawnerMenu extends Menu {
     private static final int PAGE_SIZE = Buttons.PAGE_SIZE;
 
     final Spawner spawner;
-    int page;
+    long page;
     private final Player player;
 
-    SpawnerMenu(Player player, Spawner spawner, int page) {
+    SpawnerMenu(Player player, Spawner spawner, long page) {
         super(6, spawner.count + " " + Text.smallCaps(spawner.mobName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
         this.player = player;
         this.spawner = spawner;
@@ -38,11 +38,11 @@ public final class SpawnerMenu extends Menu {
 
     /** Draws the current page; also used when the spawner's storage changes while it's open. */
     void render() {
-        List<ItemStack> stacks = spawner.stacks();
-        int pages = Math.max(1, Buttons.pages(stacks.size()));
+        long pages = Math.max(1, (spawner.stackCount() - 1) / PAGE_SIZE + 1);
         page = Math.min(page, pages - 1);
+        List<ItemStack> stacks = spawner.page(page);
         for (int slot = 0; slot < PAGE_SIZE; slot++) {
-            int index = page * PAGE_SIZE + slot;
+            int index = slot;
             if (index >= stacks.size()) {
                 set(slot, null);
                 continue;
@@ -56,7 +56,9 @@ public final class SpawnerMenu extends Menu {
         else set(53, null);
 
         SellService sell = SMPCore.get().sell();
-        long value = stacks.stream().mapToLong(stack -> sell.quote(player.getUniqueId(), stack)).sum();
+        long value;
+        try { value = spawner.stock().stream().mapToLong(stock -> sell.quote(player.getUniqueId(), stock)).reduce(0, Math::addExact); }
+        catch (ArithmeticException e) { value = Long.MAX_VALUE; }
         button(48, Icon.of(Material.GOLD_INGOT).name("Sell All")
             .lore(Text.of("Worth: ", Text.GRAY, Money.brief(value), Text.MONEY))
             .lore("Click to sell everything inside").build(), e -> sellAll());
@@ -108,10 +110,8 @@ public final class SpawnerMenu extends Menu {
 
     /** Sells every sellable item inside at the player's /sell prices; the rest stays. */
     private void sellAll() {
-        SellService.Sale sale = SMPCore.get().sell().sell(player, spawner.stacks());
-        spawner.loot.clear();
-        for (ItemStack kept : sale.kept()) spawner.add(kept, Long.MAX_VALUE);
-        SMPCore.get().spawners().save(spawner);
+        SellService.StockSale sale = SMPCore.get().sell().sellStock(player, spawner.stock(), kept -> SMPCore.get().spawners().saveStock(spawner, kept));
+        spawner.stock(sale.kept());
         SMPCore.get().spawners().refresh(spawner, false);
         if (sale.total() <= 0) {
             player.sendMessage(Text.error("Nothing in this spawner can be sold."));
@@ -124,9 +124,9 @@ public final class SpawnerMenu extends Menu {
 
     /** Throws this page's items the way the player is looking, as if they pressed Q. */
     private void dropPage() {
-        List<ItemStack> stacks = spawner.stacks();
+        List<ItemStack> stacks = spawner.page(page);
         List<ItemStack> dropped = new ArrayList<>();
-        for (int i = page * PAGE_SIZE; i < Math.min(stacks.size(), (page + 1) * PAGE_SIZE); i++) {
+        for (int i = 0; i < stacks.size(); i++) {
             ItemStack stack = stacks.get(i);
             long taken = spawner.take(stack, stack.getAmount());
             if (taken > 0) dropped.add(stack.asQuantity((int) taken));
@@ -141,5 +141,11 @@ public final class SpawnerMenu extends Menu {
     @Override
     public boolean showsWorth(int slot) {
         return slot < PAGE_SIZE;
+    }
+
+    @Override
+    public boolean canUse(Player viewer) {
+        var at = spawner.center();
+        return at != null && SMPCore.get().spawners().at(at.getBlock()).orElse(null) == spawner;
     }
 }

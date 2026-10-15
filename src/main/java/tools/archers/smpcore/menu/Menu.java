@@ -65,6 +65,8 @@ public abstract class Menu implements InventoryHolder {
     /** Runs when the player closes the menu, including by disconnecting or opening another menu. */
     public void closed(Player player) {}
 
+    public boolean canUse(Player player) { return true; }
+
     void clicked(InventoryClickEvent event) {
         Consumer<InventoryClickEvent> action = buttons.get(event.getRawSlot());
         if (action != null) action.accept(event);
@@ -104,7 +106,7 @@ public abstract class Menu implements InventoryHolder {
     /** Opens on the next tick: opening a menu inside a click handler is not allowed. */
     public void open(Player player) {
         SMPCore.later(() -> {
-            if (player.isOnline()) player.openInventory(inventory);
+            if (player.isOnline() && canUse(player)) player.openInventory(inventory);
         });
     }
 

@@ -47,6 +47,10 @@ public final class OrdersMenu extends Menu {
     }
 
     private OrdersMenu(Player player, View view, List<Order> orders) {
+        this(player, orders, view.with(Buttons.page(view.page(), orders.size())));
+    }
+
+    private OrdersMenu(Player player, List<Order> orders, View view) {
         super(6, Text.smallCaps("Orders") + " (Page " + (view.page() + 1) + "/" + Buttons.pages(orders.size()) + ")");
         VIEWS.put(player.getUniqueId(), view);
         int start = view.page() * Buttons.PAGE_SIZE;

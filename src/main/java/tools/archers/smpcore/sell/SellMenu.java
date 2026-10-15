@@ -19,7 +19,7 @@ public final class SellMenu extends Menu {
         super(5, Text.smallCaps("Place items in here to sell"));
         Map<SellCategory, Long> earned = SMPCore.get().sell().progress(player.getUniqueId());
         for (SellCategory category : SellCategory.values()) {
-            button(STORAGE + category.ordinal(), SellMultiMenu.icon(category, earned.get(category)), event -> new ProgressMenu(player, category).open(player));
+            button(STORAGE + category.ordinal(), SellMultiMenu.icon(category, earned.get(category)), event -> new ProgressMenu(player, category, p -> new SellMenu(p).open(p)).open(player));
         }
     }
 

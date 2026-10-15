@@ -2,6 +2,10 @@ package tools.archers.smpcore.spawners;
 
 import com.destroystokyo.paper.event.entity.PreSpawnerSpawnEvent;
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -57,6 +61,9 @@ public final class Spawners implements Listener {
 
     private final Database db;
     private final Map<String, Spawner> spawners = new HashMap<>();
+    private record Work(Spawner spawner, LootTable table, LootContext context, long remaining) {}
+    private final Deque<Work> pending = new ArrayDeque<>();
+    private final Set<String> busy = new HashSet<>();
 
     public Spawners(Database db) {
         this.db = db;
@@ -84,8 +91,18 @@ public final class Spawners implements Listener {
     }
 
     public Optional<Spawner> at(Block block) {
-        if (block.getType() != Material.SPAWNER) return Optional.empty();
+        if (block == null || block.getType() != Material.SPAWNER) return Optional.empty();
         return Optional.ofNullable(spawners.get(Spawner.key(block)));
+    }
+
+    public void setCount(Block block, int count) {
+        if (count < 1) throw new IllegalArgumentException("Use a stack size of at least 1.");
+        Spawner spawner = at(block).orElseThrow(() -> new IllegalArgumentException("That block is not a shop spawner."));
+        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.mob, count, spawner.loot);
+        save(replacement);
+        spawner.count = count;
+        cancelWork(spawner);
+        refresh(spawner, true);
     }
 
     // --- Placing, stacking, opening and mining
@@ -121,9 +138,14 @@ public final class Spawners implements Listener {
             return;
         }
         int added = player.isSneaking() ? held.getAmount() : 1;
-        if (player.getGameMode() != GameMode.CREATIVE) held.subtract(added);
+        if (spawner.count > Integer.MAX_VALUE - added) {
+            player.sendMessage(Text.error("That stack would exceed the supported amount."));
+            return;
+        }
         spawner.count += added;
         save(spawner);
+        cancelWork(spawner);
+        if (player.getGameMode() != GameMode.CREATIVE) held.subtract(added);
         player.sendMessage(Text.of("This spawner now holds ", Text.GRAY, spawner.count + " " + spawner.mobName() + " spawners", Text.NAME, ".", Text.GRAY));
         refresh(spawner, true);
     }
@@ -135,15 +157,17 @@ public final class Spawners implements Listener {
         event.setExpToDrop(0);
         event.setDropItems(false);
         Location center = spawner.center();
-        if (event.getPlayer().getGameMode() != GameMode.CREATIVE) center.getWorld().dropItemNaturally(center, SMPCore.get().shop().spawner(spawner.mob));
         if (spawner.count > 1) {
             event.setCancelled(true); // the block stays until the last one
             spawner.count--;
             save(spawner);
+            cancelWork(spawner);
+            if (event.getPlayer().getGameMode() != GameMode.CREATIVE) center.getWorld().dropItemNaturally(center, SMPCore.get().shop().spawner(spawner.mob));
             refresh(spawner, true);
             return;
         }
         remove(spawner);
+        if (event.getPlayer().getGameMode() != GameMode.CREATIVE) center.getWorld().dropItemNaturally(center, SMPCore.get().shop().spawner(spawner.mob));
         for (ItemStack item : spawner.stacks()) center.getWorld().dropItemNaturally(center, item);
     }
 
@@ -172,13 +196,23 @@ public final class Spawners implements Listener {
 
     // --- Making loot
 
+    /** New cycles use the current configuration; an old queued batch must not outlive a pause. */
+    public void resetPending() {
+        pending.clear();
+        busy.clear();
+    }
+
+    private void cancelWork(Spawner spawner) {
+        pending.removeIf(work -> work.spawner() == spawner);
+        busy.remove(spawner.key());
+    }
+
     /** One cycle: every shop spawner with a player near it adds its mobs' drops. Runs every seconds-per-cycle. */
     public void cycle() {
         var config = SMPCore.get().getConfig();
         int mobs = Math.max(0, config.getInt("spawners.mobs-per-cycle", 2));
         long perSpawner = Math.max(1, config.getLong("spawners.capacity-per-spawner", 2304));
         double range = config.getDouble("spawners.player-range", 16);
-        List<Spawner> changed = new ArrayList<>();
         List<Spawner> gone = new ArrayList<>();
         for (Spawner spawner : spawners.values()) {
             World world = Bukkit.getWorld(spawner.world);
@@ -188,13 +222,61 @@ public final class Spawners implements Listener {
                 continue;
             }
             Location center = spawner.center();
-            if (!playerNear(world, center, range) || spawner.stored() >= spawner.capacity(perSpawner)) continue;
-            if (makeLoot(spawner, center, (long) mobs * spawner.count, spawner.capacity(perSpawner))) changed.add(spawner);
+            if (busy.contains(spawner.key()) || !playerNear(world, center, range) || spawner.stored() >= spawner.capacity(perSpawner)) continue;
+            if (mobs == 0) continue;
+            if (config.getString("spawners.loot-profile", "donut").equals("donut") && SpawnerLoot.supported(spawner.mob)) {
+                pending.addLast(new Work(spawner, null, null, (long) mobs * spawner.count));
+                busy.add(spawner.key());
+                continue;
+            }
+            Class<? extends Entity> type = spawner.mob.getEntityClass();
+            if (type == null) continue;
+            Entity dummy = world.createEntity(center, type); // never added to the world
+            if (!(dummy instanceof Lootable lootable) || lootable.getLootTable() == null) continue;
+            pending.addLast(new Work(spawner, lootable.getLootTable(), new LootContext.Builder(center).lootedEntity(dummy).build(), (long) mobs * spawner.count));
+            busy.add(spawner.key());
         }
         gone.forEach(this::remove);
-        if (changed.isEmpty()) return;
-        db.transaction(() -> changed.forEach(this::save));
-        changed.forEach(spawner -> refresh(spawner, false));
+    }
+
+    /** Bounded work per tick; large stacks can't hold up the server thread for an entire cycle. */
+    public void work() {
+        int budget = SMPCore.get().getConfig().getInt("spawners.loot-rolls-per-tick", 1024);
+        int turns = pending.size();
+        List<Spawner> changed = new ArrayList<>();
+        var config = SMPCore.get().getConfig();
+        while (budget > 0 && turns-- > 0 && !pending.isEmpty()) {
+            Work work = pending.removeFirst();
+            Spawner spawner = work.spawner();
+            World world = Bukkit.getWorld(spawner.world);
+            if (spawners.get(spawner.key()) != spawner || world == null || !world.isChunkLoaded(spawner.x >> 4, spawner.z >> 4)
+                || world.getBlockAt(spawner.x, spawner.y, spawner.z).getType() != Material.SPAWNER
+                || !playerNear(world, spawner.center(), config.getDouble("spawners.player-range", 16))) {
+                busy.remove(spawner.key());
+                continue;
+            }
+            long capacity = spawner.capacity(config.getLong("spawners.capacity-per-spawner", 2304));
+            long room = capacity - spawner.stored();
+            int rolls = (int) Math.min(work.remaining(), Math.min(256, budget));
+            boolean added = false;
+            for (int i = 0; i < rolls && room > 0; i++) {
+                var drops = work.table() == null ? SpawnerLoot.roll(spawner.mob) : work.table().populateLoot(ThreadLocalRandom.current(), work.context());
+                for (ItemStack drop : drops) {
+                    long stored = spawner.add(drop, room);
+                    room -= stored;
+                    added |= stored > 0;
+                }
+            }
+            budget -= rolls;
+            if (added) changed.add(spawner);
+            long left = work.remaining() - rolls;
+            if (left > 0 && room > 0) pending.addLast(new Work(spawner, work.table(), work.context(), left));
+            else busy.remove(spawner.key());
+        }
+        if (!changed.isEmpty()) {
+            db.transaction(() -> changed.forEach(this::save));
+            changed.forEach(spawner -> refresh(spawner, false));
+        }
     }
 
     private static boolean playerNear(World world, Location center, double range) {
@@ -204,26 +286,6 @@ public final class Spawners implements Listener {
         return false;
     }
 
-    /** Rolls the mob's loot table kills times, as if each died, storing drops until full. */
-    private static boolean makeLoot(Spawner spawner, Location center, long kills, long capacity) {
-        Class<? extends Entity> type = spawner.mob.getEntityClass();
-        if (type == null || kills == 0) return false;
-        Entity dummy = center.getWorld().createEntity(center, type); // never added to the world
-        if (!(dummy instanceof Lootable lootable) || lootable.getLootTable() == null) return false;
-        LootTable table = lootable.getLootTable();
-        LootContext context = new LootContext.Builder(center).lootedEntity(dummy).build();
-        long room = capacity - spawner.stored();
-        boolean added = false;
-        for (long i = 0; i < kills && room > 0; i++) {
-            for (ItemStack drop : table.populateLoot(ThreadLocalRandom.current(), context)) {
-                long stored = spawner.add(drop, room);
-                room -= stored;
-                added |= stored > 0;
-            }
-        }
-        return added;
-    }
-
     // --- Storage changes from the menu
 
     void save(Spawner spawner) {
@@ -231,7 +293,14 @@ public final class Spawners implements Listener {
             spawner.count, spawner.pack(), spawner.world, spawner.x, spawner.y, spawner.z);
     }
 
+    void saveStock(Spawner spawner, List<tools.archers.smpcore.sell.SellService.Stock> stock) {
+        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.mob, spawner.count, new ArrayList<>());
+        replacement.stock(stock);
+        save(replacement);
+    }
+
     private void remove(Spawner spawner) {
+        cancelWork(spawner);
         spawners.remove(spawner.key());
         db.update("DELETE FROM spawners WHERE world = ? AND x = ? AND y = ? AND z = ?", spawner.world, spawner.x, spawner.y, spawner.z);
         for (Player player : Bukkit.getOnlinePlayers()) {

@@ -62,6 +62,14 @@ public final class AuctionHouse {
         return Optional.ofNullable(listings.get(id));
     }
 
+    public boolean expire(long id) {
+        Listing listing = listings.get(id);
+        if (listing == null || listing.expired(System.currentTimeMillis())) return false;
+        db.update("UPDATE listings SET expires = 0 WHERE id = ?", id);
+        listings.put(id, new Listing(id, listing.seller(), listing.sellerName(), listing.item(), listing.price(), listing.created(), 0));
+        return true;
+    }
+
     public int limit(Player player) {
         return SMPCore.get().getConfig().getInt(player.hasPermission("smpcore.plus") ? "auction.plus-listing-limit" : "auction.listing-limit");
     }
@@ -72,7 +80,7 @@ public final class AuctionHouse {
 
     public Listing list(Player seller, ItemStack item, long price) {
         long now = System.currentTimeMillis();
-        long expires = now + duration();
+        long expires = Math.addExact(now, duration());
         long id = db.insert("INSERT INTO listings (seller, seller_name, item, price, created, expires) VALUES (?, ?, ?, ?, ?, ?)",
             seller.getUniqueId(), seller.getName(), item.serializeAsBytes(), price, now, expires);
         Listing listing = new Listing(id, seller.getUniqueId(), seller.getName(), item.clone(), price, now, expires);
@@ -87,8 +95,9 @@ public final class AuctionHouse {
         if (listing == null || listing.expired(System.currentTimeMillis())) return Result.GONE;
         if (listing.seller().equals(buyer.getUniqueId())) return Result.OWN;
         if (Items.room(buyer, listing.item()) < listing.item().getAmount()) return Result.FULL;
-        double tax = SMPCore.get().getConfig().getDouble("auction.tax-percent") / 100.0;
-        long toSeller = listing.price() - (long) Math.floor(listing.price() * tax);
+        java.math.BigDecimal tax = java.math.BigDecimal.valueOf(SMPCore.get().getConfig().getDouble("auction.tax-percent"));
+        long toSeller = listing.price() - java.math.BigDecimal.valueOf(listing.price()).multiply(tax)
+            .divide(java.math.BigDecimal.valueOf(100), 0, java.math.RoundingMode.DOWN).longValueExact();
         boolean[] paid = new boolean[1];
         db.transaction(() -> {
             if (!accounts.withdraw(buyer.getUniqueId(), listing.price())) return;

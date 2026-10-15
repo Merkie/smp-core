@@ -23,6 +23,10 @@ public final class Settings {
         this.db = db;
     }
 
+    public boolean available(Setting setting) {
+        return setting.works && (setting != Setting.WORTH_DISPLAY || Bukkit.getPluginManager().isPluginEnabled("packetevents"));
+    }
+
     public void load(UUID uuid) {
         online.put(uuid, read(uuid));
     }

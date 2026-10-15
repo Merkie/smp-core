@@ -1,5 +1,6 @@
 package tools.archers.smpcore.orders;
 
+import java.util.function.Consumer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.Money;
@@ -19,32 +20,36 @@ public final class NewOrderMenu extends Menu {
     }
 
     public NewOrderMenu(Player player, Draft draft) {
+        this(player, draft, p -> new YourOrdersMenu(p, 2).open(p));
+    }
+
+    public NewOrderMenu(Player player, Draft draft, Consumer<Player> back) {
         super(3, Text.smallCaps("Orders") + " -> " + Text.smallCaps("New Order"));
         Orders orders = SMPCore.get().orders();
-        button(10, Buttons.cancel().lore("Click to return").build(), e -> new YourOrdersMenu(player, 2).open(player));
+        button(10, Buttons.cancel().lore("Click to return").build(), e -> back.accept(player));
         button(12, Icon.of(draft.item().icon()).name("Item").lore(Text.of("(" + draft.item().name() + ")", Text.GRAY)).build(),
-            e -> new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null)).open(player));
+            e -> new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null), back).open(player));
         button(13, Icon.of(Material.CHEST).name("Amount").lore("Click to type number of items").lore(Text.of("(" + draft.amount() + ")", Text.GRAY)).build(), e -> {
             SMPCore.get().prompt().ask(player, "Amount", text -> {
                 long amount = Money.count(text); // "1.5k" works
                 if (amount < 1 || amount > Integer.MAX_VALUE) {
                     player.sendMessage(Text.error("That number is invalid."));
-                    new NewOrderMenu(player, draft).open(player);
+                    new NewOrderMenu(player, draft, back).open(player);
                     return;
                 }
-                new NewOrderMenu(player, new Draft(draft.item(), (int) amount, draft.price())).open(player);
-            }, () -> new NewOrderMenu(player, draft).open(player));
+                new NewOrderMenu(player, new Draft(draft.item(), (int) amount, draft.price()), back).open(player);
+            }, () -> new NewOrderMenu(player, draft, back).open(player));
         });
         button(14, Icon.of(Material.EMERALD).name("Price").lore("Click to type the price per item").lore(Text.of("(" + Money.brief(draft.price()) + ")", Text.GRAY)).build(), e -> {
             SMPCore.get().prompt().ask(player, "Price", text -> {
                 long price = Money.parse(text);
                 if (price <= 0) {
                     player.sendMessage(Text.error("That number is invalid."));
-                    new NewOrderMenu(player, draft).open(player);
+                    new NewOrderMenu(player, draft, back).open(player);
                     return;
                 }
-                new NewOrderMenu(player, new Draft(draft.item(), draft.amount(), price)).open(player);
-            }, () -> new NewOrderMenu(player, draft).open(player));
+                new NewOrderMenu(player, new Draft(draft.item(), draft.amount(), price), back).open(player);
+            }, () -> new NewOrderMenu(player, draft, back).open(player));
         });
         long total;
         try {

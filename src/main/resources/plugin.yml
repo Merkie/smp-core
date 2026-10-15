@@ -28,7 +28,7 @@ commands:
     description: Change your settings
   team:
     description: Manage your team
-    usage: /team create|info|invite|join|leave|kick|transfer|disband|chat|leaderboard
+    usage: /team [create|info|invite|join|leave|kick|transfer|disband|chat|leaderboard|home|sethome|delhome|manage]
     aliases: [teams]
   leaderboard:
     description: Open the leaderboards
@@ -97,7 +97,7 @@ commands:
     usage: /sethome [number]
   smp:
     description: Server setup and admin tools
-    usage: /smp setup|setworth|plus|shards|reload
+    usage: /smp setup|config|player|settings|progress|home|team|auction|order|setworth|plus|shards|spawner|spawners|reload
     permission: smpcore.admin
 permissions:
   smpcore.admin:

@@ -44,6 +44,10 @@ public final class AuctionMenu extends Menu {
     }
 
     private AuctionMenu(Player player, View view, List<AuctionHouse.Listing> listings) {
+        this(player, listings, view.with(Buttons.page(view.page(), listings.size())));
+    }
+
+    private AuctionMenu(Player player, List<AuctionHouse.Listing> listings, View view) {
         super(6, Text.smallCaps("Auction") + " (Page " + (view.page() + 1) + "/" + Buttons.pages(listings.size()) + ")");
         VIEWS.put(player.getUniqueId(), view);
         long now = System.currentTimeMillis();

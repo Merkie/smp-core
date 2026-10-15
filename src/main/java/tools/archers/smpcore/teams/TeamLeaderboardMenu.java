@@ -35,7 +35,7 @@ public final class TeamLeaderboardMenu extends Menu {
                 Text.of(STATS.get(stat) + ": " + format(stat, value) + " (#" + (start + i + 1) + ")", Text.WHITE),
                 Text.of("Owner: " + SMPCore.get().accounts().name(team.owner()), Text.WHITE),
                 Text.of("Members: " + team.size() + "/" + teams.maxMembers(), Text.WHITE)).build(),
-                e -> new TeamMenu(player, team).open(player));
+                e -> new TeamMenu(player, team, p -> new TeamLeaderboardMenu(p, stat, page).open(p)).open(player));
         }
         if (page == 0) button(45, Buttons.back(), e -> new LeaderboardsMenu(player).open(player));
         else button(45, Buttons.previous(), e -> new TeamLeaderboardMenu(player, stat, page - 1, ranked).open(player));
@@ -43,7 +43,10 @@ public final class TeamLeaderboardMenu extends Menu {
         button(49, Buttons.refresh(Material.EMERALD, "Team " + STATS.get(stat)), e -> new TeamLeaderboardMenu(player, stat, page).open(player));
         button(50, Buttons.search(), e -> {
             SMPCore.get().prompt().ask(player, "Search", text -> teams.named(text).ifPresentOrElse(
-                team -> new TeamMenu(player, team).open(player), () -> player.sendMessage(Text.error("That team doesn't exist."))),
+                team -> new TeamMenu(player, team, p -> new TeamLeaderboardMenu(p, stat, page).open(p)).open(player), () -> {
+                    player.sendMessage(Text.error("That team doesn't exist."));
+                    new TeamLeaderboardMenu(player, stat, page).open(player);
+                }),
                 () -> new TeamLeaderboardMenu(player, stat, page).open(player));
         });
         if (start + Buttons.PAGE_SIZE < ranked.size()) button(53, Buttons.next(), e -> new TeamLeaderboardMenu(player, stat, page + 1, ranked).open(player));

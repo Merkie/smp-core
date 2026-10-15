@@ -18,19 +18,25 @@ import tools.archers.smpcore.settings.Setting;
 /** "Auction -> Your Items": list something new, or take a listing back. */
 public final class YourListingsMenu extends Menu {
     public YourListingsMenu(Player player) {
-        this(player, SMPCore.get().auctions().of(player.getUniqueId()));
+        this(player, 0);
     }
 
-    private YourListingsMenu(Player player, List<AuctionHouse.Listing> listings) {
+    public YourListingsMenu(Player player, int page) {
+        this(player, page, SMPCore.get().auctions().of(player.getUniqueId()));
+    }
+
+    private YourListingsMenu(Player player, int requestedPage, List<AuctionHouse.Listing> listings) {
         super(listings.size() <= 25 ? 4 : 6, Text.smallCaps("Auction") + " -> " + Text.smallCaps("Your Items"));
-        int info = listings.size() <= 25 ? 26 : 53;
+        int info = listings.size() <= 25 ? 26 : 52;
         int lastListing = info == 26 ? 25 : 44;
+        int page = Math.max(0, Math.min(requestedPage, Math.max(0, (listings.size() - 1) / lastListing)));
+        int start = page * lastListing;
         long now = System.currentTimeMillis();
         button(0, Icon.of(Material.MAP).name(Text.of("Sell Item", Text.WHITE))
             .lore("Click to list an item").lore(Component.empty()).lore("Or...", "Hold an item and type", "/ah sell (price)").build(),
             e -> new InsertItemMenu(player).open(player));
-        for (int i = 0; i < listings.size() && i + 1 <= lastListing; i++) {
-            AuctionHouse.Listing listing = listings.get(i);
+        for (int i = 0; start + i < listings.size() && i + 1 <= lastListing; i++) {
+            AuctionHouse.Listing listing = listings.get(start + i);
             boolean expired = listing.expired(now);
             button(i + 1, AuctionMenu.display(listing, now, expired ? "Click to take back" : "Click to cancel listing"), e -> {
                 ItemStack shown = Icon.of(listing.item()).lore(
@@ -38,15 +44,17 @@ public final class YourListingsMenu extends Menu {
                 new ConfirmMenu("Confirm Cancel", shown, "Click to keep item listed", "Click to take item")
                     .onConfirm(p -> {
                         SMPCore.get().auctions().takeBack(p, listing.id());
-                        new YourListingsMenu(p).open(p);
+                        new YourListingsMenu(p, page).open(p);
                     })
-                    .back(p -> new YourListingsMenu(p).open(p))
+                    .back(p -> new YourListingsMenu(p, page).open(p))
                     .open(player);
             });
         }
         set(info, Icon.of(Material.WRITABLE_BOOK).name("Information")
             .lore(Text.of("Listing Limit: ", Text.WHITE, listings.size() + "/" + SMPCore.get().auctions().limit(player), Text.accent())).build());
         button(info == 26 ? 31 : 49, Buttons.back(), e -> AuctionMenu.open(player, null));
+        if (page > 0) button(45, Buttons.previous(), e -> new YourListingsMenu(player, page - 1).open(player));
+        if (start + lastListing < listings.size()) button(53, Buttons.next(), e -> new YourListingsMenu(player, page + 1).open(player));
     }
 
     /** Lists an item the player has already handed over, confirming first unless Auction Quick Sell is on. */

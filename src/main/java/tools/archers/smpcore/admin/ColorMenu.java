@@ -9,17 +9,16 @@ import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Buttons;
 import tools.archers.smpcore.menu.Icon;
-import tools.archers.smpcore.menu.Menu;
 
 /**
  * Picks the theme color (the name and menu buttons) or the second color (SMP and the +) from the 16
  * glass panes. Each pane's lore previews the name in that color. Picking one runs then.
  */
-public final class ColorMenu extends Menu {
+public final class ColorMenu extends AdminMenu {
     private static final int[] SLOTS = {9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 20, 21, 22, 23, 24, 25};
 
     public ColorMenu(Player player, boolean theme, Consumer<Player> then) {
-        super(4, Text.smallCaps(theme ? "Theme Color" : "Second Color"));
+        super(4, theme ? "Theme Color" : "Second Color");
         Brand brand = SMPCore.get().brand();
         set(4, Icon.of(Material.NAME_TAG).name(brand.title()).lore(Text.of("Plus rank: ", Text.GRAY).append(brand.plus())).build());
         Brand.Color[] colors = Brand.Color.values();

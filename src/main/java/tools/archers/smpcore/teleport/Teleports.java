@@ -67,6 +67,11 @@ public final class Teleports {
         if (task != null) task.cancel();
     }
 
+    public static void stopAll() {
+        counting.values().forEach(BukkitTask::cancel);
+        counting.clear();
+    }
+
     private static void end(UUID uuid, BukkitTask task) {
         task.cancel();
         counting.remove(uuid, task);

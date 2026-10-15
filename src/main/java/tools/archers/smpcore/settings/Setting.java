@@ -10,7 +10,7 @@ import org.bukkit.Material;
 public enum Setting {
     PUBLIC_CHAT(Material.OAK_SIGN, "Public Chat", true, false, true),
     PRIVATE_MESSAGES(Material.DARK_OAK_SIGN, "Private Messages", true, false, true),
-    CHAT_SERVER_MESSAGES(Material.WARPED_SIGN, "Chat Server Messages", true, false, false),
+    CHAT_SERVER_MESSAGES(Material.WARPED_SIGN, "Chat Server Messages", true, false, true),
     HOTBAR_SERVER_MESSAGES(Material.CRIMSON_SIGN, "Hotbar Server Messages", true, false, true),
     PAY_ALERTS(Material.CHERRY_SIGN, "Pay Alerts", true, false, true),
     BOUNTY_ALERTS(Material.BAMBOO_SIGN, "Bounty Alerts", true, false, false),

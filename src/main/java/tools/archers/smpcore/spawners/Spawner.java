@@ -15,6 +15,7 @@ import org.bukkit.block.Block;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.sell.SellService;
 
 /**
  * A spawner bought from the shop: count spawners of one mob stacked in one block, and the drops
@@ -62,24 +63,26 @@ public final class Spawner {
     }
 
     /** The middle of the block, or null if its world isn't loaded. */
-    Location center() {
+    public Location center() {
         World w = Bukkit.getWorld(world);
         return w == null ? null : new Location(w, x + 0.5, y + 0.5, z + 0.5);
     }
 
     /** "Skeleton", "Zombified Piglin". */
-    String mobName() {
+    public String mobName() {
         return Text.titleCase(mob.getKey().getKey());
     }
 
-    long stored() {
+    public long stored() {
         long total = 0;
         for (Entry entry : loot) total += entry.amount;
         return total;
     }
 
+    public int count() { return count; }
+
     long capacity(long perSpawner) {
-        return count * perSpawner;
+        return Math.multiplyExact(count, perSpawner);
     }
 
     /** Stores up to room of drop. Returns how many were stored. */
@@ -121,6 +124,38 @@ public final class Spawner {
             for (long left = entry.amount; left > 0; left -= max) stacks.add(entry.item.asQuantity((int) Math.min(max, left)));
         }
         return stacks;
+    }
+
+    long stackCount() {
+        long count = 0;
+        for (Entry entry : loot) count += (entry.amount - 1) / entry.item.getMaxStackSize() + 1;
+        return count;
+    }
+
+    /** Materializes only the requested page, regardless of total stored loot. */
+    List<ItemStack> page(long page) {
+        List<ItemStack> stacks = new ArrayList<>();
+        long skip = page * tools.archers.smpcore.menu.Buttons.PAGE_SIZE;
+        for (Entry entry : loot) {
+            int max = entry.item.getMaxStackSize();
+            long count = (entry.amount - 1) / max + 1;
+            if (skip >= count) { skip -= count; continue; }
+            for (long index = skip; index < count && stacks.size() < tools.archers.smpcore.menu.Buttons.PAGE_SIZE; index++) {
+                stacks.add(entry.item.asQuantity((int) Math.min(max, entry.amount - index * max)));
+            }
+            skip = 0;
+            if (stacks.size() == tools.archers.smpcore.menu.Buttons.PAGE_SIZE) break;
+        }
+        return stacks;
+    }
+
+    List<SellService.Stock> stock() {
+        return loot.stream().map(e -> new SellService.Stock(e.item.clone(), e.amount)).toList();
+    }
+
+    void stock(List<SellService.Stock> stock) {
+        loot.clear();
+        for (SellService.Stock entry : stock) loot.add(new Entry(entry.item().asOne(), entry.amount()));
     }
 
     byte[] pack() {

@@ -19,7 +19,8 @@ public final class VaultEconomy extends AbstractEconomy {
     }
 
     private static long cents(double amount) {
-        return BigDecimal.valueOf(amount).setScale(2, RoundingMode.DOWN).movePointRight(2).longValue();
+        if (!Double.isFinite(amount)) throw new IllegalArgumentException("Amount must be finite");
+        return BigDecimal.valueOf(amount).setScale(2, RoundingMode.DOWN).movePointRight(2).longValueExact();
     }
 
     private static double dollars(long cents) {
@@ -71,8 +72,12 @@ public final class VaultEconomy extends AbstractEconomy {
     private EconomyResponse withdraw(UUID id, double amount) {
         if (id == null) return new EconomyResponse(0, 0, ResponseType.FAILURE, "No such account");
         if (amount < 0) return new EconomyResponse(0, dollars(accounts.balance(id)), ResponseType.FAILURE, "Negative amount");
-        boolean ok = accounts.withdraw(id, cents(amount));
-        return new EconomyResponse(ok ? amount : 0, dollars(accounts.balance(id)), ok ? ResponseType.SUCCESS : ResponseType.FAILURE, ok ? null : "Insufficient funds");
+        try {
+            boolean ok = accounts.withdraw(id, cents(amount));
+            return new EconomyResponse(ok ? amount : 0, dollars(accounts.balance(id)), ok ? ResponseType.SUCCESS : ResponseType.FAILURE, ok ? null : "Insufficient funds");
+        } catch (IllegalArgumentException | ArithmeticException e) {
+            return new EconomyResponse(0, dollars(accounts.balance(id)), ResponseType.FAILURE, "Invalid or excessive amount");
+        }
     }
 
     @Override public EconomyResponse withdrawPlayer(OfflinePlayer player, String world, double amount) { return withdrawPlayer(player, amount); }
@@ -91,7 +96,10 @@ public final class VaultEconomy extends AbstractEconomy {
     private EconomyResponse deposit(UUID id, double amount) {
         if (id == null) return new EconomyResponse(0, 0, ResponseType.FAILURE, "No such account");
         if (amount < 0) return new EconomyResponse(0, dollars(accounts.balance(id)), ResponseType.FAILURE, "Negative amount");
-        accounts.deposit(id, cents(amount));
+        try { accounts.deposit(id, cents(amount)); }
+        catch (IllegalArgumentException | ArithmeticException e) {
+            return new EconomyResponse(0, dollars(accounts.balance(id)), ResponseType.FAILURE, "Invalid or excessive amount");
+        }
         return new EconomyResponse(amount, dollars(accounts.balance(id)), ResponseType.SUCCESS, null);
     }
 

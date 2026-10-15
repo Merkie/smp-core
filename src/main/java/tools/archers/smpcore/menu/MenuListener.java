@@ -14,6 +14,11 @@ public final class MenuListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onClick(InventoryClickEvent event) {
         if (!(event.getView().getTopInventory().getHolder(false) instanceof Menu menu)) return;
+        if (event.getWhoClicked() instanceof Player player && !menu.canUse(player)) {
+            event.setCancelled(true);
+            Menu.close(player);
+            return;
+        }
         int slot = event.getRawSlot();
         boolean inMenu = slot >= 0 && slot < event.getView().getTopInventory().getSize();
         // Double-click collecting could pull menu icons onto the cursor
@@ -24,7 +29,10 @@ public final class MenuListener implements Listener {
         if (inMenu) {
             if (menu.isStorage(slot)) return;
             event.setCancelled(true);
-            menu.clicked(event);
+            try { menu.clicked(event); }
+            catch (IllegalArgumentException | ArithmeticException e) {
+                event.getWhoClicked().sendMessage(tools.archers.smpcore.Text.error(e.getMessage() == null ? "That value is too large." : e.getMessage()));
+            }
             return;
         }
         // The player's own inventory: normal clicks are fine, but shift-clicking would push items into

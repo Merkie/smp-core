@@ -12,7 +12,7 @@ Nothing open source covered all of this well when this was written (October 2026
 
 ## Install
 
-Requires **Paper 1.21.11 or newer** and Java 21+. The full menu test suite passes on Paper 1.21.11 and 26.1.2, and the plugin starts cleanly on 26.3 with all prices loaded.
+Requires **Paper 1.21.11 or newer** and the Java version required by that Paper release (Java 21 for 1.21.11, Java 25 for 26.3). Version 0.7.0 is integration-tested on Paper 1.21.11 and startup-tested on 26.3 with all prices loaded. Earlier versions also passed the menu suite on 26.1.2.
 
 1. Put `smp-core-<version>.jar` in `plugins/`.
 2. Optional: install [PacketEvents](https://modrinth.com/plugin/packetevents) 2.14+ for BagelSMP's `Worth: $X` line under items when you hover over them.
@@ -24,7 +24,7 @@ SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin prov
 
 ## Commands
 
-Every amount or price you type, in a command or on a sign, accepts `1500`, `1.5k`, `10k`, `33m`, `1b` or `1t`. Order amounts and prices have no cap beyond what you can pay for.
+Amounts and prices in commands and signs accept `1500`, `1.5k`, `10k`, `33m`, `1b` or `1t`. Money uses a 64-bit count of cents; shards use a 64-bit whole count. Order quantities and spawner stack sizes use a 32-bit whole count. Inputs and payouts reject overflow.
 
 | Command | What it does |
 | --- | --- |
@@ -36,8 +36,10 @@ Every amount or price you type, in a command or on a sign, accepts `1500`, `1.5k
 | `/ah [search]` | Auction house. Filter, sort (recently listed, oldest, most expensive, cheapest), search, and Your Items. |
 | `/ah sell <price>` | List the held stack. Prices accept `1500`, `1.5k`, `2m`, `1b`. |
 | `/orders [search]` | Buy orders. Click one to open a delivery chest. Matching items are paid for at the order's price. Your Orders creates, collects and cancels orders. |
-| `/settings` | BagelSMP's 36 toggles. A click flips one in place. |
-| `/team create\|info\|invite\|join\|leave\|kick\|transfer\|disband\|chat\|leaderboard` | Teams of up to 50. `/team chat` with no message toggles team chat. Teammates can't hurt each other unless `friendly-fire` is on. |
+| `/settings` | Working player settings. A click flips one in place. Unavailable preferences are hidden by default. |
+| `/team`, `/team manage` | Team info and management menus. Create teams and invite players using signs; manage membership, leadership and a shared home. Rosters are paginated. |
+| `/team create\|info\|invite\|join\|leave\|kick\|transfer\|disband\|chat\|leaderboard` | Teams of up to 50 by default. `/team chat` with no message toggles team chat. Friendly-fire protection covers direct attacks and projectiles unless `friendly-fire` is on. |
+| `/team sethome\|home\|delhome` | The leader sets or deletes the shared home. Every member can teleport there. `/homes` shows it beside the personal homes. |
 | `/leaderboard [board\|teams]` (`/lb`) | Money, deaths, playtime, blocks placed or broken, mobs killed, kills, and team totals. Click a player for their stats page. |
 | `/bal [player]`, `/pay <player> <amount>`, `/baltop` | Money. `/pay` refuses amounts under `pay.minimum` and players with Payments off. |
 | `/msg`, `/r` | Private messages, shown as `YOU -> name: hi`. They honor the Private Messages setting. |
@@ -65,12 +67,23 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | `/smp plus give\|remove <player>`, `/smp plus list` | Gives or takes the + rank. It works offline and lasts until removed. |
 | `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
 | `/smp spawner <player> <mob> [amount]` | Gives shop spawners, which make loot instead of mobs. |
+| `/smp config list`, `/smp config get <key>`, `/smp config set <key> <value>` | Inspect and change every supported config option, with validation. Boolean values accept on/off or true/false; `none` clears text. Changes apply immediately, including spawner cycle timing. |
+| `/smp player <player>` | Player controls: money, shards, the locally granted + rank, settings, sell progress, homes and spawner grants. Works for known offline players too; receiving items requires being online. |
+| `/smp settings <player> <setting> on\|off` | Change a supported preference and apply its effect to an online player. The + rank is still required for + preferences. |
+| `/smp progress <player> <category> <amount>` | Set the money earned toward one category's multiplier. Refreshes worth tooltips. |
+| `/smp home list\|delete <player> [slot]` | Inspect or remove personal homes and their beds. |
+| `/smp team list\|info\|kick\|transfer\|disband\|delhome [team] [player]` | Team moderation, including offline members. Transfer leadership before kicking the leader. |
+| `/smp auction list\|close [id]` | Inspect active listings or expire one immediately. The owner can reclaim its item in Your Items. |
+| `/smp order list\|close [id]` | Inspect orders or close one. Refunds the unfilled portion and preserves delivered items for collection. |
+| `/smp spawners info\|count [amount] [world x y z]` | Inspect or change a placed shop-spawner stack. In game, omit coordinates to use the block you are looking at. Changing its count preserves stored loot. |
 | `/smp reload` | Re-reads `config.yml`, `prices.yml` and `shop.yml`. |
+
+The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Market and Spawner Controls. Text and numbers use signs; multiplier thresholds are edited individually so all 20 tiers fit. Destructive team and home actions and market closures have confirmation menus. An open admin menu or pending sign cannot bypass a permission revocation.
 
 ### Permissions
 
 - `smpcore.admin` (ops by default) unlocks `/smp` and `/eco`, and skips the `/rtp` cooldown.
-- `smpcore.plus` is BagelSMP's + rank, named after your server (Archer+). Give it with `/smp plus give` or a permissions plugin. It raises the listing and order limits from 18 to 45 and unlocks the + settings: Quick Auction Buy (no purchase confirmation), Auction Quick Sell (no listing confirmation), Hide Name and Display Rank (a `+` before your name in chat).
+- `smpcore.plus` is BagelSMP's + rank, named after your server (Archer+). Give it with `/smp plus give` or a permissions plugin. It raises the listing and order limits from 18 to 45 and unlocks Quick Auction Buy (no purchase confirmation), Auction Quick Sell (no listing confirmation) and Display Rank (a `+` before your name in chat). Hide Name is unavailable.
 
 ## How it works
 
@@ -82,7 +95,11 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 **Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards (see Spawners). BagelSMP also sells crate keys there. SMPCore has no crates, but `shop.yml` shows how to sell another plugin's keys by running its command.
 
-**Spawners.** Spawners from the shop (or `/smp spawner`) work like BagelSMP's; natural spawners stay vanilla. A shop spawner never spawns mobs. While a player is within `spawners.player-range` (16) blocks, every `spawners.seconds-per-cycle` (25) each spawner in the block adds the drops of `spawners.mobs-per-cycle` (2) mobs to its storage, rolled from the mob's own loot table. Drops that need a player kill, such as spider eyes, don't come, and there's no XP. Each spawner holds `spawners.capacity-per-spawner` (2,304) items. Right-clicking one with the same kind of spawner stacks it into the block (`This spawner now holds 39 Skeleton spawners.`; sneak to add your whole hand). Right-clicking it otherwise opens its storage, titled `39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ`: click a stack to take it, Sell All (gold ingot) sells everything sellable at your `/sell` prices, the mob's head shows what's stored and how full it is, and Drop Page (dropper) throws the page's items where you're looking, like pressing Q. Mining one, with or without Silk Touch, drops one spawner; the block stays until the last one is mined, which drops what's stored like a chest. Explosions can't break them. Anyone can open or mine any spawner.
+**Spawners.** Shop spawners never spawn mobs or XP; natural spawners stay vanilla. While a player is within `spawners.player-range` (16) blocks, each cycle (25 seconds) rolls `spawners.mobs-per-cycle` (2) drops per spawner in the stack. The default `donut` loot profile uses classic documented drop types: pork, beef, string and spider eyes, gold nuggets, bones and arrows, blaze powder, gunpowder, and iron ingots. Counts use vanilla-style random ranges; exact DonutSMP production rates are not claimed. The `vanilla` profile restores the previous unmodified loot-table behavior, which omits player-kill-only drops. Other mobs always use vanilla loot tables.
+
+Storage holds 2,304 items per spawner by default. Right-click with a matching spawner to add one; sneak to add the held stack. Otherwise right-click opens storage: take stacks, Sell All, or Drop Page from the player's perspective. Mining drops one spawner, with or without Silk Touch; the block remains until the last is mined, which also drops the loot. Anyone can access or mine a shop spawner; explosions cannot break it. Large storage menus build only the current page, Sell All uses aggregated quantities, and loot rolls are spread across ticks using `spawners.loot-rolls-per-tick`. A stack with an unfinished cycle does not queue another cycle. Configuration or count changes discard unfinished rolls; stored loot remains intact, and setting production to zero also stops pending work. Loot removal and sale payment share one transaction.
+
+Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel table prices blaze rods, but not classic Donut blaze powder; use `/smp setworth blaze_powder <price> mob` to set its price for your economy.
 
 **Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
 
@@ -101,6 +118,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | Setting | Effect |
 | --- | --- |
 | Public Chat | Off hides other players' chat. |
+| Chat Server Messages | Off hides SMPCore's chat notices that also appear above the hotbar, such as teleport notices. Direct command responses and individually controlled alerts remain available. |
 | Private Messages | Off blocks `/msg` to and from you. |
 | Hotbar Server Messages | Sale and delivery summaries, and BagelSMP's home and teleport messages, above the hotbar too. |
 | Pay Alerts | Messages when someone pays you. |
@@ -123,7 +141,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | TPA Confirm Menus | Off sends and accepts requests without the confirmation menu. |
 | TP Auto | Accepts teleport requests as they arrive (`/tpauto` toggles it). |
 
-The rest are stored so players see BagelSMP's full menu: Chat Server Messages, Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, Voice Chat, Hide Name, Random Coords, After Duel Songs and Quiet Spawn. Other plugins can read them with `SMPCore.get().settings().on(player, Setting.X)`. To hide them from the menu, set `settings.show-preference-only: false`.
+Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, Voice Chat, Hide Name, Random Coords, After Duel Songs and Quiet Spawn are unavailable. They are hidden by default. `settings.show-preference-only: true` displays them as “Unavailable”, without an ON/OFF control. Stored preferences remain readable by other plugins, but SMPCore does not claim to implement those features. Worth Display is also hidden or unavailable without PacketEvents.
 
 **Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join or leave, and before a leaderboard opens. Team totals are the sums of their members' totals.
 
@@ -155,11 +173,11 @@ auction: { duration-hours: 2160, tax-percent: 0, min-price: 1, listing-limit: 18
 orders: { duration-hours: 168, order-limit: 18, plus-order-limit: 45 }
 teams: { max-members: 50, friendly-fire: false }
 pay: { minimum: 1 }
-settings: { show-preference-only: true }
+settings: { show-preference-only: false }
 sidebar: { enabled: true, footer: play.example.net }   # footer: any text (& color codes work), shown with the player's ping
 rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
-spawners: { seconds-per-cycle: 25, mobs-per-cycle: 2, capacity-per-spawner: 2304, player-range: 16 }   # shop spawners only
+spawners: { seconds-per-cycle: 25, mobs-per-cycle: 2, capacity-per-spawner: 2304, player-range: 16, loot-rolls-per-tick: 1024, loot-profile: donut }
 hoppers: { items-per-transfer: 12 }   # 1 is vanilla
 teleport-delay-seconds: 5   # the countdown before /tpa, /home and /rtp teleports (0 skips it)
 homes: { limit: 2, plus-limit: 5 }
@@ -167,7 +185,7 @@ homes: { limit: 2, plus-limit: 5 }
 
 ## Data
 
-Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, homes, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, and teams. Money is stored in cents. Back up this file with the world.
+Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, personal and shared team homes, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, and teams. Money is stored in cents. Back up this file with the world. Balances reject overflow instead of becoming floating-point values; cumulative stats saturate at the integer limit.
 
 When the server stops, open `/sell` and delivery chests are processed, and items waiting in a menu or a price prompt go back to their owner.
 
@@ -177,9 +195,11 @@ When the server stops, open `/sell` and delivery chests are processed, and items
 - **AFK zones.** BagelSMP has several numbered AFK zones with a 200-player cap each. SMPCore has one AFK area.
 - **Crates.** The Shard Shop's keys need a crate plugin, and the sidebar has no Keyall countdown.
 - **Treats.** BagelSMP's Halloween currency (and its sidebar line) isn't included.
-- **Team homes and `/tphere`.** BagelSMP's homes menu has a team home, and staff have `/tphere`. SMPCore has neither.
+- **Staff `/tphere`.** Use Paper's `/tp <player> <admin>`; SMPCore does not add a separate alias.
 - **Respawning.** BagelSMP sends players to a random spot when they die without a respawn bed. SMPCore leaves respawning to the server unless a home is set as the respawn point.
 - **Other systems.** Duels and bounties aren't included, along with their leaderboards and stats.
+
+[The dated feature audit](docs/audit-2026-10-12.md) separates classic features, current DonutSMP changes, known omissions and research uncertainty.
 
 ## Development
 
@@ -204,13 +224,16 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 - hoppers moving 12 items a cycle, without losing or copying any
 - /sethome with cancelling by scrolling, the home bed's menus, /homes, going home, and another player breaking a home
 
-1. Start a Paper server with `online-mode=false`, `white-list=false`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder.
+1. Start a disposable Paper server with `online-mode=false`, `white-list=false`, `allow-flight=true`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder. The bots have physics disabled; allow-flight prevents false flight kicks.
 2. Run:
 
 ```sh
 cd e2e && npm install
 MC_PORT=25565 MC_VERSION=1.21.11 npm test   # mineflayer speaks up to 1.21.11 and 26.1
+MC_PORT=25565 MC_VERSION=1.21.11 node audit.js   # then run the admin, team-home and navigation checks
 ```
+
+`MC_PORT=25565 AUDIT_STAGE=restart node audit.js` checks team membership, its shared home and configuration after restarting that same disposable server. The audit also checks 45 auction listings, permission revocation during a sign prompt, offline player controls, unavailable preferences, individual threshold signs, partial order refunds, and blaze-spawner pagination and sales. `AUDIT_ROSTER=true` additionally checks a roster seeded with more than 27 members while the test server was stopped.
 
 `e2e/world.js` needs real terrain: a server with a normal world and `difficulty=normal`. It runs 20 random teleports across the three dimensions and checks each lands on safe ground outside oceans. It also checks that hostile mobs spawn at night with Mob Spawning on and none spawn with it off. It takes about two minutes:
 

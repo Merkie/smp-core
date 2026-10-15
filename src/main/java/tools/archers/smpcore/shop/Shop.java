@@ -130,6 +130,7 @@ public final class Shop {
         BigDecimal price = new BigDecimal(String.valueOf(rawPrice));
         long cost = currency == Currency.MONEY ? price.movePointRight(2).longValueExact() : price.longValueExact();
         if (cost <= 0) throw new IllegalArgumentException("price must be above 0");
+        Math.multiplyExact(cost, item.getMaxStackSize());
         int amount = map.get("amount") instanceof Number n ? n.intValue() : 1;
         int slot = map.get("slot") instanceof Number n ? n.intValue() : defaultSlot;
         if (slot < 0 || slot > 44) throw new IllegalArgumentException("slot must be 0-44");

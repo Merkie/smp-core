@@ -19,9 +19,18 @@ public final class HomesMenu extends Menu {
         Homes homes = SMPCore.get().homes();
         List<Home> mine = homes.of(player.getUniqueId());
         int limit = homes.limit(player);
+        var team = SMPCore.get().teams().teamOf(player.getUniqueId());
+        boolean shared = team != null && SMPCore.get().teams().homes().get(team).isPresent();
+        if (shared) {
+            button(10, Icon.of(Material.WHITE_BED).name("Team Home").lore("Click to teleport to your team home").build(), e -> {
+                close(player);
+                SMPCore.get().teams().homes().teleport(player);
+            });
+            button(19, Icon.of(Material.WHITE_BANNER).name("Team Settings").lore("Click to manage your team").build(), e -> new tools.archers.smpcore.teams.TeamManageMenu(player).open(player));
+        }
         for (int slot = 1; slot <= Homes.SLOTS; slot++) {
             int n = slot;
-            int bed = 10 + slot, dye = 19 + slot;
+            int bed = (shared ? 11 : 10) + slot, dye = (shared ? 20 : 19) + slot;
             Home home = mine.stream().filter(h -> h.slot() == n).findFirst().orElse(null);
             if (home != null) {
                 button(bed, Icon.of(home.bedMaterial()).name(home.label()).lore("Click to teleport to your home").build(), e -> {

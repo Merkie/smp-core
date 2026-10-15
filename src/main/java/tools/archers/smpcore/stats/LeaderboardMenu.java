@@ -19,7 +19,7 @@ public final class LeaderboardMenu extends Menu {
             long place = (long) page * Buttons.PAGE_SIZE + i + 1;
             button(i, Icon.of(LeaderboardsMenu.head(rank.uuid(), rank.name()))
                 .lore(Text.of(board.label + ": " + board.format(rank.value()) + " (#" + place + ")", Text.WHITE)).build(),
-                e -> new StatsMenu(player, rank.uuid()).open(player));
+                e -> new StatsMenu(player, rank.uuid(), p -> new LeaderboardMenu(p, board, page).open(p)).open(player));
         }
         if (page == 0) button(45, Buttons.back(), e -> new LeaderboardsMenu(player).open(player));
         else button(45, Buttons.previous(), e -> new LeaderboardMenu(player, board, page - 1).open(player));
@@ -28,8 +28,11 @@ public final class LeaderboardMenu extends Menu {
         button(49, Buttons.refresh(board.icon, "Most " + board.label), e -> new LeaderboardMenu(player, board, page).open(player));
         button(50, Buttons.search(), e -> {
             SMPCore.get().prompt().ask(player, "Search", text -> SMPCore.get().accounts().find(text).ifPresentOrElse(
-                account -> new StatsMenu(player, account.uuid()).open(player),
-                () -> player.sendMessage(Text.error("This user does not exist."))),
+                account -> new StatsMenu(player, account.uuid(), p -> new LeaderboardMenu(p, board, page).open(p)).open(player),
+                () -> {
+                    player.sendMessage(Text.error("This user does not exist."));
+                    new LeaderboardMenu(player, board, page).open(player);
+                }),
                 () -> new LeaderboardMenu(player, board, page).open(player));
         });
         if ((long) (page + 1) * Buttons.PAGE_SIZE < stats.count()) button(53, Buttons.next(), e -> new LeaderboardMenu(player, board, page + 1).open(player));

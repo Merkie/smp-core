@@ -3,6 +3,7 @@ package tools.archers.smpcore.orders;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.SMPCore;
@@ -19,30 +20,34 @@ public final class SelectItemMenu extends Menu {
     public record View(int page, int sort, Group group, String search) {}
 
     public SelectItemMenu(Player player, NewOrderMenu.Draft draft, View view) {
-        this(player, draft, view, items(view));
+        this(player, draft, view, p -> new YourOrdersMenu(p, 2).open(p));
     }
 
-    private SelectItemMenu(Player player, NewOrderMenu.Draft draft, View view, List<Orders.Orderable> items) {
+    public SelectItemMenu(Player player, NewOrderMenu.Draft draft, View view, Consumer<Player> back) {
+        this(player, draft, view, items(view), back);
+    }
+
+    private SelectItemMenu(Player player, NewOrderMenu.Draft draft, View view, List<Orders.Orderable> items, Consumer<Player> back) {
         super(6, Text.smallCaps("Orders") + " -> " + Text.smallCaps("Select Item"));
         int start = view.page() * Buttons.PAGE_SIZE;
         for (int i = 0; i < Buttons.PAGE_SIZE && start + i < items.size(); i++) {
             Orders.Orderable item = items.get(start + i);
             button(i, Icon.of(item.icon()).name(Text.of(item.name(), Text.WHITE)).lore("Click to select").build(),
-                e -> new NewOrderMenu(player, new NewOrderMenu.Draft(item, draft.amount(), draft.price())).open(player));
+                e -> new NewOrderMenu(player, new NewOrderMenu.Draft(item, draft.amount(), draft.price()), back).open(player));
         }
-        if (view.page() == 0) button(45, Icon.of(Material.ARROW).name("Back").lore("Click to return").build(), e -> new NewOrderMenu(player, draft).open(player));
-        else button(45, Buttons.previous(), e -> new SelectItemMenu(player, draft, new View(view.page() - 1, view.sort(), view.group(), view.search()), items).open(player));
+        if (view.page() == 0) button(45, Buttons.back(), e -> new NewOrderMenu(player, draft, back).open(player));
+        else button(45, Buttons.previous(), e -> new SelectItemMenu(player, draft, new View(view.page() - 1, view.sort(), view.group(), view.search()), items, back).open(player));
         button(48, Buttons.options(Material.HOPPER, "Sort", SORTS, view.sort()),
-            e -> new SelectItemMenu(player, draft, new View(0, Buttons.cycle(e, view.sort(), 2), view.group(), view.search())).open(player));
+            e -> new SelectItemMenu(player, draft, new View(0, Buttons.cycle(e, view.sort(), 2), view.group(), view.search()), back).open(player));
         button(49, Buttons.filter(Material.CAULDRON, view.group()), e -> new SelectItemMenu(player, draft,
-            new View(0, view.sort(), Group.values()[Buttons.cycle(e, view.group().ordinal(), Group.values().length)], view.search())).open(player));
+            new View(0, view.sort(), Group.values()[Buttons.cycle(e, view.group().ordinal(), Group.values().length)], view.search()), back).open(player));
         button(50, Buttons.search(), e -> {
             SMPCore.get().prompt().ask(player, "Search",
-                text -> new SelectItemMenu(player, draft, new View(0, view.sort(), view.group(), text)).open(player),
-                () -> new SelectItemMenu(player, draft, view).open(player));
+                text -> new SelectItemMenu(player, draft, new View(0, view.sort(), view.group(), text), back).open(player),
+                () -> new SelectItemMenu(player, draft, view, back).open(player));
         });
         if (start + Buttons.PAGE_SIZE < items.size()) {
-            button(53, Buttons.next(), e -> new SelectItemMenu(player, draft, new View(view.page() + 1, view.sort(), view.group(), view.search()), items).open(player));
+            button(53, Buttons.next(), e -> new SelectItemMenu(player, draft, new View(view.page() + 1, view.sort(), view.group(), view.search()), items, back).open(player));
         }
     }
 

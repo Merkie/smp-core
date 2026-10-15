@@ -59,7 +59,7 @@ public final class SettingEffects implements Listener {
 
     /** A chat message that BagelSMP also shows above the hotbar (with Hotbar Server Messages on). */
     public void tell(Player player, Component message) {
-        player.sendMessage(message);
+        if (settings.on(player, Setting.CHAT_SERVER_MESSAGES)) player.sendMessage(message);
         hotbar(player, message);
     }
 
@@ -101,6 +101,7 @@ public final class SettingEffects implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
+        tools.archers.smpcore.teleport.Teleports.stop(event.getPlayer());
         settings.unload(event.getPlayer().getUniqueId());
     }
 
@@ -129,6 +130,11 @@ public final class SettingEffects implements Listener {
     public void onChat(AsyncChatEvent event) {
         Player sender = event.getPlayer();
         Team team = settings.on(sender, Setting.TEAM_CHAT) ? SMPCore.get().teams().teamOf(sender.getUniqueId()) : null;
+        if (settings.on(sender, Setting.TEAM_CHAT) && team == null) {
+            event.setCancelled(true);
+            SMPCore.later(() -> sender.sendMessage(Text.error("You are not in a team. Turn off team chat in /settings.")));
+            return;
+        }
         if (team != null) {
             event.viewers().removeIf(viewer -> viewer instanceof Player p && !team.has(p.getUniqueId()));
             event.renderer((source, name, message, viewer) ->

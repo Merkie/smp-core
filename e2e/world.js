@@ -62,7 +62,7 @@ try {
     if (!on) {
       bot.chat('/settings')
       await sleep(1500)
-      await bot.clickWindow(15, 0, 0) // Mob Spawning
+      await bot.clickWindow(bot.currentWindow.slots.findIndex((item) => item?.name === 'zombie_head'), 0, 0) // Mob Spawning
       await sleep(500)
       bot.closeWindow(bot.currentWindow)
     }
@@ -81,7 +81,7 @@ try {
   }
   bot.chat('/settings')
   await sleep(1500)
-  await bot.clickWindow(15, 0, 0)
+  await bot.clickWindow(bot.currentWindow.slots.findIndex((item) => item?.name === 'zombie_head'), 0, 0)
   console.log('  ok Mob Spawning')
 } catch (err) {
   console.error('FAILED:', err.message)

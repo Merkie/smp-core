@@ -51,7 +51,7 @@ import tools.archers.smpcore.world.RtpMenu;
 
 /** Every command in plugin.yml. */
 public final class Commands implements TabExecutor {
-    private static final List<String> TEAM_COMMANDS = List.of("create", "info", "invite", "join", "leave", "kick", "transfer", "disband", "chat", "leaderboard");
+    private static final List<String> TEAM_COMMANDS = List.of("create", "info", "invite", "join", "leave", "kick", "transfer", "disband", "chat", "leaderboard", "home", "sethome", "delhome", "manage");
 
     private final SMPCore plugin;
     private final Map<UUID, UUID> lastMessaged = new ConcurrentHashMap<>();
@@ -63,20 +63,24 @@ public final class Commands implements TabExecutor {
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
         String name = command.getName();
-        switch (name) {
-            case "balance" -> balance(sender, args);
-            case "pay" -> pay(sender, args);
-            case "eco" -> eco(sender, args);
-            case "shards" -> shards(sender, args);
-            case "msg" -> message(sender, args);
-            case "reply" -> reply(sender, args);
-            default -> {
-                if (!(sender instanceof Player player)) {
-                    sender.sendMessage(Text.error("Only players can use this."));
-                    return true;
+        try {
+            switch (name) {
+                case "balance" -> balance(sender, args);
+                case "pay" -> pay(sender, args);
+                case "eco" -> eco(sender, args);
+                case "shards" -> shards(sender, args);
+                case "msg" -> message(sender, args);
+                case "reply" -> reply(sender, args);
+                default -> {
+                    if (!(sender instanceof Player player)) {
+                        sender.sendMessage(Text.error("Only players can use this."));
+                        return true;
+                    }
+                    playerCommand(player, name, args);
                 }
-                playerCommand(player, name, args);
             }
+        } catch (IllegalArgumentException | ArithmeticException e) {
+            sender.sendMessage(Text.error(e.getMessage() == null ? "That value is too large." : e.getMessage()));
         }
         return true;
     }
@@ -191,7 +195,7 @@ public final class Commands implements TabExecutor {
             return;
         }
         player.sendMessage(Text.of(item.getAmount() + " " + Catalog.name(item), Text.NAME, " is worth ", Text.GRAY,
-            Money.brief(each * item.getAmount()), Text.MONEY, ".", Text.GRAY));
+            Money.brief(Math.multiplyExact(each, item.getAmount())), Text.MONEY, ".", Text.GRAY));
     }
 
     private void balance(CommandSender sender, String[] args) {
@@ -323,9 +327,19 @@ public final class Commands implements TabExecutor {
 
     private void team(Player player, String[] args) {
         Teams teams = plugin.teams();
+        if (args.length == 0) {
+            Team mine = teams.teamOf(player.getUniqueId());
+            if (mine == null) new tools.archers.smpcore.teams.TeamManageMenu(player).open(player);
+            else new TeamMenu(player, mine).open(player);
+            return;
+        }
         String sub = args.length == 0 ? "info" : args[0].toLowerCase(Locale.ROOT);
         String arg = args.length > 1 ? args[1] : null;
         switch (sub) {
+            case "manage" -> new tools.archers.smpcore.teams.TeamManageMenu(player).open(player);
+            case "home" -> teams.homes().teleport(player);
+            case "sethome" -> teams.homes().set(player);
+            case "delhome" -> teams.homes().delete(player);
             case "create" -> {
                 if (arg == null) player.sendMessage(Text.error("Usage: /team create (name)"));
                 else teams.create(player, arg);
@@ -365,6 +379,10 @@ public final class Commands implements TabExecutor {
                     .open(player);
             }
             case "chat" -> {
+                if (teams.teamOf(player.getUniqueId()) == null) {
+                    player.sendMessage(Text.error("You are not in a team."));
+                    return;
+                }
                 if (args.length > 1) {
                     teams.chat(player, String.join(" ", Arrays.copyOfRange(args, 1, args.length)));
                     return;

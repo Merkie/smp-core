@@ -16,6 +16,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import tools.archers.smpcore.admin.AdminCommand;
+import tools.archers.smpcore.admin.ConfigOptions;
 import tools.archers.smpcore.admin.Plus;
 import tools.archers.smpcore.auction.AuctionHouse;
 import tools.archers.smpcore.catalog.Catalog;
@@ -50,8 +51,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
 
     private Database database;
     private Accounts accounts;
-    private Catalog catalog;
-    private SellService sell;
+    private volatile Catalog catalog;
+    private volatile SellService sell;
     private AuctionHouse auctions;
     private Orders orders;
     private Settings settings;
@@ -70,6 +71,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Requests requests;
     private Homes homes;
     private PlayerCards cards;
+    private org.bukkit.scheduler.BukkitTask spawnerCycle;
 
     public static SMPCore get() {
         return instance;
@@ -84,6 +86,12 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public void onEnable() {
         instance = this;
         saveDefaultConfig();
+        try { ConfigOptions.validate(getConfig()); }
+        catch (IllegalArgumentException e) {
+            getLogger().severe("Invalid configuration: " + e.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
+        }
         for (String file : List.of("prices.yml", "shop.yml")) if (!new File(getDataFolder(), file).exists()) saveResource(file, false);
         brand = Brand.load(getConfig());
         brand.apply();
@@ -148,8 +156,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(sidebar::update), 40L, 40L);
         scheduler.runTaskTimer(this, () -> afk.pay(), 20L * 60, 20L * 60);
         scheduler.runTaskTimer(this, () -> requests.expire(), 20L, 20L);
-        long cycle = 20L * Math.max(1, getConfig().getLong("spawners.seconds-per-cycle", 25));
-        scheduler.runTaskTimer(this, () -> spawners.cycle(), cycle, cycle);
+        scheduleSpawners();
+        scheduler.runTaskTimer(this, () -> spawners.work(), 1L, 1L);
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(cards::update), 100L, 100L);
 
         // After /reload, players are already online
@@ -162,11 +170,35 @@ public final class SMPCore extends JavaPlugin implements Listener {
 
     /** Re-reads config.yml, prices.yml and shop.yml. */
     public void reload() {
+        var candidate = readYaml("config.yml");
+        candidate.setDefaults(getConfig().getDefaults());
+        ConfigOptions.validate(candidate);
+        readYaml("prices.yml");
+        readYaml("shop.yml");
         reloadConfig();
+        ConfigOptions.validate(getConfig());
+        applyConfiguration();
+    }
+
+    public void applyConfiguration() {
         brand = Brand.load(getConfig());
         brand.apply();
         loadPrices();
         loadShop();
+        spawners.resetPending();
+        scheduleSpawners();
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            effects.apply(player, tools.archers.smpcore.settings.Setting.NIGHT_VISION);
+            effects.apply(player, tools.archers.smpcore.settings.Setting.PLAYER_VISIBILITY);
+            sidebar.update(player);
+            player.updateInventory();
+        }
+    }
+
+    private void scheduleSpawners() {
+        if (spawnerCycle != null) spawnerCycle.cancel();
+        long cycle = Math.multiplyExact(20L, getConfig().getLong("spawners.seconds-per-cycle", 25));
+        spawnerCycle = getServer().getScheduler().runTaskTimer(this, () -> spawners.cycle(), cycle, cycle);
     }
 
     /** Saves a new name or colors from /smp setup. */
@@ -178,11 +210,11 @@ public final class SMPCore extends JavaPlugin implements Listener {
     }
 
     private void loadShop() {
-        shop = new Shop(YamlConfiguration.loadConfiguration(new File(getDataFolder(), "shop.yml")), getLogger());
+        shop = new Shop(readYaml("shop.yml"), getLogger());
     }
 
     private void loadPrices() {
-        catalog = new Catalog(YamlConfiguration.loadConfiguration(new File(getDataFolder(), "prices.yml")), getLogger());
+        catalog = new Catalog(readYaml("prices.yml"), getLogger());
         List<Long> thresholds = getConfig().getLongList("sell-multiplier.thresholds");
         Tiers tiers = new Tiers(thresholds.isEmpty() ? Tiers.DEFAULT_THRESHOLDS : thresholds,
             new BigDecimal(getConfig().getString("sell-multiplier.step", "0.1")));
@@ -192,8 +224,18 @@ public final class SMPCore extends JavaPlugin implements Listener {
         getLogger().info("Loaded " + catalog.entries().size() + " sell prices.");
     }
 
+    private YamlConfiguration readYaml(String name) {
+        var yaml = new YamlConfiguration();
+        try { yaml.load(new File(getDataFolder(), name)); }
+        catch (java.io.IOException | org.bukkit.configuration.InvalidConfigurationException e) {
+            throw new IllegalArgumentException("Cannot read " + name + ": " + e.getMessage(), e);
+        }
+        return yaml;
+    }
+
     @Override
     public void onDisable() {
+        tools.archers.smpcore.teleport.Teleports.stopAll();
         if (database == null) return;
         // A disabling plugin gets no events, so run open menus' close handlers here: /sell chests
         // sell, delivery chests deliver, items waiting in a menu go back to the player

@@ -1,10 +1,7 @@
 package tools.archers.smpcore.admin;
 
-import java.math.BigDecimal;
 import java.util.Locale;
 import java.util.function.Consumer;
-import java.util.function.LongConsumer;
-import java.util.function.LongPredicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Location;
@@ -16,7 +13,6 @@ import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Icon;
-import tools.archers.smpcore.menu.Menu;
 import tools.archers.smpcore.stats.Sidebar;
 import tools.archers.smpcore.world.AfkArea;
 
@@ -25,7 +21,7 @@ import tools.archers.smpcore.world.AfkArea;
  * hopper speed. Right: random teleport and the AFK area. Reload at the bottom. Before the server has a name, it runs as
  * a wizard: name, then theme color, then second color, then this menu.
  */
-public final class SetupMenu extends Menu {
+public final class SetupMenu extends AdminMenu {
     public static void start(Player player) {
         if (SMPCore.get().brand().named()) {
             new SetupMenu(player).open(player);
@@ -36,6 +32,7 @@ public final class SetupMenu extends Menu {
 
     private static void askName(Player player, Consumer<Player> then) {
         SMPCore.get().prompt().ask(player, "Server Name", typed -> {
+            if (!player.hasPermission("smpcore.admin")) return;
             String name = Brand.cleanName(typed);
             if (name == null) {
                 player.sendMessage(Text.error("Use up to 16 letters, numbers or underscores."));
@@ -49,7 +46,7 @@ public final class SetupMenu extends Menu {
     }
 
     public SetupMenu(Player player) {
-        super(4, Text.smallCaps("SMP Setup"));
+        super(4, "SMP Setup");
         SMPCore plugin = SMPCore.get();
         var config = plugin.getConfig();
         Brand brand = plugin.brand();
@@ -73,7 +70,7 @@ public final class SetupMenu extends Menu {
             .lore(current(String.format(Locale.US, "%,d blocks", config.getLong("rtp.radius"))))
             .lore(Text.of("Random teleports land up to", Text.GRAY), Text.of("this far from the center", Text.GRAY), Component.empty())
             .lore("Click to change").build(),
-            e -> askNumber(player, "Radius", n -> n >= 100 && n <= 29_000_000, "Type a radius from 100 to 29,000,000 blocks.", n -> config.set("rtp.radius", n)));
+            e -> askNumber(player, "Radius", "rtp.radius"));
         button(15, Icon.of(Material.LODESTONE).name("RTP Center")
             .lore(current(config.getInt("rtp.center-x") + ", " + config.getInt("rtp.center-z")), Component.empty())
             .lore("Click to center it where you stand", "Right-click to center it on 0, 0").build(), e -> {
@@ -86,7 +83,7 @@ public final class SetupMenu extends Menu {
         button(16, Icon.of(Material.CLOCK).name("RTP Cooldown")
             .lore(current(config.getLong("rtp.cooldown-seconds") + " seconds"), Component.empty())
             .lore("Click to change").build(),
-            e -> askNumber(player, "Seconds", n -> n >= 0, "That number is invalid.", n -> config.set("rtp.cooldown-seconds", n)));
+            e -> askNumber(player, "Seconds", "rtp.cooldown-seconds"));
 
         boolean sidebar = config.getBoolean("sidebar.enabled");
         button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, shards, kills, deaths", "and playtime on the right"), e -> {
@@ -109,10 +106,8 @@ public final class SetupMenu extends Menu {
             .lore(Text.of("Currently: ", Text.WHITE, Money.brief(Math.max(0, starting)), Text.MONEY))
             .lore(Text.of("What new players start with", Text.GRAY), Component.empty())
             .lore("Click to change").build(), e -> plugin.prompt().ask(player, "Amount", typed -> {
-            long cents = Money.parse(typed);
-            if (cents < 0) player.sendMessage(Text.error("That number is invalid."));
-            else config.set("starting-balance", BigDecimal.valueOf(cents, 2).stripTrailingZeros().toPlainString());
-            save(player);
+            run(player, "config", "set", "starting-balance", typed);
+            new SetupMenu(player).open(player);
         }, () -> new SetupMenu(player).open(player)));
 
         long hopperItems = config.getLong("hoppers.items-per-transfer", 12);
@@ -121,7 +116,7 @@ public final class SetupMenu extends Menu {
             .lore(Text.of("Items a hopper moves each", Text.GRAY), Text.of("cycle. 1 is vanilla, 12 moves", Text.GRAY),
                 Text.of("30 items a second", Text.GRAY), Component.empty())
             .lore("Click to change").build(),
-            e -> askNumber(player, "Items", n -> n >= 1 && n <= Integer.MAX_VALUE, "Type a number, 1 or more.", n -> config.set("hoppers.items-per-transfer", n)));
+            e -> askNumber(player, "Items", "hoppers.items-per-transfer"));
 
         boolean nether = config.getBoolean("rtp.nether");
         button(23, toggle(Material.NETHERRACK, "Nether RTP", nether, "/rtp nether"), e -> {
@@ -145,6 +140,11 @@ public final class SetupMenu extends Menu {
             new SetupMenu(player).open(player);
         });
 
+        button(28, Icon.of(Material.COMPARATOR).name("Configuration").lore("Edit all server settings").build(), e -> new ConfigMenu(player).open(player));
+        button(29, Icon.of(Material.PLAYER_HEAD).name("Manage Player").lore("Balances, rank, settings and homes").build(), e -> PlayerAdminMenu.ask(player));
+        button(30, Icon.of(Material.WHITE_BANNER).name("Manage Teams").lore("Members, leaders and shared homes").build(), e -> new TeamAdminMenu(player, 0).open(player));
+        button(32, Icon.of(Material.CHEST).name("Manage Market").lore("Close listings and orders safely").build(), e -> new MarketAdminMenu(player, false, 0).open(player));
+        button(33, Icon.of(Material.SPAWNER).name("Spawner Controls").lore("Inspect the spawner you are looking at").build(), e -> new SpawnerAdminMenu(player).open(player));
         button(31, Icon.of(Material.ANVIL).name("Reload")
             .lore(Text.of("Re-reads config.yml, prices.yml", Text.GRAY), Text.of("and shop.yml", Text.GRAY), Component.empty())
             .lore("Click to reload").build(), e -> {
@@ -166,12 +166,10 @@ public final class SetupMenu extends Menu {
     }
 
     /** Asks for a whole number on a sign, stores it if valid, and comes back here. */
-    private static void askNumber(Player player, String label, LongPredicate valid, String error, LongConsumer store) {
+    private static void askNumber(Player player, String label, String path) {
         SMPCore.get().prompt().ask(player, label, typed -> {
-            long number = Money.count(typed); // "10k" works
-            if (number < 0 || !valid.test(number)) player.sendMessage(Text.error(error));
-            else store.accept(number);
-            save(player);
+            run(player, "config", "set", path, typed);
+            new SetupMenu(player).open(player);
         }, () -> new SetupMenu(player).open(player));
     }
 

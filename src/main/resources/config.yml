@@ -41,8 +41,8 @@ pay:
   minimum: 1
 
 settings:
-  # false hides toggles SMPCore only stores (TPA, duels, particles...) for other plugins to read.
-  show-preference-only: true
+  # Optional compatibility view: show unsupported preferences as unavailable, never as toggles.
+  show-preference-only: false
 
 sidebar:
   enabled: true
@@ -82,11 +82,17 @@ spawners:
   # Spawners from the shop make loot instead of mobs, as on BagelSMP; natural spawners are vanilla.
   # While a player is within player-range blocks, every seconds-per-cycle each spawner in a block
   # adds the drops of mobs-per-cycle mobs to its storage, which holds capacity-per-spawner items
-  # per spawner. The cycle length applies after a restart.
+  # per spawner. Cycle changes apply with /smp reload and the configuration menu.
   seconds-per-cycle: 25
   mobs-per-cycle: 2
   capacity-per-spawner: 2304
   player-range: 16
+  # Spread large stacks' loot rolls across ticks instead of blocking the server for a whole cycle.
+  loot-rolls-per-tick: 1024
+  # donut: classic Donut drop types (blaze powder, spider eyes, beef without leather).
+  # vanilla: the mob's unmodified loot table; player-kill-only drops, including blaze rods, don't roll.
+  # Mobs outside the classic eight types always use their vanilla loot table.
+  loot-profile: donut
 
 hoppers:
   # Items a hopper moves each cycle (every 8 ticks), like the faster-hoppers mod. 1 is vanilla,

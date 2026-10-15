@@ -48,26 +48,37 @@ public final class Accounts {
     }
 
     public void deposit(UUID uuid, long cents) {
-        db.update("UPDATE players SET balance = balance + ? WHERE uuid = ?", cents, uuid);
+        nonnegative(cents);
+        if (db.update("UPDATE players SET balance = balance + ? WHERE uuid = ? AND balance <= ?", cents, uuid, Long.MAX_VALUE - cents) != 1) {
+            throw new ArithmeticException("That balance would exceed the supported amount.");
+        }
     }
 
     /** Takes the amount only if the balance covers it. */
     public boolean withdraw(UUID uuid, long cents) {
+        nonnegative(cents);
         return db.update("UPDATE players SET balance = balance - ? WHERE uuid = ? AND balance >= ?", cents, uuid, cents) == 1;
     }
 
     public void set(UUID uuid, long cents) {
+        nonnegative(cents);
         db.update("UPDATE players SET balance = ? WHERE uuid = ?", cents, uuid);
     }
 
     /** Money earned through /sell and order deliveries. */
     public void addSold(UUID uuid, long cents) {
-        db.update("UPDATE players SET money_sold = money_sold + ? WHERE uuid = ?", cents, uuid);
+        nonnegative(cents);
+        db.update("UPDATE players SET money_sold = CASE WHEN money_sold > ? THEN ? ELSE money_sold + ? END WHERE uuid = ?", Long.MAX_VALUE - cents, Long.MAX_VALUE, cents, uuid);
     }
 
     /** Money spent on auctions and orders. */
     public void addSpent(UUID uuid, long cents) {
-        db.update("UPDATE players SET money_spent = money_spent + ? WHERE uuid = ?", cents, uuid);
+        nonnegative(cents);
+        db.update("UPDATE players SET money_spent = CASE WHEN money_spent > ? THEN ? ELSE money_spent + ? END WHERE uuid = ?", Long.MAX_VALUE - cents, Long.MAX_VALUE, cents, uuid);
+    }
+
+    private static void nonnegative(long amount) {
+        if (amount < 0) throw new IllegalArgumentException("Amount cannot be negative.");
     }
 
     /** A player who has joined before, by name, ignoring case. */
@@ -78,5 +89,9 @@ public final class Accounts {
 
     public String name(UUID uuid) {
         return db.first("SELECT name FROM players WHERE uuid = ?", r -> r.getString(1), uuid).orElse("?");
+    }
+
+    public java.util.List<String> names() {
+        return db.query("SELECT name FROM players ORDER BY name COLLATE NOCASE", r -> r.getString(1));
     }
 }

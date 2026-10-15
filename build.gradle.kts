@@ -3,7 +3,7 @@ plugins {
 }
 
 group = "tools.archers"
-version = "0.6.1"
+version = "0.7.0"
 
 repositories {
     mavenCentral()
@@ -19,6 +19,7 @@ dependencies {
     testImplementation("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
     testImplementation("org.junit.jupiter:junit-jupiter:5.11.4")
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
+    testRuntimeOnly("org.xerial:sqlite-jdbc:3.49.1.0")
 }
 
 java {
@@ -26,6 +27,7 @@ java {
 }
 
 tasks.processResources {
+    inputs.property("pluginVersion", project.version)
     filesMatching("plugin.yml") { expand("version" to version) }
 }
 
