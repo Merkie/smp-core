@@ -523,6 +523,9 @@ try {
     const { Vec3 } = await import('vec3')
     await tester.say('/smp spawner Buyer skeleton 3')
     await tester.expectMessage(/^Gave Buyer 3 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀ\.$/)
+    // At Bagel's measured rates, two skeleton spawners go a minute without bones about 1 time in 10
+    await tester.say('/smp config set spawners.mobs-per-cycle 20')
+    await tester.expectMessage(/is now 20/)
     // Next to Buyer, so mined spawners land in reach, with Tester out of the way but within 16 blocks
     await tester.say('/tp Tester ~ ~ ~10')
     await tester.say('/kill @e[type=!player,distance=..30]')
@@ -624,6 +627,8 @@ try {
     await sleep(500)
     assert.ok(!tester.bot.currentWindow.slots.slice(0, 45).some((i) => i?.name === 'arrow'), 'arrows sold')
     await tester.close()
+    await tester.say('/smp config set spawners.mobs-per-cycle 2')
+    await tester.expectMessage(/is now 2/)
     await tester.say(`/tp Tester ${afkSpot.x} ${afkSpot.y} ${afkSpot.z}`)
   })
 

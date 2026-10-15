@@ -70,7 +70,7 @@ public final class ConfigOptions {
         count("spawners.loot-rolls-per-tick", "Loot Rolls Per Tick", "Spawners", 1, Integer.MAX_VALUE),
         text("spawners.loot-profile", "Spawner Drop Profile", "Spawners", typed -> {
             String profile = typed.toLowerCase(java.util.Locale.ROOT);
-            if (!List.of("donut", "vanilla").contains(profile)) throw invalid("Use donut or vanilla.");
+            if (!List.of("bagel", "donut", "vanilla").contains(profile)) throw invalid("Use bagel, donut or vanilla.");
             return profile;
         }),
         count("hoppers.items-per-transfer", "Hopper Speed", "Hoppers", 1, Integer.MAX_VALUE)

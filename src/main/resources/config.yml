@@ -89,10 +89,14 @@ spawners:
   player-range: 16
   # Spread large stacks' loot rolls across ticks instead of blocking the server for a whole cycle.
   loot-rolls-per-tick: 1024
+  # bagel: BagelSMP's measured output per spawner per hour at the default cycle (2 mobs every 25s):
+  #   blaze 108 rods, pig 108 porkchops, cow 25 leather + 83 beef, skeleton 56 bones + 52 arrows,
+  #   iron golem 73 iron + 35 poppies, creeper 108 gunpowder. Changing the cycle scales these.
+  #   Spiders and zombified piglins weren't measured and use the donut drops.
   # donut: classic Donut drop types (blaze powder, spider eyes, beef without leather).
   # vanilla: the mob's unmodified loot table; player-kill-only drops, including blaze rods, don't roll.
   # Mobs outside the classic eight types always use their vanilla loot table.
-  loot-profile: donut
+  loot-profile: bagel
 
 hoppers:
   # Items a hopper moves each cycle (every 8 ticks), like the faster-hoppers mod. 1 is vanilla,

@@ -224,7 +224,7 @@ public final class Spawners implements Listener {
             Location center = spawner.center();
             if (busy.contains(spawner.key()) || !playerNear(world, center, range) || spawner.stored() >= spawner.capacity(perSpawner)) continue;
             if (mobs == 0) continue;
-            if (config.getString("spawners.loot-profile", "donut").equals("donut") && SpawnerLoot.supported(spawner.mob)) {
+            if (SpawnerLoot.supported(config.getString("spawners.loot-profile", "bagel"), spawner.mob)) {
                 pending.addLast(new Work(spawner, null, null, (long) mobs * spawner.count));
                 busy.add(spawner.key());
                 continue;
@@ -245,6 +245,7 @@ public final class Spawners implements Listener {
         int turns = pending.size();
         List<Spawner> changed = new ArrayList<>();
         var config = SMPCore.get().getConfig();
+        String profile = config.getString("spawners.loot-profile", "bagel");
         while (budget > 0 && turns-- > 0 && !pending.isEmpty()) {
             Work work = pending.removeFirst();
             Spawner spawner = work.spawner();
@@ -260,7 +261,7 @@ public final class Spawners implements Listener {
             int rolls = (int) Math.min(work.remaining(), Math.min(256, budget));
             boolean added = false;
             for (int i = 0; i < rolls && room > 0; i++) {
-                var drops = work.table() == null ? SpawnerLoot.roll(spawner.mob) : work.table().populateLoot(ThreadLocalRandom.current(), work.context());
+                var drops = work.table() == null ? SpawnerLoot.roll(profile, spawner.mob) : work.table().populateLoot(ThreadLocalRandom.current(), work.context());
                 for (ItemStack drop : drops) {
                     long stored = spawner.add(drop, room);
                     room -= stored;
