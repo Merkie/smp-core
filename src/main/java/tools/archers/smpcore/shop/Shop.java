@@ -141,13 +141,32 @@ public final class Shop {
 
     /** The shop's spawner item for a mob, so mined and bought spawners stack. A plainly named one if the shop doesn't sell it. */
     public ItemStack spawner(EntityType type) {
+        return spawner(type, 1.0);
+    }
+
+    /** A shop spawner item with an optional custom rate multiplier (1.0 matches the normal shop item exactly). */
+    public ItemStack spawner(EntityType type, double rate) {
+        double cleanRate = Spawners.cleanRate(rate);
+        ItemStack base = null;
         for (Category category : categories) {
             for (Product product : category.products()) {
                 if (product.item().getItemMeta() instanceof BlockStateMeta meta && meta.hasBlockState()
-                    && meta.getBlockState() instanceof CreatureSpawner spawner && spawner.getSpawnedType() == type) return product.item().clone();
+                    && meta.getBlockState() instanceof CreatureSpawner spawner && spawner.getSpawnedType() == type) {
+                    base = product.item().clone();
+                    break;
+                }
             }
+            if (base != null) break;
         }
-        return spawnerItem(type, Text.titleCase(type.getKey().getKey()) + " Spawner", Text.accent());
+        if (base == null) base = spawnerItem(type, Text.titleCase(type.getKey().getKey()) + " Spawner", Text.accent());
+        if (Math.abs(cleanRate - 1.0) < 1e-6) return base;
+        base.editMeta(meta -> {
+            Spawners.mark(meta, type, cleanRate);
+            List<Component> lore = meta.lore() == null ? new ArrayList<>() : new ArrayList<>(meta.lore());
+            lore.add(Text.of("Rate: ", Text.GRAY, Spawners.formatRate(cleanRate), Text.accent()));
+            meta.lore(lore);
+        });
+        return base;
     }
 
     /** A shop spawner of a mob, named like BagelSMP's: "ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ" in the mob's color. It makes loot instead of mobs (see Spawners). */

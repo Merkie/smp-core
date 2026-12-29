@@ -30,6 +30,7 @@ public final class Sidebar {
     static final TextColor SHARDS = TextColor.color(0xA503FC);
     static final TextColor KILLS = TextColor.color(0xFF0000);
     static final TextColor DEATHS = TextColor.color(0xFC7703);
+    static final TextColor KEYALL = TextColor.color(0x00A6FF);
     static final TextColor PLAYTIME = TextColor.color(0xFFDD00);
     private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.builder().character('&').hexColors().build();
 
@@ -56,20 +57,23 @@ public final class Sidebar {
         Stats.PlayerStats stats = SMPCore.get().stats().of(player.getUniqueId()).orElse(null);
         if (stats == null) return;
         // BagelSMP's lines: a colored icon, the label in white, the value in the icon's color
-        List<Component> lines = List.of(
+        java.util.ArrayList<Component> lines = new java.util.ArrayList<>(List.of(
             Component.empty(),
             money(SMPCore.get().accounts().balance(player.getUniqueId())),
             line("★", SHARDS, "Shards", Money.number(SMPCore.get().shards().balance(player.getUniqueId()))),
             line("🗡", KILLS, "Kills", Money.number(stats.kills())),
-            line("☠", DEATHS, "Deaths", Money.number(stats.deaths())),
-            line("⌚", PLAYTIME, "Playtime", Text.duration(Duration.ofSeconds(stats.playtime()))),
-            Text.of(" ".repeat(24), Text.WHITE), // sets the sidebar's width, as on BagelSMP
-            footer().append(Text.of(" (", Text.GRAY, player.getPing() + "ms", Text.NAME, ")", Text.GRAY)));
+            line("☠", DEATHS, "Deaths", Money.number(stats.deaths()))));
+        Duration untilKeyAll = SMPCore.get().crates().timeUntilKeyAll();
+        if (untilKeyAll != null) lines.add(line("⌛", KEYALL, "Keyall", formatKeyAll(untilKeyAll)));
+        lines.add(line("⌚", PLAYTIME, "Playtime", Text.duration(Duration.ofSeconds(stats.playtime()))));
+        lines.add(Text.of(" ".repeat(24), Text.WHITE)); // sets the sidebar's width, as on BagelSMP
+        lines.add(footer().append(Text.of(" (", Text.GRAY, player.getPing() + "ms", Text.NAME, ")", Text.GRAY)));
         for (int i = 0; i < lines.size(); i++) {
             var score = objective.getScore("line" + i);
             score.setScore(lines.size() - i);
             score.customName(lines.get(i));
         }
+        for (int i = lines.size(); i < 12; i++) board.resetScores("line" + i);
     }
 
     /**
@@ -89,6 +93,13 @@ public final class Sidebar {
 
     static Component line(String icon, TextColor color, String label, String value) {
         return Text.of(icon + " ", color, label + " ", Text.WHITE, value, color);
+    }
+
+    private static String formatKeyAll(Duration d) {
+        long secs = Math.max(0, d.toSeconds());
+        long mins = secs / 60;
+        long rem = secs % 60;
+        return mins + "m " + rem + "s";
     }
 
     public void remove(Player player) {

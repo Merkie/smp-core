@@ -18,8 +18,12 @@ import org.bukkit.plugin.java.JavaPlugin;
 import tools.archers.smpcore.admin.AdminCommand;
 import tools.archers.smpcore.admin.ConfigOptions;
 import tools.archers.smpcore.admin.Plus;
+import tools.archers.smpcore.amethyst.AmethystListener;
+import tools.archers.smpcore.amethyst.ShardBoosters;
 import tools.archers.smpcore.auction.AuctionHouse;
 import tools.archers.smpcore.catalog.Catalog;
+import tools.archers.smpcore.crates.CrateAnimation;
+import tools.archers.smpcore.crates.Crates;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.homes.Homes;
@@ -31,6 +35,7 @@ import tools.archers.smpcore.sell.Tiers;
 import tools.archers.smpcore.sell.WorthDisplay;
 import tools.archers.smpcore.settings.SettingEffects;
 import tools.archers.smpcore.shop.Shop;
+import tools.archers.smpcore.spawners.SpawnerLoot;
 import tools.archers.smpcore.spawners.Spawners;
 import tools.archers.smpcore.settings.Settings;
 import tools.archers.smpcore.stats.PlayerCards;
@@ -45,7 +50,7 @@ import tools.archers.smpcore.world.RandomTeleport;
 public final class SMPCore extends JavaPlugin implements Listener {
     private static final List<String> COMMANDS = List.of("sell", "sellmulti", "sellhistory", "worth", "ah", "orders", "settings", "team",
         "leaderboard", "baltop", "balance", "pay", "eco", "msg", "reply", "nightvision", "shop", "rtp", "shards", "afk",
-        "tpa", "tpahere", "tpaccept", "tpadeny", "tpacancel", "tpauto", "home", "homes", "sethome");
+        "tpa", "tpahere", "tpaccept", "tpadeny", "tpacancel", "tpauto", "home", "homes", "sethome", "crates", "keys");
 
     private static SMPCore instance;
 
@@ -71,6 +76,9 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Requests requests;
     private Homes homes;
     private PlayerCards cards;
+    private ShardBoosters shardBoosters;
+    private AmethystListener amethystListener;
+    private Crates crates;
     private org.bukkit.scheduler.BukkitTask spawnerCycle;
 
     public static SMPCore get() {
@@ -92,7 +100,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        for (String file : List.of("prices.yml", "shop.yml")) if (!new File(getDataFolder(), file).exists()) saveResource(file, false);
+        for (String file : List.of("prices.yml", "shop.yml", "spawners.yml")) if (!new File(getDataFolder(), file).exists()) saveResource(file, false);
         brand = Brand.load(getConfig());
         brand.apply();
         try {
@@ -119,11 +127,15 @@ public final class SMPCore extends JavaPlugin implements Listener {
         requests = new Requests();
         homes = new Homes(database);
         cards = new PlayerCards();
+        shardBoosters = new ShardBoosters(database);
+        amethystListener = new AmethystListener();
+        crates = new Crates(database);
         loadPrices();
         loadShop();
+        loadSpawnerRates();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates)) events.registerEvents(listener, this);
         FastHoppers hoppers = FastHoppers.create();
         if (hoppers != null) events.registerEvents(hoppers, this);
         Commands commands = new Commands(this);
@@ -159,6 +171,10 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduleSpawners();
         scheduler.runTaskTimer(this, () -> spawners.work(), 1L, 1L);
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(cards::update), 100L, 100L);
+        scheduler.runTaskTimer(this, () -> amethystListener.tickTimers(), 20L * 30, 20L * 30);
+        scheduler.runTaskTimer(this, () -> amethystListener.tickElytraTrails(), 10L, 10L);
+        scheduler.runTaskTimer(this, () -> crates.tickKeyAll(), 20L, 20L);
+        crates.spawnHolograms();
 
         // After /reload, players are already online
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -168,13 +184,14 @@ public final class SMPCore extends JavaPlugin implements Listener {
         plus.attachOnline();
     }
 
-    /** Re-reads config.yml, prices.yml and shop.yml. */
+    /** Re-reads config.yml, prices.yml, shop.yml and spawners.yml. */
     public void reload() {
         var candidate = readYaml("config.yml");
         candidate.setDefaults(getConfig().getDefaults());
         ConfigOptions.validate(candidate);
         readYaml("prices.yml");
         readYaml("shop.yml");
+        readYaml("spawners.yml");
         reloadConfig();
         ConfigOptions.validate(getConfig());
         applyConfiguration();
@@ -185,6 +202,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         brand.apply();
         loadPrices();
         loadShop();
+        loadSpawnerRates();
         spawners.resetPending();
         scheduleSpawners();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -213,6 +231,16 @@ public final class SMPCore extends JavaPlugin implements Listener {
         shop = new Shop(readYaml("shop.yml"), getLogger());
     }
 
+    private void loadSpawnerRates() {
+        File file = new File(getDataFolder(), "spawners.yml");
+        if (!file.exists()) saveResource("spawners.yml", false);
+        SpawnerLoot.load(readYaml("spawners.yml"), getLogger());
+    }
+
+    public boolean useDialogs() {
+        return getConfig().getBoolean("ui.dialogs", true);
+    }
+
     private void loadPrices() {
         catalog = new Catalog(readYaml("prices.yml"), getLogger());
         List<Long> thresholds = getConfig().getLongList("sell-multiplier.thresholds");
@@ -236,6 +264,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         tools.archers.smpcore.teleport.Teleports.stopAll();
+        CrateAnimation.stopAll();
+        if (crates != null) crates.removeAllHolograms();
         if (database == null) return;
         // A disabling plugin gets no events, so run open menus' close handlers here: /sell chests
         // sell, delivery chests deliver, items waiting in a menu go back to the player
@@ -297,4 +327,6 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public Requests requests() { return requests; }
     public Homes homes() { return homes; }
     public PlayerCards cards() { return cards; }
+    public ShardBoosters shardBoosters() { return shardBoosters; }
+    public Crates crates() { return crates; }
 }

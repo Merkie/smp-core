@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -24,14 +25,18 @@ import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.amethyst.AmethystItems;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.catalog.SellCategory;
+import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
+import tools.archers.smpcore.spawners.SpawnerLoot;
+import tools.archers.smpcore.spawners.Spawners;
 
 /** /smp: server setup and admin tools (smpcore.admin). */
 public final class AdminCommand implements TabExecutor {
-    private static final List<String> SUBCOMMANDS = List.of("setup", "config", "player", "settings", "progress", "home", "team", "auction", "order", "setworth", "plus", "shards", "spawner", "spawners", "reload");
+    private static final List<String> SUBCOMMANDS = List.of("panel", "setup", "config", "player", "settings", "progress", "home", "team", "auction", "order", "setworth", "plus", "shards", "spawner", "spawners", "amethyst", "keys", "crates", "reload", "help");
 
     private final SMPCore plugin;
 
@@ -48,43 +53,35 @@ public final class AdminCommand implements TabExecutor {
         try {
             String sub = args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT);
             switch (sub) {
+                case "panel" -> {
+                    if (sender instanceof Player player) AdminDialogs.openHub(player);
+                    else sender.sendMessage(Text.error("Run /smp panel in game."));
+                }
                 case "setup" -> {
-                    if (sender instanceof Player player) SetupMenu.start(player);
-                    else sender.sendMessage(Text.error("Run /smp setup in game."));
+                    if (sender instanceof Player player) {
+                        if (plugin.useDialogs()) AdminDialogs.openSetup(player);
+                        else SetupMenu.start(player);
+                    } else sender.sendMessage(Text.error("Run /smp setup in game."));
                 }
                 case "setworth" -> setWorth(sender, args);
                 case "plus" -> plus(sender, args);
                 case "shards" -> shards(sender, args);
                 case "spawner" -> spawner(sender, args);
                 case "spawners" -> spawners(sender, args);
+                case "amethyst" -> amethyst(sender, args);
+                case "keys" -> keys(sender, args);
+                case "crates" -> crates(sender, args);
                 case "config" -> config(sender, args);
                 case "player", "settings", "progress", "home", "team", "auction", "order" -> manage(sender, args);
                 case "reload" -> {
                     plugin.reload();
                     sender.sendMessage(Text.of("SMPCore reloaded: " + plugin.catalog().entries().size() + " prices.", Text.MONEY));
                 }
-                default -> {
-                    sender.sendMessage(Text.of("SMPCore admin commands:", Text.accent()));
-                    for (String line : List.of(
-                        "/smp setup - name, colors, random teleport, AFK area",
-                        "/smp config [list|get|set] [key] [value] - all configuration options",
-                        "/smp player (player) - player controls in a menu",
-                        "/smp settings (player) (setting) on|off - change a player setting",
-                        "/smp progress (player) (category) (amount) - set sell progress",
-                        "/smp home list|delete (player) [slot] - inspect or remove homes",
-                        "/smp team list|info|kick|transfer|disband|delhome [team] [player]",
-                        "/smp auction list|close [id] - return listings to their owner",
-                        "/smp order list|close [id] - refund unfilled orders",
-                        "/smp setworth (item|hand) (price) [category] - set a sell price",
-                        "/smp plus give|remove (player) - give or take the + rank",
-                        "/smp plus list - everyone with the + rank",
-                        "/smp shards give|take|set (player) (amount)",
-                        "/smp spawner (player) (mob) [amount] - give shop spawners",
-                        "/smp spawners info|count [amount] [world x y z] - inspect or edit a stack",
-                        "/smp reload - re-read config.yml, prices.yml and shop.yml")) {
-                        sender.sendMessage(Text.of(line, Text.GRAY));
-                    }
+                case "" -> {
+                    if (sender instanceof Player player && plugin.useDialogs()) AdminDialogs.openHub(player);
+                    else printHelp(sender);
                 }
+                default -> printHelp(sender);
             }
         } catch (IllegalArgumentException | ArithmeticException e) {
             sender.sendMessage(Text.error(e.getMessage() == null ? "That value is too large." : e.getMessage()));
@@ -92,7 +89,38 @@ public final class AdminCommand implements TabExecutor {
         return true;
     }
 
+    private void printHelp(CommandSender sender) {
+        sender.sendMessage(Text.of("SMPCore admin commands:", Text.accent()));
+        for (String line : List.of(
+            "/smp panel - native Dialog admin dashboard",
+            "/smp setup - name, colors, random teleport, AFK area",
+            "/smp config [list|get|set] [key] [value] - all configuration options",
+            "/smp player [player] - player controls",
+            "/smp settings (player) (setting) on|off - change a player setting",
+            "/smp progress (player) (category) (amount) - set sell progress",
+            "/smp home list|delete (player) [slot] - inspect or remove homes",
+            "/smp team list|info|kick|transfer|disband|delhome [team] [player]",
+            "/smp auction list|close [id] - return listings to their owner",
+            "/smp order list|close [id] - refund unfilled orders",
+            "/smp setworth (item|hand) (price) [category] - set a sell price",
+            "/smp plus give|remove (player) - give or take the + rank",
+            "/smp plus list - everyone with the + rank",
+            "/smp shards give|take|set (player) (amount)",
+            "/smp spawner (player) (mob) [amount] [rate] - give shop spawners (e.g. 10x)",
+            "/smp spawners [info|count|rate|reset|bench|setrate] - spawner tools & BagelSMP benchmark",
+            "/smp amethyst [player] [item] [amount] [hours] - give Amethyst tools/items",
+            "/smp keys give|take|set (player) (crate) (amount) - manage crate key balances",
+            "/smp crates [set|remove|setwarp|keyall] - place crate chests, warp, and Key-All",
+            "/smp reload - re-read config.yml, prices.yml, shop.yml and spawners.yml")) {
+            sender.sendMessage(Text.of(line, Text.GRAY));
+        }
+    }
+
     private void config(CommandSender sender, String[] args) {
+        if (args.length < 2 && sender instanceof Player player && plugin.useDialogs()) {
+            AdminDialogs.openConfigGroups(player);
+            return;
+        }
         if (args.length < 2 || args[1].equalsIgnoreCase("list")) {
             for (var option : ConfigOptions.ALL) sender.sendMessage(Text.of(option.path() + ": " + option.value(plugin.getConfig()), Text.GRAY));
             return;
@@ -116,10 +144,26 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void spawners(CommandSender sender, String[] args) {
+        if (args.length < 2 && sender instanceof Player player && plugin.useDialogs()) {
+            AdminDialogs.openSpawners(player);
+            return;
+        }
         String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "info";
-        boolean set = action.equals("count");
-        if (!set && !action.equals("info") || set && args.length < 3) throw new IllegalArgumentException("Usage: /smp spawners info|count [amount] [world x y z]");
-        int at = set ? 3 : 2;
+        if (action.equals("bench")) {
+            benchSpawners(sender, args);
+            return;
+        }
+        if (action.equals("setrate")) {
+            setSpawnerDropRate(sender, args);
+            return;
+        }
+        boolean setCount = action.equals("count");
+        boolean setRate = action.equals("rate");
+        boolean reset = action.equals("reset");
+        if (!setCount && !setRate && !reset && !action.equals("info") || (setCount || setRate) && args.length < 3) {
+            throw new IllegalArgumentException("Usage: /smp spawners info|count|rate|reset|bench|setrate ...");
+        }
+        int at = (setCount || setRate) ? 3 : 2;
         org.bukkit.block.Block block;
         if (args.length == at + 4) {
             var world = Bukkit.getWorld(args[at]);
@@ -130,15 +174,92 @@ public final class AdminCommand implements TabExecutor {
         } else if (args.length <= at && sender instanceof Player player) block = player.getTargetBlockExact(6);
         else throw new IllegalArgumentException("Look at a shop spawner in game, or specify world x y z.");
         var spawner = plugin.spawners().at(block).orElseThrow(() -> new IllegalArgumentException("That block is not a shop spawner."));
-        if (set) plugin.spawners().setCount(block, Math.toIntExact(Money.count(args[2])));
-        sender.sendMessage(Text.of(spawner.mobName() + ": " + spawner.count() + " spawners, " + spawner.stored() + " stored items.", Text.GRAY));
+        if (setCount) plugin.spawners().setCount(block, Math.toIntExact(Money.count(args[2])));
+        if (setRate) plugin.spawners().setRate(block, Spawners.parseRate(args[2]));
+        if (reset) spawner.resetStats();
+
+        var cfg = plugin.getConfig();
+        String profile = cfg.getString("spawners.loot-profile", "bagel");
+        long cycleSec = cfg.getLong("spawners.seconds-per-cycle", 25);
+        int mobsPerCycle = cfg.getInt("spawners.mobs-per-cycle", 2);
+        var expected = SpawnerLoot.expectedPerHour(profile, spawner.mob(), spawner.count(), spawner.rate(), cycleSec, mobsPerCycle);
+        var baseline = SpawnerLoot.bagelBaselinePerHour(spawner.mob(), spawner.count());
+        var observed = spawner.observedPerHour(cycleSec);
+        double expTotal = expected.values().stream().mapToDouble(Double::doubleValue).sum();
+        double baseTotal = baseline.values().stream().mapToDouble(Double::doubleValue).sum();
+        double obsTotal = observed.values().stream().mapToDouble(Double::doubleValue).sum();
+
+        sender.sendMessage(Text.of(spawner.mobName() + ": " + spawner.count() + " spawners @ " + Spawners.formatRate(spawner.rate())
+            + ", " + spawner.stored() + " stored items.", Text.GRAY));
+        sender.sendMessage(Text.of("Expected: " + String.format(Locale.US, "%.1f", expTotal) + "/hr"
+            + (baseline.isEmpty() ? " | Bagel 1x: unmeasured" : " | Bagel 1x: " + String.format(Locale.US, "%.1f", baseTotal) + "/hr")
+            + (spawner.activeCycles() > 0 ? " | Observed: " + String.format(Locale.US, "%.1f", obsTotal) + "/hr (" + spawner.activeCycles() + " cycles)" : ""), Text.GRAY));
+    }
+
+    private void benchSpawners(CommandSender sender, String[] args) {
+        if (args.length < 3) throw new IllegalArgumentException("Usage: /smp spawners bench (mob) [stack=1] [hours=1] [rate=1x]");
+        EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
+        if (mob == null) throw new IllegalArgumentException("There is no mob called " + args[2] + ".");
+        int stack = args.length > 3 ? Math.toIntExact(Money.count(args[3])) : 1;
+        double hours = args.length > 4 ? Double.parseDouble(args[4]) : 1.0;
+        double rate = args.length > 5 ? Spawners.parseRate(args[5]) : 1.0;
+        var cfg = plugin.getConfig();
+        var res = SpawnerLoot.benchmark(
+            cfg.getString("spawners.loot-profile", "bagel"),
+            mob, stack, hours, rate,
+            cfg.getLong("spawners.seconds-per-cycle", 25),
+            cfg.getInt("spawners.mobs-per-cycle", 2),
+            ThreadLocalRandom.current()
+        );
+        if (sender instanceof Player player && plugin.useDialogs()) {
+            AdminDialogs.openBenchmarkResult(player, res);
+            return;
+        }
+        sender.sendMessage(Text.of("Benchmark " + res.stack() + "x " + Text.titleCase(mob.getKey().getKey()) + " @ "
+            + Spawners.formatRate(res.rate()) + " (" + String.format(Locale.US, "%.2f", res.hours()) + "h, " + res.cycles() + " cycles):", Text.accent()));
+        for (var d : res.drops()) {
+            String base = d.bagelBaselinePerHour() > 0
+                ? String.format(Locale.US, " | Bagel 1x: %.1f/hr (%.2fx)", d.bagelBaselinePerHour(), d.simulatedPerHour() / d.bagelBaselinePerHour())
+                : " | Bagel 1x: unmeasured";
+            sender.sendMessage(Text.of("  " + Catalog.name(new ItemStack(d.item())) + ": sim " + String.format(Locale.US, "%.1f/hr", d.simulatedPerHour())
+                + " (exp " + String.format(Locale.US, "%.1f/hr", d.expectedPerHour()) + ")" + base, Text.GRAY));
+        }
+    }
+
+    private void setSpawnerDropRate(CommandSender sender, String[] args) {
+        if (args.length != 5) throw new IllegalArgumentException("Usage: /smp spawners setrate (mob) (item) (perHour)");
+        EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
+        if (mob == null) throw new IllegalArgumentException("There is no mob called " + args[2] + ".");
+        Material item = Material.matchMaterial(args[3]);
+        if (item == null || !item.isItem()) throw new IllegalArgumentException("There is no item called " + args[3] + ".");
+        double perHour = Double.parseDouble(args[4]);
+        if (!Double.isFinite(perHour) || perHour < 0) throw new IllegalArgumentException("Rate must be 0 or greater.");
+        File file = new File(plugin.getDataFolder(), "spawners.yml");
+        YamlConfiguration yaml = new YamlConfiguration();
+        try {
+            if (file.exists()) yaml.load(file);
+            String path = "mobs." + mob.getKey().getKey() + ".drops." + item.getKey().getKey();
+            yaml.set(path, perHour == 0 ? null : perHour);
+            yaml.save(file);
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Cannot save spawners.yml: " + e.getMessage(), e);
+        }
+        plugin.reload();
+        sender.sendMessage(Text.of("Set " + Text.titleCase(mob.getKey().getKey()) + " " + Catalog.name(new ItemStack(item))
+            + " rate to " + perHour + "/spawner/hr.", Text.MONEY));
     }
 
     private void manage(CommandSender sender, String[] args) {
         String sub = args[0].toLowerCase(Locale.ROOT);
         if (sub.equals("player")) {
-            if (!(sender instanceof Player player) || args.length < 2) throw new IllegalArgumentException("Usage in game: /smp player (player)");
-            new PlayerAdminMenu(player, target(args[1])).open(player);
+            if (!(sender instanceof Player player)) throw new IllegalArgumentException("Usage in game: /smp player [player]");
+            if (args.length < 2) {
+                if (plugin.useDialogs()) AdminDialogs.openPlayerPicker(player);
+                else throw new IllegalArgumentException("Usage in game: /smp player (player)");
+                return;
+            }
+            if (plugin.useDialogs()) AdminDialogs.openPlayer(player, target(args[1]));
+            else new PlayerAdminMenu(player, target(args[1])).open(player);
         } else if (sub.equals("settings")) {
             if (args.length != 4) throw new IllegalArgumentException("Usage: /smp settings (player) (setting) on|off");
             var account = target(args[1]);
@@ -318,15 +439,16 @@ public final class AdminCommand implements TabExecutor {
         }
     }
 
-    /** Gives shop spawners, which make loot instead of mobs, like the Shard Shop's. */
+    /** Gives shop spawners, which make loot instead of mobs, like the Shard Shop's. Optional 4th arg sets a custom rate multiplier (e.g. 10x). */
     private void spawner(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage(Text.error("Usage: /smp spawner (player) (mob) [amount]"));
+            sender.sendMessage(Text.error("Usage: /smp spawner (player) (mob) [amount] [rate]"));
             return;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
         EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
         long amount = args.length > 3 ? Money.count(args[3]) : 1; // "1k" works
+        double rate = args.length > 4 ? Spawners.parseRate(args[4]) : 1.0;
         if (target == null) {
             sender.sendMessage(Text.error("This user is offline or does not exist."));
         } else if (mob == null || !mob.isAlive() || !mob.isSpawnable()) {
@@ -335,10 +457,11 @@ public final class AdminCommand implements TabExecutor {
             sender.sendMessage(Text.error("That number is invalid."));
         } else {
             // Only what fits in their inventory, rather than thousands of items on the ground
-            ItemStack item = plugin.shop().spawner(mob);
+            ItemStack item = plugin.shop().spawner(mob, rate);
             long given = Math.min(amount, Items.room(target, item));
             for (long left = given; left > 0; left -= item.getMaxStackSize()) target.getInventory().addItem(item.asQuantity((int) Math.min(left, item.getMaxStackSize())));
-            sender.sendMessage(Text.of("Gave ", Text.GRAY, target.getName(), Text.NAME, " " + given + " ", Text.GRAY).append(item.effectiveName()).append(Text.of(".", Text.GRAY)));
+            String rateSuffix = Math.abs(rate - 1.0) >= 1e-6 ? " @ " + Spawners.formatRate(rate) : "";
+            sender.sendMessage(Text.of("Gave ", Text.GRAY, target.getName(), Text.NAME, " " + given + " ", Text.GRAY).append(item.effectiveName()).append(Text.of(rateSuffix + ".", Text.GRAY)));
             if (given < amount) sender.sendMessage(Text.error((amount - given) + " didn't fit in their inventory."));
         }
     }
@@ -369,6 +492,83 @@ public final class AdminCommand implements TabExecutor {
         sender.sendMessage(Text.of(target.get().name(), Text.NAME, " now has ", Text.GRAY, Shards.format(shards.balance(uuid)), Text.SHARDS, ".", Text.GRAY));
     }
 
+    private void amethyst(CommandSender sender, String[] args) {
+        if (args.length < 2 && sender instanceof Player player && plugin.useDialogs()) {
+            AdminDialogs.openAmethyst(player, player.getName());
+            return;
+        }
+        if (args.length < 3) throw new IllegalArgumentException("Usage: /smp amethyst (player) (item) [amount=1] [hours]");
+        Player target = Bukkit.getPlayerExact(args[1]);
+        if (target == null) throw new IllegalArgumentException("This user is offline or does not exist.");
+        AmethystItems.Type type = AmethystItems.Type.parse(args[2])
+            .orElseThrow(() -> new IllegalArgumentException("Unknown Amethyst item. Options: tree_chopper, sell_wand, drill, shovel, elytra, shard_booster, gift_box"));
+        int amount = args.length > 3 ? Math.toIntExact(Money.count(args[3])) : 1;
+        if (amount < 1 || amount > 64) throw new IllegalArgumentException("Use an amount from 1 to 64.");
+        long hours = args.length > 4 ? Money.count(args[4]) : plugin.getConfig().getLong("amethyst.self-destruct-hours", 72);
+        if (hours < 0) throw new IllegalArgumentException("Hours must be 0 or greater.");
+        for (int i = 0; i < amount; i++) Items.give(target, AmethystItems.create(type, hours));
+        sender.sendMessage(Text.of("Gave ", Text.GRAY, target.getName(), Text.NAME, " " + amount + "x ", Text.GRAY, type.label, AmethystItems.COLOR, ".", Text.GRAY));
+    }
+
+    private void keys(CommandSender sender, String[] args) {
+        if (args.length < 2 && sender instanceof Player player && plugin.useDialogs()) {
+            AdminDialogs.openCrates(player);
+            return;
+        }
+        if (args.length < 5) throw new IllegalArgumentException("Usage: /smp keys give|take|set (player) (common|prime|gold|amethyst) (amount)");
+        String action = args[1].toLowerCase(Locale.ROOT);
+        if (!List.of("give", "take", "set").contains(action)) throw new IllegalArgumentException("Use give, take or set.");
+        Accounts.Account account = target(args[2]);
+        CrateType crate = CrateType.parse(args[3]).orElseThrow(() -> new IllegalArgumentException("Use common, prime, gold or amethyst."));
+        long amount = Money.count(args[4]);
+        if (amount < 0) throw new IllegalArgumentException("That number is invalid.");
+        var crates = plugin.crates();
+        switch (action) {
+            case "give" -> crates.addKeys(account.uuid(), crate, amount);
+            case "take" -> {
+                long cur = crates.keys(account.uuid(), crate);
+                crates.setKeys(account.uuid(), crate, Math.max(0, cur - amount));
+            }
+            default -> crates.setKeys(account.uuid(), crate, amount);
+        }
+        sender.sendMessage(Text.of(account.name(), Text.NAME, " now has ", Text.GRAY,
+            crates.keys(account.uuid(), crate) + " " + crate.keyName() + "s", crate.color, ".", Text.GRAY));
+    }
+
+    private void crates(CommandSender sender, String[] args) {
+        if (args.length < 2 && sender instanceof Player player && plugin.useDialogs()) {
+            AdminDialogs.openCrates(player);
+            return;
+        }
+        String action = args.length > 1 ? args[1].toLowerCase(Locale.ROOT) : "";
+        switch (action) {
+            case "set" -> {
+                if (!(sender instanceof Player player) || args.length < 3) throw new IllegalArgumentException("Usage in game: /smp crates set (common|prime|gold|amethyst)");
+                CrateType crate = CrateType.parse(args[2]).orElseThrow(() -> new IllegalArgumentException("Use common, prime, gold or amethyst."));
+                var block = player.getTargetBlockExact(6);
+                if (block == null || block.getType().isAir()) throw new IllegalArgumentException("Look at a chest or block within 6 blocks.");
+                plugin.crates().setBlock(block, crate);
+                sender.sendMessage(Text.of("Bound block to ", Text.GRAY, crate.crateName(), crate.color, ".", Text.GRAY));
+            }
+            case "remove" -> {
+                if (!(sender instanceof Player player)) throw new IllegalArgumentException("Run /smp crates remove in game.");
+                var block = player.getTargetBlockExact(6);
+                if (block == null || !plugin.crates().removeBlock(block)) throw new IllegalArgumentException("That block is not a crate.");
+                sender.sendMessage(Text.of("Removed crate binding from that block.", Text.GRAY));
+            }
+            case "setwarp" -> {
+                if (!(sender instanceof Player player)) throw new IllegalArgumentException("Run /smp crates setwarp in game.");
+                plugin.crates().setWarp(player.getLocation());
+                sender.sendMessage(Text.of("Set /crates warp to your current location.", Text.MONEY));
+            }
+            case "keyall" -> {
+                int count = plugin.crates().triggerKeyAll();
+                sender.sendMessage(Text.of("Triggered Key-All for " + count + " online player(s).", Text.MONEY));
+            }
+            default -> throw new IllegalArgumentException("Usage: /smp crates set|remove|setwarp|keyall");
+        }
+    }
+
     private static List<String> categoryNames() {
         List<String> names = new ArrayList<>();
         for (SellCategory category : SellCategory.values()) names.add(category.shortName());
@@ -388,7 +588,10 @@ public final class AdminCommand implements TabExecutor {
                 case "home" -> List.of("list", "delete");
                 case "team" -> List.of("list", "info", "kick", "transfer", "disband", "delhome");
                 case "auction", "order" -> List.of("list", "close");
-                case "spawners" -> List.of("info", "count");
+                case "spawners" -> List.of("info", "count", "rate", "reset", "bench", "setrate");
+                case "amethyst" -> null;
+                case "keys" -> List.of("give", "take", "set");
+                case "crates" -> List.of("set", "remove", "setwarp", "keyall");
                 case "setworth" -> {
                     List<String> items = new ArrayList<>(List.of("hand"));
                     plugin.catalog().entries().forEach(e -> items.add(e.key()));
@@ -406,8 +609,19 @@ public final class AdminCommand implements TabExecutor {
                 : sub.equals("home") ? plugin.accounts().names()
                 : sub.equals("plus") || sub.equals("shards") ? plugin.accounts().names()
                 : sub.equals("spawner") ? Registry.ENTITY_TYPE.stream().filter(t -> t.isAlive() && t.isSpawnable()).map(t -> t.getKey().getKey()).toList()
+                : sub.equals("spawners") && args.length == 3 && (args[1].equalsIgnoreCase("bench") || args[1].equalsIgnoreCase("setrate"))
+                    ? SpawnerLoot.knownMobs().stream().map(t -> t.getKey().getKey()).toList()
+                : sub.equals("amethyst") ? java.util.Arrays.stream(AmethystItems.Type.values()).map(t -> t.id).toList()
+                : sub.equals("keys") ? plugin.accounts().names()
+                : sub.equals("crates") && args[1].equalsIgnoreCase("set") ? List.of("common", "prime", "gold", "amethyst")
                 : List.of();
-            case 4 -> sub.equals("setworth") ? categoryNames() : sub.equals("settings") ? List.of("on", "off") : sub.equals("team") ? plugin.accounts().names() : List.of();
+            case 4 -> sub.equals("setworth") ? categoryNames() : sub.equals("settings") ? List.of("on", "off") : sub.equals("team") ? plugin.accounts().names()
+                : sub.equals("spawner") ? List.of("1", "16", "64")
+                : sub.equals("keys") ? List.of("common", "prime", "gold", "amethyst")
+                : List.of();
+            case 5 -> sub.equals("spawner") ? List.of("1x", "5x", "10x", "50x", "100x")
+                : sub.equals("keys") ? List.of("1", "5", "10", "64")
+                : List.of();
             default -> List.of();
         };
         if (options == null) return null;

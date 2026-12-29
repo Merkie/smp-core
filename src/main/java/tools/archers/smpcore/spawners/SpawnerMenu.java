@@ -66,9 +66,10 @@ public final class SpawnerMenu extends Menu {
         button(50, Icon.of(Material.DROPPER).name("Drop Page").lore("Click to drop this page's items").build(), e -> dropPage());
     }
 
-    /** The mob's head: "39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ", then each item stored ("14K Bone"), then how full it is. */
+    /** The mob's head: "39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ", optional custom rate, then each item stored ("14K Bone"), then how full it is. */
     private ItemStack info() {
         Icon head = Icon.of(head(spawner.mob)).name(spawner.count + " " + Text.smallCaps(spawner.mobName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
+        if (Math.abs(spawner.rate - 1.0) >= 1e-6) head.lore(Text.of("Rate: ", Text.GRAY, Spawners.formatRate(spawner.rate), Text.accent()));
         for (Spawner.Entry entry : spawner.loot) head.lore(Text.of(Money.number(entry.amount), Text.accent(), " " + Catalog.name(entry.item), Text.WHITE));
         long capacity = spawner.capacity(SMPCore.get().getConfig().getLong("spawners.capacity-per-spawner", 2304));
         long percent = Math.round(spawner.stored() * 100.0 / Math.max(1, capacity));

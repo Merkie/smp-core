@@ -216,7 +216,8 @@ public final class SellService {
         (sellable(item) ? sold : kept).add(item);
     }
 
-    private boolean sellable(ItemStack item) {
+    public boolean sellable(ItemStack item) {
+        if (tools.archers.smpcore.amethyst.AmethystItems.isAmethyst(item)) return false;
         if (item.getItemMeta() instanceof BundleMeta bundle && bundle.hasItems()) return false;
         if (item.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox box && !box.getInventory().isEmpty()) return false;
         return catalog.price(item) > 0;

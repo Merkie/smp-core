@@ -66,8 +66,11 @@ public final class Database implements AutoCloseable {
         """
         CREATE TABLE IF NOT EXISTS spawners (
           world TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, mob TEXT NOT NULL,
-          count INTEGER NOT NULL, loot BLOB NOT NULL, PRIMARY KEY (world, x, y, z)
+          count INTEGER NOT NULL, loot BLOB NOT NULL, rate REAL NOT NULL DEFAULT 1.0, PRIMARY KEY (world, x, y, z)
         )""",
+        "CREATE TABLE IF NOT EXISTS shard_boosters (uuid TEXT PRIMARY KEY, expires INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS crate_keys (uuid TEXT NOT NULL, crate TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY (uuid, crate))",
+        "CREATE TABLE IF NOT EXISTS crate_blocks (world TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, crate TEXT NOT NULL, PRIMARY KEY (world, x, y, z))",
     };
 
     private final Connection connection;
@@ -79,7 +82,18 @@ public final class Database implements AutoCloseable {
             statement.execute("PRAGMA synchronous = NORMAL");
             statement.execute("PRAGMA foreign_keys = ON");
             for (String sql : SCHEMA) statement.execute(sql);
+            migrate(statement);
         }
+    }
+
+    private static void migrate(Statement statement) throws SQLException {
+        boolean hasRate = false;
+        try (ResultSet cols = statement.executeQuery("PRAGMA table_info(spawners)")) {
+            while (cols.next()) {
+                if ("rate".equalsIgnoreCase(cols.getString("name"))) { hasRate = true; break; }
+            }
+        }
+        if (!hasRate) statement.execute("ALTER TABLE spawners ADD COLUMN rate REAL NOT NULL DEFAULT 1.0");
     }
 
     @FunctionalInterface

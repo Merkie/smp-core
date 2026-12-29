@@ -29,6 +29,7 @@ public final class ConfigOptions {
         text("server.theme", "Theme Color", "Server", ConfigOptions::color),
         text("server.second", "Second Color", "Server", ConfigOptions::color),
         text("server.region", "Region", "Server"),
+        bool("ui.dialogs", "Native Dialog UI", "Server"),
         bool("sidebar.enabled", "Sidebar", "Server"),
         text("sidebar.footer", "Sidebar Text", "Server"),
         money("starting-balance", "Starting Balance", "Economy", 0),
@@ -73,7 +74,33 @@ public final class ConfigOptions {
             if (!List.of("bagel", "donut", "vanilla").contains(profile)) throw invalid("Use bagel, donut or vanilla.");
             return profile;
         }),
-        count("hoppers.items-per-transfer", "Hopper Speed", "Hoppers", 1, Integer.MAX_VALUE)
+        bool("spawners.require-silk-touch", "Require Silk Touch", "Spawners"),
+        bool("spawners.sneak-mines-stack", "Sneak Mines Whole Stack", "Spawners"),
+        count("hoppers.items-per-transfer", "Hopper Speed", "Hoppers", 1, Integer.MAX_VALUE),
+        count("amethyst.self-destruct-hours", "Amethyst Self Destruct (hours)", "Amethyst", 0, 8760),
+        count("amethyst.shard-booster-hours", "Shard Booster Duration (hours)", "Amethyst", 1, 720),
+        count("amethyst.shard-booster-multiplier", "Shard Booster Multiplier", "Amethyst", 1, 100),
+        text("amethyst.sound", "Amethyst Tool Sound", "Amethyst", typed -> {
+            String id = typed.toLowerCase(java.util.Locale.ROOT);
+            if (!List.of("block_amethyst_block_resonate", "block_amethyst_block_break", "block_amethyst_block_chime",
+                "block_amethyst_block_hit", "block_amethyst_cluster_place", "none").contains(id)) {
+                throw invalid("Use block_amethyst_block_resonate, block_amethyst_block_break, block_amethyst_block_chime, block_amethyst_block_hit, block_amethyst_cluster_place or none.");
+            }
+            return id;
+        }),
+        count("crates.keyall-interval-minutes", "Key-All Interval (minutes)", "Crates", 0, 1440),
+        text("crates.keyall-crate", "Key-All Crate Type", "Crates", typed -> {
+            String id = typed.toLowerCase(java.util.Locale.ROOT);
+            if (!List.of("common", "prime", "gold", "amethyst").contains(id)) throw invalid("Use common, prime, gold or amethyst.");
+            return id;
+        }),
+        count("crates.keyall-amount", "Key-All Amount", "Crates", 1, 100),
+        text("crates.warp-world", "Crates Warp World", "Crates"),
+        decimal("crates.warp-x", "Crates Warp X", "Crates", -30_000_000, 30_000_000),
+        decimal("crates.warp-y", "Crates Warp Y", "Crates", -30_000_000, 30_000_000),
+        decimal("crates.warp-z", "Crates Warp Z", "Crates", -30_000_000, 30_000_000),
+        decimal("crates.warp-yaw", "Crates Warp Yaw", "Crates", -360, 360),
+        decimal("crates.warp-pitch", "Crates Warp Pitch", "Crates", -90, 90)
     );
 
     private ConfigOptions() {}

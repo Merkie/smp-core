@@ -68,12 +68,11 @@ categories:
     slot: 15
     currency: shards
     items:
-      # BagelSMP also sells crate keys here (slots 2-6). With a crate plugin, sell them by running
-      # its command; {player} and {amount} are filled in. For example:
-      # - {slot: 2, item: tripwire_hook, name: Common Key, color: "#3CA720", price: 300, commands: ["crates key give {player} common {amount}"]}
-      # - {slot: 3, item: tripwire_hook, name: Prime Key, color: "#2386D3", price: 2250, commands: [...]}
-      # - {slot: 4, item: tripwire_hook, name: Gold Key, color: "#E3B900", price: 2250, commands: [...]}
-      # - {slot: 5, item: tripwire_hook, name: Amethyst Key, color: "#6E3AAD", price: 6000, commands: [...]}
+      # Crate keys stored as player key balances (matching BagelSMP's Shard Shop).
+      - {slot: 2, item: tripwire_hook, name: Common Key, color: "#3CA720", price: 300, commands: ["smp keys give {player} common {amount}"]}
+      - {slot: 3, item: tripwire_hook, name: Prime Key, color: "#2386D3", price: 2250, commands: ["smp keys give {player} prime {amount}"]}
+      - {slot: 4, item: tripwire_hook, name: Gold Key, color: "#E3B900", price: 1750, commands: ["smp keys give {player} gold {amount}"]}
+      - {slot: 5, item: tripwire_hook, name: Amethyst Key, color: "#6E3AAD", price: 6000, commands: ["smp keys give {player} amethyst {amount}"]}
       - {spawner: pig, price: 750, color: "#FFDD00"}
       - {spawner: cow, price: 1050, color: "#C8A165"}
       - {spawner: zombie, price: 1200, color: "#4C9656"}

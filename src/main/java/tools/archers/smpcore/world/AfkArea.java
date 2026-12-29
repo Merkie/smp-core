@@ -68,7 +68,10 @@ public final class AfkArea {
         if (spot == null || perMinute <= 0) return;
         double radius = SMPCore.get().getConfig().getDouble("afk.radius", 25);
         for (Player player : spot.getWorld().getPlayers()) {
-            if (player.getLocation().distanceSquared(spot) <= radius * radius) SMPCore.get().shards().add(player.getUniqueId(), perMinute);
+            if (player.getLocation().distanceSquared(spot) <= radius * radius) {
+                long mult = SMPCore.get().shardBoosters().multiplier(player.getUniqueId());
+                SMPCore.get().shards().add(player.getUniqueId(), Math.multiplyExact(perMinute, mult));
+            }
         }
     }
 

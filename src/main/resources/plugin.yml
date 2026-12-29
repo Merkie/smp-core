@@ -95,6 +95,13 @@ commands:
   sethome:
     description: Get a bed to place as a home
     usage: /sethome [number]
+  crates:
+    description: Warp to crates or open the choice crates menu
+    usage: /crates [menu|common|prime|gold|amethyst]
+    aliases: [crate]
+  keys:
+    description: Check your crate key balances
+    usage: /keys [player]
   smp:
     description: Server setup and admin tools
     usage: /smp setup|config|player|settings|progress|home|team|auction|order|setworth|plus|shards|spawner|spawners|reload

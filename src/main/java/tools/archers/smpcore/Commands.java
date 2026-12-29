@@ -23,6 +23,8 @@ import tools.archers.smpcore.auction.YourListingsMenu;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.catalog.Group;
 import tools.archers.smpcore.catalog.SellCategory;
+import tools.archers.smpcore.crates.CrateMenu;
+import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.homes.Homes;
@@ -69,6 +71,7 @@ public final class Commands implements TabExecutor {
                 case "pay" -> pay(sender, args);
                 case "eco" -> eco(sender, args);
                 case "shards" -> shards(sender, args);
+                case "keys" -> keys(sender, args);
                 case "msg" -> message(sender, args);
                 case "reply" -> reply(sender, args);
                 default -> {
@@ -129,6 +132,7 @@ public final class Commands implements TabExecutor {
                     () -> player.sendMessage(Text.error("Usage: /rtp [overworld|nether|end]")));
             }
             case "afk" -> plugin.afk().go(player);
+            case "crates" -> crates(player, args);
             case "tpa", "tpahere" -> {
                 if (args.length == 0) player.sendMessage(Text.error("Usage: /" + name + " (player)"));
                 else plugin.requests().request(player, args[0], name.equals("tpahere"));
@@ -167,6 +171,53 @@ public final class Commands implements TabExecutor {
             }
             default -> player.sendMessage(Text.error("Unknown command."));
         }
+    }
+
+    private void crates(Player player, String[] args) {
+        if (args.length > 0 && args[0].equalsIgnoreCase("menu")) {
+            new CrateMenu.HubMenu(player).open(player);
+            return;
+        }
+        if (args.length > 0) {
+            CrateType.parse(args[0]).ifPresentOrElse(
+                crate -> new CrateMenu.ChooseMenu(player, crate, null).open(player),
+                () -> player.sendMessage(Text.error("Usage: /crates [menu|common|prime|gold|amethyst]")));
+            return;
+        }
+        var warp = plugin.crates().warpSpot();
+        if (warp.isPresent()) {
+            tools.archers.smpcore.teleport.Teleports.countdown(player, () -> player.teleportAsync(warp.get()).thenAccept(ok -> {
+                if (ok) player.sendMessage(Text.of("You were warped to ", Text.GRAY, Text.smallCaps("Crates"), Text.accent(), ".", Text.GRAY));
+            }));
+        } else {
+            new CrateMenu.HubMenu(player).open(player);
+        }
+    }
+
+    private void keys(CommandSender sender, String[] args) {
+        Accounts.Account target;
+        if (args.length == 0) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage(Text.error("Usage: /keys (player)"));
+                return;
+            }
+            target = plugin.accounts().find(player.getName()).orElse(null);
+        } else {
+            target = plugin.accounts().find(args[0]).orElse(null);
+        }
+        if (target == null) {
+            sender.sendMessage(Text.error("This user does not exist."));
+            return;
+        }
+        var map = plugin.crates().allKeys(target.uuid());
+        Component line = Text.of(target.name() + "'s keys: ", Text.GRAY);
+        CrateType[] types = CrateType.values();
+        for (int i = 0; i < types.length; i++) {
+            CrateType c = types[i];
+            if (i > 0) line = line.append(Text.of(" | ", Text.GRAY));
+            line = line.append(Text.of(c.label + " ", c.color, String.valueOf(map.get(c)), Text.WHITE));
+        }
+        sender.sendMessage(line);
     }
 
     private void worth(Player player, String query) {
@@ -428,7 +479,8 @@ public final class Commands implements TabExecutor {
                 };
             }
             case "eco" -> args.length == 1 ? List.of("give", "take", "set") : args.length == 2 ? null : List.of();
-            case "pay", "balance", "shards", "tpa", "tpahere" -> args.length == 1 ? null : List.of();
+            case "pay", "balance", "shards", "keys", "tpa", "tpahere" -> args.length == 1 ? null : List.of();
+            case "crates" -> args.length == 1 ? List.of("menu", "common", "prime", "gold", "amethyst") : List.of();
             case "tpaccept", "tpadeny" -> args.length == 1 && sender instanceof Player p ? plugin.requests().requesters(p) : List.of();
             case "tpacancel" -> args.length == 1 && sender instanceof Player p ? plugin.requests().asked(p) : List.of();
             case "home" -> args.length == 1 && sender instanceof Player p

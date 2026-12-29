@@ -27,9 +27,15 @@ public final class NewOrderMenu extends Menu {
         super(3, Text.smallCaps("Orders") + " -> " + Text.smallCaps("New Order"));
         Orders orders = SMPCore.get().orders();
         button(10, Buttons.cancel().lore("Click to return").build(), e -> back.accept(player));
-        button(12, Icon.of(draft.item().icon()).name("Item").lore(Text.of("(" + draft.item().name() + ")", Text.GRAY)).build(),
-            e -> new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null), back).open(player));
+        button(12, Icon.of(draft.item().icon()).name("Item").lore(Text.of("(" + draft.item().name() + ")", Text.GRAY)).build(), e -> {
+            if (SMPCore.get().useDialogs()) OrderDialogs.openChooseItem(player, draft, "", 0, back);
+            else new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null), back).open(player);
+        });
         button(13, Icon.of(Material.CHEST).name("Amount").lore("Click to type number of items").lore(Text.of("(" + draft.amount() + ")", Text.GRAY)).build(), e -> {
+            if (SMPCore.get().useDialogs()) {
+                OrderDialogs.openNewOrder(player, draft, back);
+                return;
+            }
             SMPCore.get().prompt().ask(player, "Amount", text -> {
                 long amount = Money.count(text); // "1.5k" works
                 if (amount < 1 || amount > Integer.MAX_VALUE) {
@@ -41,6 +47,10 @@ public final class NewOrderMenu extends Menu {
             }, () -> new NewOrderMenu(player, draft, back).open(player));
         });
         button(14, Icon.of(Material.EMERALD).name("Price").lore("Click to type the price per item").lore(Text.of("(" + Money.brief(draft.price()) + ")", Text.GRAY)).build(), e -> {
+            if (SMPCore.get().useDialogs()) {
+                OrderDialogs.openNewOrder(player, draft, back);
+                return;
+            }
             SMPCore.get().prompt().ask(player, "Price", text -> {
                 long price = Money.parse(text);
                 if (price <= 0) {

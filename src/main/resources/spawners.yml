@@ -1,0 +1,54 @@
+# Shop spawner drop rates per spawner per hour at 1.0x rate (with default 25s cycle, 2 mobs/cycle).
+# Used when spawners.loot-profile is "bagel". Edit values and run /smp reload, or edit in /smp spawners.
+#
+# Measured on BagelSMP (2026-10-15) from 5-minute captures of real stacks:
+#   blaze: 513 rods / 57 spawners = 108.0/hr
+#   pig: 9 porkchops / 1 spawner = 108.0/hr
+#   cow: 98 leather + 325 beef / 47 spawners = 25.0213 + 82.9787/hr
+#   skeleton: 188 bones + 172 arrows / 40 spawners = 56.4 + 51.6/hr
+#   iron_golem: 67 iron + 32 poppies / 11 spawners = 73.0909 + 34.9091/hr
+#   creeper: 54 gunpowder / 6 spawners = 108.0/hr
+#
+# Zombie, spider, and zombified_piglin were not measured on BagelSMP; adjust as needed.
+mobs:
+  blaze:
+    measured: true
+    drops:
+      blaze_rod: 108.0
+  pig:
+    measured: true
+    drops:
+      porkchop: 108.0
+  cow:
+    measured: true
+    drops:
+      leather: 25.0212766
+      beef: 82.9787234
+  skeleton:
+    measured: true
+    drops:
+      bone: 56.4
+      arrow: 51.6
+  iron_golem:
+    measured: true
+    drops:
+      iron_ingot: 73.0909091
+      poppy: 34.9090909
+  creeper:
+    measured: true
+    drops:
+      gunpowder: 108.0
+  zombie:
+    measured: false
+    drops:
+      rotten_flesh: 108.0
+  spider:
+    measured: false
+    drops:
+      string: 72.0
+      spider_eye: 36.0
+  zombified_piglin:
+    measured: false
+    drops:
+      gold_nugget: 72.0
+      rotten_flesh: 36.0

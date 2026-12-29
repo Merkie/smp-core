@@ -7,9 +7,13 @@ import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.EntityType;
@@ -18,9 +22,9 @@ import tools.archers.smpcore.Text;
 import tools.archers.smpcore.sell.SellService;
 
 /**
- * A spawner bought from the shop: count spawners of one mob stacked in one block, and the drops
- * they've made, kept in the order they first appeared. Each kind of item is one entry, however
- * many stacks it fills.
+ * A spawner bought from the shop: count spawners of one mob stacked in one block, an optional
+ * per-spawner rate multiplier (1.0 default), and the drops they've made, kept in the order they
+ * first appeared. Each kind of item is one entry, however many stacks it fills.
  */
 public final class Spawner {
     /** One kind of item (item has an amount of 1) and how many are stored. */
@@ -38,15 +42,22 @@ public final class Spawner {
     final int x, y, z;
     final EntityType mob;
     int count;
+    double rate;
     final List<Entry> loot;
 
-    Spawner(String world, int x, int y, int z, EntityType mob, int count, List<Entry> loot) {
+    // Live in-memory production tracking (for comparing observed items/hr against expected/BagelSMP rates)
+    private long sessionStartMs;
+    private long activeCycles;
+    private final Map<Material, Long> sessionProduced = new LinkedHashMap<>();
+
+    Spawner(String world, int x, int y, int z, EntityType mob, int count, double rate, List<Entry> loot) {
         this.world = world;
         this.x = x;
         this.y = y;
         this.z = z;
         this.mob = mob;
         this.count = count;
+        this.rate = Spawners.cleanRate(rate);
         this.loot = loot;
     }
 
@@ -68,6 +79,12 @@ public final class Spawner {
         return w == null ? null : new Location(w, x + 0.5, y + 0.5, z + 0.5);
     }
 
+    public String worldName() { return world; }
+    public int x() { return x; }
+    public int y() { return y; }
+    public int z() { return z; }
+    public EntityType mob() { return mob; }
+
     /** "Skeleton", "Zombified Piglin". */
     public String mobName() {
         return Text.titleCase(mob.getKey().getKey());
@@ -81,14 +98,58 @@ public final class Spawner {
 
     public int count() { return count; }
 
-    long capacity(long perSpawner) {
+    public double rate() { return rate; }
+
+    /** Records an active cycle starting so live elapsed time tracks actual production. */
+    void markActiveCycle() {
+        if (sessionStartMs == 0) sessionStartMs = System.currentTimeMillis();
+        activeCycles++;
+    }
+
+    void recordProduced(Material material, long amount) {
+        if (amount <= 0) return;
+        if (sessionStartMs == 0) sessionStartMs = System.currentTimeMillis();
+        sessionProduced.merge(material, amount, Long::sum);
+    }
+
+    public void resetStats() {
+        sessionStartMs = 0;
+        activeCycles = 0;
+        sessionProduced.clear();
+    }
+
+    public long activeCycles() { return activeCycles; }
+
+    public double sessionElapsedSeconds() {
+        return sessionStartMs == 0 ? 0.0 : Math.max(0.0, (System.currentTimeMillis() - sessionStartMs) / 1000.0);
+    }
+
+    public Map<Material, Long> sessionProduced() {
+        return Collections.unmodifiableMap(sessionProduced);
+    }
+
+    /** Observed items/hr based on active cycles and configured cycle interval (stable even for short tests). */
+    public Map<Material, Double> observedPerHour(long secondsPerCycle) {
+        Map<Material, Double> out = new LinkedHashMap<>();
+        if (activeCycles <= 0 || secondsPerCycle <= 0) return out;
+        double activeHours = (activeCycles * (double) secondsPerCycle) / 3600.0;
+        for (var e : sessionProduced.entrySet()) out.put(e.getKey(), e.getValue() / activeHours);
+        return out;
+    }
+
+    public long capacity(long perSpawner) {
         return Math.multiplyExact(count, perSpawner);
     }
 
     /** Stores up to room of drop. Returns how many were stored. */
     long add(ItemStack drop, long room) {
-        long amount = Math.min(drop.getAmount(), Math.max(0, room));
-        if (amount == 0) return 0;
+        return add(drop, drop.getAmount(), room);
+    }
+
+    /** Stores up to room of `quantity` copies of `drop` (which may exceed 64). Returns how many were stored. */
+    long add(ItemStack drop, long quantity, long room) {
+        long amount = Math.min(quantity, Math.max(0, room));
+        if (amount <= 0) return 0;
         for (Entry entry : loot) {
             if (entry.item.isSimilar(drop)) {
                 entry.amount += amount;

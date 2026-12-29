@@ -18,6 +18,11 @@ public final class Money {
         return "$" + format.format(BigDecimal.valueOf(cents, 2));
     }
 
+    /** "32242.5" or "100": plain decimal dollars suitable for pre-filling input fields. */
+    public static String plainDollars(long cents) {
+        return strip(BigDecimal.valueOf(cents, 2));
+    }
+
     /** "$0.5", "$120", "$10.5K", "$999K", "$2.1B": prices, payments and lore. */
     public static String brief(long cents) {
         return (cents < 0 ? "-$" : "$") + number(BigDecimal.valueOf(cents, 2).abs());

@@ -17,7 +17,7 @@ Requires **Paper 1.21.11 or newer** and the Java version required by that Paper 
 1. Put `smp-core-<version>.jar` in `plugins/`.
 2. Optional: install [PacketEvents](https://modrinth.com/plugin/packetevents) 2.14+ for BagelSMP's `Worth: $X` line under items when you hover over them.
 3. Optional: install [Vault](https://github.com/MilkBowl/Vault). SMPCore then provides the server's economy, so shops and other plugins use the same balances. Remove any other economy plugin, such as EssentialsX Economy.
-4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml`, `shop.yml` and `data.db`.
+4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml`, `shop.yml`, `spawners.yml` and `data.db`.
 5. Join as an operator and run `/smp setup` to name the server and pick its colors.
 
 SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin provides those, the one that loads first keeps the plain command name. Use the `smpcore:` prefix to reach SMPCore's version.
@@ -45,7 +45,9 @@ Amounts and prices in commands and signs accept `1500`, `1.5k`, `10k`, `33m`, `1
 | `/msg`, `/r` | Private messages, shown as `YOU -> name: hi`. They honor the Private Messages setting. |
 | `/shop [category]` | BagelSMP's shop: End, Nether, Gear, Food and the Shard Shop. Pick an amount with the red and green panes, then Confirm. |
 | `/rtp [overworld\|nether\|end]` (`/wild`) | Random teleport to safe ground, up to 10,000 blocks out by default. Without a dimension it opens BagelSMP's menu. |
-| `/shards [player]`, `/afk` | Shards, spent in the Shard Shop. `/afk` goes to the AFK area, where players earn one shard a minute. |
+| `/shards [player]`, `/afk` | Shards, spent in the Shard Shop. `/afk` goes to the AFK area, where players earn one shard a minute (4× with an active Amethyst Shard Booster). |
+| `/crates [menu\|common\|prime\|gold\|amethyst]` | Warps to the crates area (if set) or opens the Choice Crates menu to pick your reward with a 3D crate animation. |
+| `/keys [player]` | Shows your crate key balances (Common, Prime, Gold, Amethyst). |
 | `/tpa <player>`, `/tpahere <player>` | Teleport requests. Confirm in BagelSMP's menu, and the other player gets a clickable request. Clicking anyone's chat message sends them a `/tpa`. |
 | `/tpaccept [player]`, `/tpadeny [player]`, `/tpacancel [player]`, `/tpauto` | Answer the newest request (or that player's), cancel yours, or accept every request automatically. |
 | `/sethome [number]` | Swaps what you're holding for a Home Bed; place it to set the home there. Scrolling away cancels and gives your item back. |
@@ -62,11 +64,12 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 
 | Command | What it does |
 | --- | --- |
-| `/smp setup` | The setup menu. The first time, it asks for the server's name on a sign, then the theme color, then the second color. Type `Archer` (or `ArcherSMP`) and the server is ArcherSMP: Archer in the theme color, SMP in the second. The + rank becomes Archer+. The theme color also colors menu buttons. The menu also turns the sidebar on or off and sets its bottom line, the starting balance, the `/rtp` radius, center and cooldown, Nether and End RTP and the AFK area. It also sets the hopper speed and can reload the files. The sidebar's bottom line is typed on a sign whose first two lines join (about 30 characters), with `&` color codes (`&b`, `&l`, `&#FF8800`). |
+| `/smp` / `/smp panel` | Native Minecraft Dialog admin dashboard (`ui.dialogs: true`): Server Setup, grouped Configuration forms, Spawner Workbench, Player controls, Held Item Worth editor, and quick links to Market/Team menus. |
+| `/smp setup` | Server Setup Dialog (or classic chest menu when `ui.dialogs: false`): server name and colors, region, sidebar, starting balance, hopper speed, `/rtp` settings, AFK area, and Dialog UI toggle. |
 | `/smp setworth <item\|hand> <price> [category]` | Sets a sell price in `prices.yml` and reloads it: `/smp setworth stone 10`. `0` makes an item worth nothing. An item that wasn't sellable before goes in the blocks category unless you name one (crops, ores, mob, natural, fish, armor, enchanted, potions, blocks). |
 | `/smp plus give\|remove <player>`, `/smp plus list` | Gives or takes the + rank. It works offline and lasts until removed. |
 | `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
-| `/smp spawner <player> <mob> [amount]` | Gives shop spawners, which make loot instead of mobs. |
+| `/smp spawner <player> <mob> [amount] [rate]` | Gives shop spawners, optionally with a custom rate multiplier (e.g. `10x`, `100x`) for testing or boosted stacks. |
 | `/smp config list`, `/smp config get <key>`, `/smp config set <key> <value>` | Inspect and change every supported config option, with validation. Boolean values accept on/off or true/false; `none` clears text. Changes apply immediately, including spawner cycle timing. |
 | `/smp player <player>` | Player controls: money, shards, the locally granted + rank, settings, sell progress, homes and spawner grants. Works for known offline players too; receiving items requires being online. |
 | `/smp settings <player> <setting> on\|off` | Change a supported preference and apply its effect to an online player. The + rank is still required for + preferences. |
@@ -75,8 +78,11 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | `/smp team list\|info\|kick\|transfer\|disband\|delhome [team] [player]` | Team moderation, including offline members. Transfer leadership before kicking the leader. |
 | `/smp auction list\|close [id]` | Inspect active listings or expire one immediately. The owner can reclaim its item in Your Items. |
 | `/smp order list\|close [id]` | Inspect orders or close one. Refunds the unfilled portion and preserves delivered items for collection. |
-| `/smp spawners info\|count [amount] [world x y z]` | Inspect or change a placed shop-spawner stack. In game, omit coordinates to use the block you are looking at. Changing its count preserves stored loot. |
-| `/smp reload` | Re-reads `config.yml`, `prices.yml` and `shop.yml`. |
+| `/smp spawners [info\|count\|rate\|reset\|bench\|setrate]` | Opens the Spawner Workbench Dialog (with no args in game), inspects/edits a placed stack's count or rate multiplier, resets its live observed items/hr timer, runs a fast-forward rate benchmark vs BagelSMP's measured baseline, or edits per-mob drop rates in `spawners.yml`. |
+| `/smp amethyst [player] [item] [amount] [hours]` | Opens the Amethyst Items Dialog (no args) or gives any of the 7 Amethyst items (`tree_chopper`, `sell_wand`, `drill`, `shovel`, `elytra`, `shard_booster`, `gift_box`) with optional custom Self Destruct hours (`0` = permanent). |
+| `/smp keys give\|take\|set <player> <crate> <amount>` | Manages player crate key balances (`common`, `prime`, `gold`, `amethyst`). |
+| `/smp crates [set\|remove\|setwarp\|keyall]` | Opens the Crates & Keys Dialog (no args), binds/unbinds physical crate chests (with floating holograms), sets the `/crates` warp, or fires Key-All immediately. |
+| `/smp reload` | Re-reads `config.yml`, `prices.yml`, `shop.yml` and `spawners.yml`. |
 
 The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Market and Spawner Controls. Text and numbers use signs; multiplier thresholds are edited individually so all 20 tiers fit. Destructive team and home actions and market closures have confirmation menus. An open admin menu or pending sign cannot bypass a permission revocation.
 

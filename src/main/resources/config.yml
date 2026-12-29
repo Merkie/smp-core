@@ -11,6 +11,11 @@ server:
   # Shown where BagelSMP shows its region, with the player's ping: "NA East (41ms)". Blank shows "Ping".
   region: ""
 
+ui:
+  # Use vanilla Minecraft Dialog screens (1.21.6+) for /smp admin menus and New Order item selection.
+  # Turn off to fall back to classic chest menus and virtual signs.
+  dialogs: true
+
 starting-balance: 0
 
 sell-multiplier:
@@ -97,8 +102,36 @@ spawners:
   # vanilla: the mob's unmodified loot table; player-kill-only drops, including blaze rods, don't roll.
   # Mobs outside the classic eight types always use their vanilla loot table.
   loot-profile: bagel
+  # When true, breaking a shop spawner in survival only drops the spawner item with Silk Touch.
+  require-silk-touch: false
+  # When true, sneaking while mining a stacked shop spawner collects the whole stack at once.
+  sneak-mines-stack: true
 
 hoppers:
   # Items a hopper moves each cycle (every 8 ticks), like the faster-hoppers mod. 1 is vanilla,
   # 12 moves 30 items a second. Applies to hopper blocks pushing and pulling from containers.
   items-per-transfer: 12
+
+amethyst:
+  # Hours until timed Amethyst items (Tree Chopper, Sell Wand, Drill, Shovel, Elytra) self-destruct.
+  # 72 matches BagelSMP's 3-day countdown; 0 disables expiration.
+  self-destruct-hours: 72
+  # Hours an Amethyst Shard Booster multiplies shard production by 4x.
+  shard-booster-hours: 24
+  shard-booster-multiplier: 4
+  # Sound played when breaking with Amethyst tools (block_amethyst_block_resonate, block_amethyst_block_break,
+  # block_amethyst_block_chime, block_amethyst_block_hit, block_amethyst_cluster_place, or none).
+  sound: block_amethyst_block_resonate
+
+crates:
+  # Every N minutes online players receive keyall-amount keys for keyall-crate. 0 disables Key-All.
+  keyall-interval-minutes: 60
+  keyall-crate: common
+  keyall-amount: 1
+  # Optional /crates warp location (set in-game via /smp crates setwarp or Admin Dialog).
+  warp-world: ""
+  warp-x: 0
+  warp-y: 0
+  warp-z: 0
+  warp-yaw: 0
+  warp-pitch: 0
