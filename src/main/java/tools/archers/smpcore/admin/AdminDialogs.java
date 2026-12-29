@@ -56,7 +56,7 @@ public final class AdminDialogs {
                 (p, v) -> openConfigGroups(p)),
             Dialogs.adminButton(Text.of("Spawner Workbench", Text.accent()), Text.of("Inspect, boost rates, spawn & benchmark vs BagelSMP", Text.GRAY), 150,
                 (p, v) -> openSpawners(p)),
-            Dialogs.adminButton(Text.of("Amethyst Items", AmethystItems.COLOR), Text.of("Give Tree Chopper, Sell Wand, Drill, Shovel, Elytra, Booster, Gift Box", Text.GRAY), 150,
+            Dialogs.adminButton(Text.of("Amethyst Items", AmethystItems.COLOR), Text.of("Give Tree Chopper, Sell Wand, Drill, Shovel, Elytra, Booster, Gift Box, Buckets", Text.GRAY), 150,
                 (p, v) -> openAmethyst(p, p.getName())),
             Dialogs.adminButton(Text.of("Crates & Keys", Text.accent()), Text.of("Bind crate chests, set /crates warp, give keys, run Key-All", Text.GRAY), 150,
                 (p, v) -> openCrates(p)),
@@ -745,7 +745,7 @@ public final class AdminDialogs {
 
     // --- Helpers
 
-    /** Dialog to give any of the 7 Amethyst items with optional custom self-destruct duration. */
+    /** Dialog to give any of the 9 Amethyst items with optional custom self-destruct duration. */
     public static void openAmethyst(Player admin, String defaultPlayer) {
         long defaultHours = SMPCore.get().getConfig().getLong("amethyst.self-destruct-hours", 72);
         List<DialogInput> inputs = List.of(

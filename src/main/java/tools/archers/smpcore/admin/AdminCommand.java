@@ -501,7 +501,7 @@ public final class AdminCommand implements TabExecutor {
         Player target = Bukkit.getPlayerExact(args[1]);
         if (target == null) throw new IllegalArgumentException("This user is offline or does not exist.");
         AmethystItems.Type type = AmethystItems.Type.parse(args[2])
-            .orElseThrow(() -> new IllegalArgumentException("Unknown Amethyst item. Options: tree_chopper, sell_wand, drill, shovel, elytra, shard_booster, gift_box"));
+            .orElseThrow(() -> new IllegalArgumentException("Unknown Amethyst item. Options: tree_chopper, sell_wand, drill, shovel, elytra, shard_booster, gift_box, water_bucket, lava_bucket"));
         int amount = args.length > 3 ? Math.toIntExact(Money.count(args[3])) : 1;
         if (amount < 1 || amount > 64) throw new IllegalArgumentException("Use an amount from 1 to 64.");
         long hours = args.length > 4 ? Money.count(args[4]) : plugin.getConfig().getLong("amethyst.self-destruct-hours", 72);

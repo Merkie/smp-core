@@ -29,6 +29,10 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.inventory.FurnaceBurnEvent;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -45,8 +49,9 @@ import tools.archers.smpcore.Text;
 import tools.archers.smpcore.sell.SellService;
 
 /**
- * Runtime behavior for all seven Amethyst items: Tree Chopper, Sell Wand, 3x3 Drill & Shovel,
- * Elytra trails, Shard Booster activation, Gift Box unwrapping, and Self Destruct expiry.
+ * Runtime behavior for the Amethyst items: Tree Chopper, Sell Wand, 3x3 Drill & Shovel, Elytra
+ * trails, Shard Booster activation, Gift Box unwrapping, Water/Lava Bucket uses, and Self Destruct
+ * expiry.
  */
 public final class AmethystListener implements Listener {
     private static final int MAX_LOGS = 2048;
@@ -87,7 +92,11 @@ public final class AmethystListener implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (type == AmethystItems.Type.GIFT_BOX) {
+        if (type.bucket() && event.getAction() == Action.RIGHT_CLICK_BLOCK && event.getClickedBlock() != null
+            && Tag.CAULDRONS.isTagged(event.getClickedBlock().getType())) {
+            // A cauldron would swap the whole bucket for an empty one; pour into the world instead
+            event.setCancelled(true);
+        } else if (type == AmethystItems.Type.GIFT_BOX) {
             event.setCancelled(true);
             unwrapGiftBox(player, held, event.getHand());
         } else if (type == AmethystItems.Type.SHARD_BOOSTER) {
@@ -125,6 +134,32 @@ public final class AmethystListener implements Listener {
             case SHOVEL -> handleAreaBreak(player, tool, block, true);
             default -> {}
         }
+    }
+
+    // --- Water & Lava Buckets: each pour spends one use and keeps the bucket in hand
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onPour(PlayerBucketEmptyEvent event) {
+        ItemStack bucket = event.getPlayer().getInventory().getItem(event.getHand());
+        if (!AmethystItems.typeOf(bucket).map(AmethystItems.Type::bucket).orElse(false)) return;
+        if (event.getPlayer().getGameMode() == GameMode.CREATIVE) return;
+        event.setItemStack(AmethystItems.afterPour(bucket));
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onScoop(PlayerBucketEntityEvent event) {
+        // Catching a fish or axolotl would turn the Amethyst Water Bucket into an ordinary fish bucket
+        if (AmethystItems.isAmethyst(event.getOriginalBucket())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDispense(BlockDispenseEvent event) {
+        if (AmethystItems.typeOf(event.getItem()).map(AmethystItems.Type::bucket).orElse(false)) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFuel(FurnaceBurnEvent event) {
+        if (AmethystItems.isAmethyst(event.getFuel())) event.setCancelled(true);
     }
 
     @EventHandler

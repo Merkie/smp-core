@@ -25,9 +25,10 @@ import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 
 /**
- * BagelSMP's seven Amethyst items: Tree Chopper, Sell Wand, Drill, Shovel, Elytra, Shard Booster,
- * and Gift Box. Timed items carry a live "Self Destruct:" countdown in lore + PDC and vanish when
- * expired. None of them can be sold via /sell, but all can be traded on /ah.
+ * BagelSMP's seven Amethyst items (Tree Chopper, Sell Wand, Drill, Shovel, Elytra, Shard Booster,
+ * Gift Box) plus our Water and Lava Buckets. Timed items carry a live "Self Destruct:" countdown in
+ * lore + PDC and vanish when expired. Buckets carry a "Uses:" count instead and turn into a plain
+ * bucket after the last one. None of them can be sold via /sell, but all can be traded on /ah.
  */
 public final class AmethystItems {
     public static final TextColor COLOR = TextColor.color(0x6E3AAD);
@@ -35,6 +36,8 @@ public final class AmethystItems {
     public static final Color BUKKIT_COLOR = Color.fromRGB(0x6E, 0x3A, 0xAD);
     public static final NamespacedKey TYPE_KEY = new NamespacedKey("smpcore", "amethyst_type");
     public static final NamespacedKey EXPIRES_KEY = new NamespacedKey("smpcore", "amethyst_expires");
+    public static final NamespacedKey USES_KEY = new NamespacedKey("smpcore", "amethyst_uses");
+    public static final int BUCKET_USES = 100;
 
     public enum Type {
         TREE_CHOPPER("tree_chopper", "Amethyst Tree Chopper", Material.NETHERITE_AXE, true, List.of("Breaks Trees Instantly")),
@@ -48,7 +51,9 @@ public final class AmethystItems {
             "",
             "● 100% Chance of 1 Item",
             "● 50% Chance of 2 Items",
-            "● 25% Chance of 3 Items"));
+            "● 25% Chance of 3 Items")),
+        WATER_BUCKET("water_bucket", "Amethyst Water Bucket", Material.WATER_BUCKET, false, List.of("Places Water " + BUCKET_USES + " Times")),
+        LAVA_BUCKET("lava_bucket", "Amethyst Lava Bucket", Material.LAVA_BUCKET, false, List.of("Places Lava " + BUCKET_USES + " Times"));
 
         public final String id;
         public final String label;
@@ -62,6 +67,10 @@ public final class AmethystItems {
             this.material = material;
             this.timed = timed;
             this.description = description;
+        }
+
+        public boolean bucket() {
+            return this == WATER_BUCKET || this == LAVA_BUCKET;
         }
 
         public static Optional<Type> parse(String input) {
@@ -103,8 +112,9 @@ public final class AmethystItems {
             meta.customName(Text.of(Text.smallCaps(type.label), COLOR));
             meta.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, type.id);
             if (expires > 0) meta.getPersistentDataContainer().set(EXPIRES_KEY, PersistentDataType.LONG, expires);
+            if (type.bucket()) meta.getPersistentDataContainer().set(USES_KEY, PersistentDataType.INTEGER, BUCKET_USES);
             applyEnchantsAndStyle(type, meta);
-            meta.lore(buildLore(type, expires, staticTimerLabel, System.currentTimeMillis()));
+            meta.lore(buildLore(type, expires, staticTimerLabel, System.currentTimeMillis(), type.bucket() ? BUCKET_USES : 0));
         });
         return stack;
     }
@@ -145,10 +155,13 @@ public final class AmethystItems {
                 meta.addEnchant(Enchantment.LUCK_OF_THE_SEA, 1, true);
                 meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
             }
+            case WATER_BUCKET, LAVA_BUCKET -> {
+                meta.setEnchantmentGlintOverride(true);
+            }
         }
     }
 
-    private static List<Component> buildLore(Type type, long expires, String staticTimerLabel, long now) {
+    private static List<Component> buildLore(Type type, long expires, String staticTimerLabel, long now, int uses) {
         List<Component> lore = new ArrayList<>();
         for (String line : type.description) {
             if (line.isEmpty()) lore.add(Component.empty());
@@ -160,6 +173,10 @@ public final class AmethystItems {
             if (!lore.isEmpty()) lore.add(Component.empty());
             lore.add(Text.of("Self Destruct:", SELF_DESTRUCT_COLOR));
             lore.add(Text.of(timer, SELF_DESTRUCT_COLOR));
+        }
+        if (type.bucket()) {
+            if (!lore.isEmpty()) lore.add(Component.empty());
+            lore.add(Text.of("Uses: ", Text.GRAY, usesLabel(uses), COLOR));
         }
         return lore;
     }
@@ -191,8 +208,37 @@ public final class AmethystItems {
         if (type.isEmpty()) return false;
         long exp = expiresAt(stack);
         if (exp <= 0) return false;
-        stack.editMeta(meta -> meta.lore(buildLore(type.get(), exp, null, now)));
+        stack.editMeta(meta -> meta.lore(buildLore(type.get(), exp, null, now, 0)));
         return true;
+    }
+
+    /** Uses left on an Amethyst Bucket, or 0 if the stack isn't one. */
+    public static int usesLeft(ItemStack stack) {
+        if (stack == null || !stack.hasItemMeta()) return 0;
+        Integer value = stack.getItemMeta().getPersistentDataContainer().get(USES_KEY, PersistentDataType.INTEGER);
+        return value == null ? 0 : value;
+    }
+
+    /**
+     * The Amethyst Bucket left after one pour: the same bucket with one use fewer, or a plain empty
+     * bucket once the last use is gone.
+     */
+    public static ItemStack afterPour(ItemStack bucket) {
+        Type type = typeOf(bucket).filter(Type::bucket).orElseThrow();
+        int left = usesLeft(bucket) - 1;
+        if (left <= 0) return new ItemStack(Material.BUCKET);
+        ItemStack next = bucket.clone();
+        next.setAmount(1);
+        next.editMeta(meta -> {
+            meta.getPersistentDataContainer().set(USES_KEY, PersistentDataType.INTEGER, left);
+            meta.lore(buildLore(type, 0L, null, 0L, left));
+        });
+        return next;
+    }
+
+    /** The bucket tooltip's count: "73/100". */
+    public static String usesLabel(int uses) {
+        return Math.max(0, uses) + "/" + BUCKET_USES;
     }
 
     /** Formats remaining self-destruct time like BagelSMP: "2d 5h 1m" or "12m 30s". */

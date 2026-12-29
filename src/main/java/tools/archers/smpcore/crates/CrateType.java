@@ -96,7 +96,7 @@ public enum CrateType {
                 List<Choice> list = new ArrayList<>(types.length);
                 for (int i = 0; i < types.length; i++) {
                     AmethystItems.Type type = types[i];
-                    list.add(new Choice(10 + i, type.label, AmethystItems.preview(type), () -> AmethystItems.create(type)));
+                    list.add(new Choice(9 + i, type.label, AmethystItems.preview(type), () -> AmethystItems.create(type)));
                 }
                 yield list;
             }

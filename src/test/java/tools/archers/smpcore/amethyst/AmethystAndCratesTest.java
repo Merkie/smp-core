@@ -39,6 +39,17 @@ class AmethystAndCratesTest {
     }
 
     @Test
+    void bucketUsesLabelCountsDownFromOneHundred() {
+        assertEquals(100, AmethystItems.BUCKET_USES);
+        assertEquals("100/100", AmethystItems.usesLabel(100));
+        assertEquals("1/100", AmethystItems.usesLabel(1));
+        assertEquals("0/100", AmethystItems.usesLabel(-3));
+        assertTrue(AmethystItems.Type.parse("water_bucket").orElseThrow().bucket());
+        assertTrue(AmethystItems.Type.parse("lava-bucket").orElseThrow().bucket());
+        assertFalse(AmethystItems.Type.DRILL.bucket());
+    }
+
+    @Test
     void shardBoosterPersistsAndExtendsDuration(@TempDir Path tempDir) throws Exception {
         File dbFile = tempDir.resolve("boosters.db").toFile();
         UUID id = UUID.randomUUID();
