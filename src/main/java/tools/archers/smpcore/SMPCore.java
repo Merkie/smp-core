@@ -24,6 +24,7 @@ import tools.archers.smpcore.auction.AuctionHouse;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.crates.CrateAnimation;
 import tools.archers.smpcore.crates.Crates;
+import tools.archers.smpcore.cupid.CupidModel;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.homes.Homes;
@@ -79,6 +80,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private ShardBoosters shardBoosters;
     private AmethystListener amethystListener;
     private Crates crates;
+    private CupidModel cupid;
     private org.bukkit.scheduler.BukkitTask spawnerCycle;
 
     public static SMPCore get() {
@@ -130,12 +132,13 @@ public final class SMPCore extends JavaPlugin implements Listener {
         shardBoosters = new ShardBoosters(database);
         amethystListener = new AmethystListener();
         crates = new Crates(database);
+        cupid = new CupidModel(this);
         loadPrices();
         loadShop();
         loadSpawnerRates();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, cupid)) events.registerEvents(listener, this);
         FastHoppers hoppers = FastHoppers.create();
         if (hoppers != null) events.registerEvents(hoppers, this);
         Commands commands = new Commands(this);
@@ -174,6 +177,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> amethystListener.tickTimers(), 20L * 30, 20L * 30);
         scheduler.runTaskTimer(this, () -> amethystListener.tickElytraTrails(), 10L, 10L);
         scheduler.runTaskTimer(this, () -> crates.tickKeyAll(), 20L, 20L);
+        scheduler.runTaskTimer(this, () -> cupid.tick(), 1L, 1L);
         crates.spawnHolograms();
 
         // After /reload, players are already online
@@ -265,6 +269,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public void onDisable() {
         tools.archers.smpcore.teleport.Teleports.stopAll();
         CrateAnimation.stopAll();
+        if (cupid != null) cupid.removeAll();
         if (crates != null) crates.removeAllHolograms();
         if (database == null) return;
         // A disabling plugin gets no events, so run open menus' close handlers here: /sell chests
@@ -329,4 +334,5 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public PlayerCards cards() { return cards; }
     public ShardBoosters shardBoosters() { return shardBoosters; }
     public Crates crates() { return crates; }
+    public CupidModel cupid() { return cupid; }
 }

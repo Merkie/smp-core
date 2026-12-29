@@ -370,7 +370,7 @@ public final class Homes implements Listener {
             if (now == null) return;
             Location spot = standSpot(now);
             if (spot != null) {
-                player.teleportAsync(spot);
+                SMPCore.get().cupid().teleport(player, spot);
                 return;
             }
             delete(now);

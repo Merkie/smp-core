@@ -186,7 +186,7 @@ public final class Commands implements TabExecutor {
         }
         var warp = plugin.crates().warpSpot();
         if (warp.isPresent()) {
-            tools.archers.smpcore.teleport.Teleports.countdown(player, () -> player.teleportAsync(warp.get()).thenAccept(ok -> {
+            tools.archers.smpcore.teleport.Teleports.countdown(player, () -> plugin.cupid().teleport(player, warp.get()).thenAccept(ok -> {
                 if (ok) player.sendMessage(Text.of("You were warped to ", Text.GRAY, Text.smallCaps("Crates"), Text.accent(), ".", Text.GRAY));
             }));
         } else {

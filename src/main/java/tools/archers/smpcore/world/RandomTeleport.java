@@ -123,7 +123,7 @@ public final class RandomTeleport {
             Location from = player.getLocation();
             spot.setYaw(from.getYaw());
             spot.setPitch(from.getPitch());
-            player.teleportAsync(spot).thenAccept(done -> {
+            SMPCore.get().cupid().teleport(player, spot).thenAccept(done -> {
                 searching.remove(player.getUniqueId());
                 if (!done) return;
                 lastUsed.put(player.getUniqueId(), System.currentTimeMillis());

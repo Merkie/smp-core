@@ -47,7 +47,7 @@ public final class TeamHomes {
                 player.sendMessage(Text.error("You are no longer in that team."));
                 return;
             }
-            get(team).ifPresentOrElse(player::teleportAsync, () -> player.sendMessage(Text.error("Your team home is no longer available.")));
+            get(team).ifPresentOrElse(spot -> SMPCore.get().cupid().teleport(player, spot), () -> player.sendMessage(Text.error("Your team home is no longer available.")));
         });
     }
 

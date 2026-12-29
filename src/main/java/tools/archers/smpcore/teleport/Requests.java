@@ -107,7 +107,7 @@ public final class Requests implements Listener {
         Player destination = request.here() ? from : player;
         Teleports.countdown(mover, () -> {
             if (!destination.isOnline()) return;
-            mover.teleportAsync(destination.getLocation()).thenAccept(done -> {
+            SMPCore.get().cupid().teleport(mover, destination.getLocation()).thenAccept(done -> {
                 if (done) effects.hotbar(mover, Text.of("You teleported.", Text.GRAY));
             });
         });

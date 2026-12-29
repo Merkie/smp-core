@@ -29,6 +29,7 @@ import tools.archers.smpcore.amethyst.AmethystItems;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.catalog.SellCategory;
 import tools.archers.smpcore.crates.CrateType;
+import tools.archers.smpcore.cupid.CupidSet;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.spawners.SpawnerLoot;
@@ -36,7 +37,7 @@ import tools.archers.smpcore.spawners.Spawners;
 
 /** /smp: server setup and admin tools (smpcore.admin). */
 public final class AdminCommand implements TabExecutor {
-    private static final List<String> SUBCOMMANDS = List.of("panel", "setup", "config", "player", "settings", "progress", "home", "team", "auction", "order", "setworth", "plus", "shards", "spawner", "spawners", "amethyst", "keys", "crates", "reload", "help");
+    private static final List<String> SUBCOMMANDS = List.of("panel", "setup", "config", "player", "settings", "progress", "home", "team", "auction", "order", "setworth", "plus", "shards", "spawner", "spawners", "amethyst", "cupid", "keys", "crates", "reload", "help");
 
     private final SMPCore plugin;
 
@@ -69,6 +70,7 @@ public final class AdminCommand implements TabExecutor {
                 case "spawner" -> spawner(sender, args);
                 case "spawners" -> spawners(sender, args);
                 case "amethyst" -> amethyst(sender, args);
+                case "cupid" -> cupid(sender, args);
                 case "keys" -> keys(sender, args);
                 case "crates" -> crates(sender, args);
                 case "config" -> config(sender, args);
@@ -109,6 +111,7 @@ public final class AdminCommand implements TabExecutor {
             "/smp spawner (player) (mob) [amount] [rate] - give shop spawners (e.g. 10x)",
             "/smp spawners [info|count|rate|reset|bench|setrate] - spawner tools & BagelSMP benchmark",
             "/smp amethyst [player] [item] [amount] [hours] - give Amethyst tools/items",
+            "/smp cupid [player] [set|helmet|chestplate|leggings|boots] - give the Cupid Set",
             "/smp keys give|take|set (player) (crate) (amount) - manage crate key balances",
             "/smp crates [set|remove|setwarp|keyall] - place crate chests, warp, and Key-All",
             "/smp reload - re-read config.yml, prices.yml, shop.yml and spawners.yml")) {
@@ -492,6 +495,18 @@ public final class AdminCommand implements TabExecutor {
         sender.sendMessage(Text.of(target.get().name(), Text.NAME, " now has ", Text.GRAY, Shards.format(shards.balance(uuid)), Text.SHARDS, ".", Text.GRAY));
     }
 
+    private void cupid(CommandSender sender, String[] args) {
+        if (args.length < 2 && !(sender instanceof Player)) throw new IllegalArgumentException("Usage: /smp cupid (player) [set|helmet|chestplate|leggings|boots]");
+        Player target = args.length < 2 ? (Player) sender : Bukkit.getPlayerExact(args[1]);
+        if (target == null) throw new IllegalArgumentException("This user is offline or does not exist.");
+        String which = args.length < 3 ? "set" : args[2].toLowerCase(Locale.ROOT);
+        if (!CupidSet.names().contains(which)) throw new IllegalArgumentException("Use set, helmet, chestplate, leggings or boots.");
+        for (CupidSet.Piece piece : CupidSet.Piece.values()) {
+            if (which.equals("set") || which.equals(piece.id)) Items.give(target, CupidSet.create(piece));
+        }
+        sender.sendMessage(Text.of("Gave ", Text.GRAY, target.getName(), Text.NAME, " the ", Text.GRAY, "Cupid " + Text.titleCase(which), CupidSet.COLOR, ".", Text.GRAY));
+    }
+
     private void amethyst(CommandSender sender, String[] args) {
         if (args.length < 2 && sender instanceof Player player && plugin.useDialogs()) {
             AdminDialogs.openAmethyst(player, player.getName());
@@ -589,7 +604,7 @@ public final class AdminCommand implements TabExecutor {
                 case "team" -> List.of("list", "info", "kick", "transfer", "disband", "delhome");
                 case "auction", "order" -> List.of("list", "close");
                 case "spawners" -> List.of("info", "count", "rate", "reset", "bench", "setrate");
-                case "amethyst" -> null;
+                case "amethyst", "cupid" -> null;
                 case "keys" -> List.of("give", "take", "set");
                 case "crates" -> List.of("set", "remove", "setwarp", "keyall");
                 case "setworth" -> {
@@ -612,6 +627,7 @@ public final class AdminCommand implements TabExecutor {
                 : sub.equals("spawners") && args.length == 3 && (args[1].equalsIgnoreCase("bench") || args[1].equalsIgnoreCase("setrate"))
                     ? SpawnerLoot.knownMobs().stream().map(t -> t.getKey().getKey()).toList()
                 : sub.equals("amethyst") ? java.util.Arrays.stream(AmethystItems.Type.values()).map(t -> t.id).toList()
+                : sub.equals("cupid") ? CupidSet.names()
                 : sub.equals("keys") ? plugin.accounts().names()
                 : sub.equals("crates") && args[1].equalsIgnoreCase("set") ? List.of("common", "prime", "gold", "amethyst")
                 : List.of();
