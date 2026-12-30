@@ -3,7 +3,6 @@ package tools.archers.smpcore.shop;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.logging.Logger;
@@ -11,15 +10,14 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.block.CreatureSpawner;
 import org.bukkit.configuration.ConfigurationSection;
-import org.bukkit.entity.EntityType;
+import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.spawners.SpawnerType;
 import tools.archers.smpcore.spawners.Spawners;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.economy.Shards;
@@ -115,9 +113,9 @@ public final class Shop {
         ItemStack item;
         String name = string(map, "name");
         if (spawner != null) {
-            EntityType type = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(spawner.toLowerCase(Locale.ROOT)));
-            if (type == null) throw new IllegalArgumentException("no mob " + spawner);
-            if (name == null) name = Text.titleCase(spawner.toLowerCase(Locale.ROOT)) + " Spawner";
+            SpawnerType type = SpawnerType.parse(spawner);
+            if (type == null) throw new IllegalArgumentException("no mob or block " + spawner);
+            if (name == null) name = type.displayName() + " Spawner";
             item = spawnerItem(type, name, color == null ? Text.accent() : color);
         } else {
             Material material = itemId == null ? null : Material.matchMaterial(itemId);
@@ -139,26 +137,25 @@ public final class Shop {
         return new Product(slot, item, name, color, cost, Math.max(1, Math.min(amount, item.getMaxStackSize())), List.copyOf(commands), currency);
     }
 
-    /** The shop's spawner item for a mob, so mined and bought spawners stack. A plainly named one if the shop doesn't sell it. */
-    public ItemStack spawner(EntityType type) {
+    /** The shop's spawner item for a mob or block, so mined and bought spawners stack. A plainly named one if the shop doesn't sell it. */
+    public ItemStack spawner(SpawnerType type) {
         return spawner(type, 1.0);
     }
 
     /** A shop spawner item with an optional custom rate multiplier (1.0 matches the normal shop item exactly). */
-    public ItemStack spawner(EntityType type, double rate) {
+    public ItemStack spawner(SpawnerType type, double rate) {
         double cleanRate = Spawners.cleanRate(rate);
         ItemStack base = null;
         for (Category category : categories) {
             for (Product product : category.products()) {
-                if (product.item().getItemMeta() instanceof BlockStateMeta meta && meta.hasBlockState()
-                    && meta.getBlockState() instanceof CreatureSpawner spawner && spawner.getSpawnedType() == type) {
+                if (type.equals(Spawners.type(product.item()))) {
                     base = product.item().clone();
                     break;
                 }
             }
             if (base != null) break;
         }
-        if (base == null) base = spawnerItem(type, Text.titleCase(type.getKey().getKey()) + " Spawner", Text.accent());
+        if (base == null) base = spawnerItem(type, type.displayName() + " Spawner", Text.accent());
         if (Math.abs(cleanRate - 1.0) < 1e-6) return base;
         base.editMeta(meta -> {
             Spawners.mark(meta, type, cleanRate);
@@ -169,13 +166,14 @@ public final class Shop {
         return base;
     }
 
-    /** A shop spawner of a mob, named like BagelSMP's: "ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ" in the mob's color. It makes loot instead of mobs (see Spawners). */
-    private static ItemStack spawnerItem(EntityType type, String name, TextColor color) {
+    /** A shop spawner, named like BagelSMP's: "ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ" in its color. It makes loot instead of mobs (see Spawners). */
+    private static ItemStack spawnerItem(SpawnerType type, String name, TextColor color) {
         ItemStack item = new ItemStack(Material.SPAWNER);
         item.editMeta(BlockStateMeta.class, meta -> {
             CreatureSpawner state = (CreatureSpawner) meta.getBlockState();
-            state.setSpawnedType(type);
+            type.show(state);
             meta.setBlockState(state);
+            if (type.isBlock()) meta.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP); // it would say "Falling Block"
             Spawners.mark(meta, type);
             meta.customName(Text.of(Text.smallCaps(name), color));
         });

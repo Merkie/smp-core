@@ -9,15 +9,14 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.stream.Stream;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
 import org.bukkit.Registry;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
@@ -33,6 +32,7 @@ import tools.archers.smpcore.cupid.CupidSet;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.spawners.SpawnerLoot;
+import tools.archers.smpcore.spawners.SpawnerType;
 import tools.archers.smpcore.spawners.Spawners;
 
 /** /smp: server setup and admin tools (smpcore.admin). */
@@ -108,7 +108,7 @@ public final class AdminCommand implements TabExecutor {
             "/smp plus give|remove (player) - give or take the + rank",
             "/smp plus list - everyone with the + rank",
             "/smp shards give|take|set (player) (amount)",
-            "/smp spawner (player) (mob) [amount] [rate] - give shop spawners (e.g. 10x)",
+            "/smp spawner (player) (mob or block) [amount] [rate] - give shop spawners (e.g. 10x)",
             "/smp spawners [info|count|rate|reset|bench|setrate] - spawner tools & BagelSMP benchmark",
             "/smp amethyst [player] [item] [amount] [hours] - give Amethyst tools/items",
             "/smp cupid [player] [set|helmet|chestplate|leggings|boots] - give the Cupid Set",
@@ -185,14 +185,14 @@ public final class AdminCommand implements TabExecutor {
         String profile = cfg.getString("spawners.loot-profile", "bagel");
         long cycleSec = cfg.getLong("spawners.seconds-per-cycle", 25);
         int mobsPerCycle = cfg.getInt("spawners.mobs-per-cycle", 2);
-        var expected = SpawnerLoot.expectedPerHour(profile, spawner.mob(), spawner.count(), spawner.rate(), cycleSec, mobsPerCycle);
-        var baseline = SpawnerLoot.bagelBaselinePerHour(spawner.mob(), spawner.count());
+        var expected = SpawnerLoot.expectedPerHour(profile, spawner.type(), spawner.count(), spawner.rate(), cycleSec, mobsPerCycle);
+        var baseline = SpawnerLoot.bagelBaselinePerHour(spawner.type(), spawner.count());
         var observed = spawner.observedPerHour(cycleSec);
         double expTotal = expected.values().stream().mapToDouble(Double::doubleValue).sum();
         double baseTotal = baseline.values().stream().mapToDouble(Double::doubleValue).sum();
         double obsTotal = observed.values().stream().mapToDouble(Double::doubleValue).sum();
 
-        sender.sendMessage(Text.of(spawner.mobName() + ": " + spawner.count() + " spawners @ " + Spawners.formatRate(spawner.rate())
+        sender.sendMessage(Text.of(spawner.type().displayName() + ": " + spawner.count() + " spawners @ " + Spawners.formatRate(spawner.rate())
             + ", " + spawner.stored() + " stored items.", Text.GRAY));
         sender.sendMessage(Text.of("Expected: " + String.format(Locale.US, "%.1f", expTotal) + "/hr"
             + (baseline.isEmpty() ? " | Bagel 1x: unmeasured" : " | Bagel 1x: " + String.format(Locale.US, "%.1f", baseTotal) + "/hr")
@@ -200,16 +200,16 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void benchSpawners(CommandSender sender, String[] args) {
-        if (args.length < 3) throw new IllegalArgumentException("Usage: /smp spawners bench (mob) [stack=1] [hours=1] [rate=1x]");
-        EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
-        if (mob == null) throw new IllegalArgumentException("There is no mob called " + args[2] + ".");
+        if (args.length < 3) throw new IllegalArgumentException("Usage: /smp spawners bench (mob or block) [stack=1] [hours=1] [rate=1x]");
+        SpawnerType type = SpawnerType.parse(args[2]);
+        if (type == null) throw new IllegalArgumentException("There is no mob or block called " + args[2] + ".");
         int stack = args.length > 3 ? Math.toIntExact(Money.count(args[3])) : 1;
         double hours = args.length > 4 ? Double.parseDouble(args[4]) : 1.0;
         double rate = args.length > 5 ? Spawners.parseRate(args[5]) : 1.0;
         var cfg = plugin.getConfig();
         var res = SpawnerLoot.benchmark(
             cfg.getString("spawners.loot-profile", "bagel"),
-            mob, stack, hours, rate,
+            type, stack, hours, rate,
             cfg.getLong("spawners.seconds-per-cycle", 25),
             cfg.getInt("spawners.mobs-per-cycle", 2),
             ThreadLocalRandom.current()
@@ -218,7 +218,7 @@ public final class AdminCommand implements TabExecutor {
             AdminDialogs.openBenchmarkResult(player, res);
             return;
         }
-        sender.sendMessage(Text.of("Benchmark " + res.stack() + "x " + Text.titleCase(mob.getKey().getKey()) + " @ "
+        sender.sendMessage(Text.of("Benchmark " + res.stack() + "x " + type.displayName() + " @ "
             + Spawners.formatRate(res.rate()) + " (" + String.format(Locale.US, "%.2f", res.hours()) + "h, " + res.cycles() + " cycles):", Text.accent()));
         for (var d : res.drops()) {
             String base = d.bagelBaselinePerHour() > 0
@@ -230,9 +230,9 @@ public final class AdminCommand implements TabExecutor {
     }
 
     private void setSpawnerDropRate(CommandSender sender, String[] args) {
-        if (args.length != 5) throw new IllegalArgumentException("Usage: /smp spawners setrate (mob) (item) (perHour)");
-        EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
-        if (mob == null) throw new IllegalArgumentException("There is no mob called " + args[2] + ".");
+        if (args.length != 5) throw new IllegalArgumentException("Usage: /smp spawners setrate (mob or block) (item) (perHour)");
+        SpawnerType type = SpawnerType.parse(args[2]);
+        if (type == null) throw new IllegalArgumentException("There is no mob or block called " + args[2] + ".");
         Material item = Material.matchMaterial(args[3]);
         if (item == null || !item.isItem()) throw new IllegalArgumentException("There is no item called " + args[3] + ".");
         double perHour = Double.parseDouble(args[4]);
@@ -241,14 +241,14 @@ public final class AdminCommand implements TabExecutor {
         YamlConfiguration yaml = new YamlConfiguration();
         try {
             if (file.exists()) yaml.load(file);
-            String path = "mobs." + mob.getKey().getKey() + ".drops." + item.getKey().getKey();
+            String path = "mobs." + type.key() + ".drops." + item.getKey().getKey();
             yaml.set(path, perHour == 0 ? null : perHour);
             yaml.save(file);
         } catch (Exception e) {
             throw new IllegalArgumentException("Cannot save spawners.yml: " + e.getMessage(), e);
         }
         plugin.reload();
-        sender.sendMessage(Text.of("Set " + Text.titleCase(mob.getKey().getKey()) + " " + Catalog.name(new ItemStack(item))
+        sender.sendMessage(Text.of("Set " + type.displayName() + " " + Catalog.name(new ItemStack(item))
             + " rate to " + perHour + "/spawner/hr.", Text.MONEY));
     }
 
@@ -445,22 +445,22 @@ public final class AdminCommand implements TabExecutor {
     /** Gives shop spawners, which make loot instead of mobs, like the Shard Shop's. Optional 4th arg sets a custom rate multiplier (e.g. 10x). */
     private void spawner(CommandSender sender, String[] args) {
         if (args.length < 3) {
-            sender.sendMessage(Text.error("Usage: /smp spawner (player) (mob) [amount] [rate]"));
+            sender.sendMessage(Text.error("Usage: /smp spawner (player) (mob or block) [amount] [rate]"));
             return;
         }
         Player target = Bukkit.getPlayerExact(args[1]);
-        EntityType mob = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(args[2].toLowerCase(Locale.ROOT).replace("minecraft:", "")));
+        SpawnerType type = SpawnerType.parse(args[2]);
         long amount = args.length > 3 ? Money.count(args[3]) : 1; // "1k" works
         double rate = args.length > 4 ? Spawners.parseRate(args[4]) : 1.0;
         if (target == null) {
             sender.sendMessage(Text.error("This user is offline or does not exist."));
-        } else if (mob == null || !mob.isAlive() || !mob.isSpawnable()) {
-            sender.sendMessage(Text.error("There is no mob called " + args[2] + "."));
+        } else if (type == null) {
+            sender.sendMessage(Text.error("There is no mob or block called " + args[2] + "."));
         } else if (amount < 1) {
             sender.sendMessage(Text.error("That number is invalid."));
         } else {
             // Only what fits in their inventory, rather than thousands of items on the ground
-            ItemStack item = plugin.shop().spawner(mob, rate);
+            ItemStack item = plugin.shop().spawner(type, rate);
             long given = Math.min(amount, Items.room(target, item));
             for (long left = given; left > 0; left -= item.getMaxStackSize()) target.getInventory().addItem(item.asQuantity((int) Math.min(left, item.getMaxStackSize())));
             String rateSuffix = Math.abs(rate - 1.0) >= 1e-6 ? " @ " + Spawners.formatRate(rate) : "";
@@ -623,9 +623,10 @@ public final class AdminCommand implements TabExecutor {
                 : sub.equals("team") ? plugin.teams().all().stream().map(tools.archers.smpcore.teams.Team::name).toList()
                 : sub.equals("home") ? plugin.accounts().names()
                 : sub.equals("plus") || sub.equals("shards") ? plugin.accounts().names()
-                : sub.equals("spawner") ? Registry.ENTITY_TYPE.stream().filter(t -> t.isAlive() && t.isSpawnable()).map(t -> t.getKey().getKey()).toList()
+                : sub.equals("spawner") ? Stream.concat(SpawnerLoot.knownTypes().stream().filter(SpawnerType::isBlock).map(SpawnerType::key),
+                    Registry.ENTITY_TYPE.stream().filter(t -> t.isAlive() && t.isSpawnable()).map(t -> t.getKey().getKey())).toList()
                 : sub.equals("spawners") && args.length == 3 && (args[1].equalsIgnoreCase("bench") || args[1].equalsIgnoreCase("setrate"))
-                    ? SpawnerLoot.knownMobs().stream().map(t -> t.getKey().getKey()).toList()
+                    ? SpawnerLoot.knownTypes().stream().map(SpawnerType::key).toList()
                 : sub.equals("amethyst") ? java.util.Arrays.stream(AmethystItems.Type.values()).map(t -> t.id).toList()
                 : sub.equals("cupid") ? CupidSet.names()
                 : sub.equals("keys") ? plugin.accounts().names()

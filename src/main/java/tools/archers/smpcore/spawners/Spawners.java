@@ -18,13 +18,11 @@ import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.CreatureSpawner;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Entity;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
 import org.bukkit.event.EventHandler;
@@ -53,8 +51,9 @@ import tools.archers.smpcore.Text;
  * spawner item, stay vanilla. A shop spawner never spawns mobs. While a player is within
  * spawners.player-range blocks, every spawners.seconds-per-cycle each spawner in it adds the drops
  * of spawners.mobs-per-cycle * rate mobs to its storage, up to spawners.capacity-per-spawner items
- * per spawner. There's no XP. Right-clicking with the same kind (and rate) of spawner stacks it
- * into the block (sneak to add the whole hand); right-clicking otherwise opens its storage. Mining
+ * per spawner; a block spawner (see SpawnerType) adds its block instead. There's no XP.
+ * Right-clicking with the same kind (and rate) of spawner stacks it into the block (sneak to add
+ * the whole hand); right-clicking otherwise opens its storage. Mining
  * one drops a spawner item (or the whole stack when sneaking and spawners.sneak-mines-stack is on);
  * the block stays until the last one is mined, which drops what's stored like a chest. Explosions
  * can't break one.
@@ -74,30 +73,30 @@ public final class Spawners implements Listener {
     public Spawners(Database db) {
         this.db = db;
         for (Spawner spawner : db.query("SELECT world, x, y, z, mob, count, loot, rate FROM spawners", r -> {
-            EntityType mob = mobType(r.getString(5));
-            return mob == null ? null : new Spawner(r.getString(1), r.getInt(2), r.getInt(3), r.getInt(4), mob, r.getInt(6), r.getDouble(8), Spawner.unpack(r.getBytes(7)));
+            SpawnerType type = SpawnerType.parse(r.getString(5));
+            return type == null ? null : new Spawner(r.getString(1), r.getInt(2), r.getInt(3), r.getInt(4), type, r.getInt(6), r.getDouble(8), Spawner.unpack(r.getBytes(7)));
         })) {
             if (spawner != null) spawners.put(spawner.key(), spawner);
         }
     }
 
-    /** Marks a spawner item as a shop spawner of this mob at 1.0x rate. */
-    public static void mark(ItemMeta meta, EntityType mob) {
-        mark(meta, mob, 1.0);
+    /** Marks a spawner item as a shop spawner of this type at 1.0x rate. */
+    public static void mark(ItemMeta meta, SpawnerType type) {
+        mark(meta, type, 1.0);
     }
 
-    /** Marks a spawner item as a shop spawner of this mob with an optional custom rate multiplier. */
-    public static void mark(ItemMeta meta, EntityType mob, double rate) {
+    /** Marks a spawner item as a shop spawner of this type with an optional custom rate multiplier. */
+    public static void mark(ItemMeta meta, SpawnerType type, double rate) {
         double clean = cleanRate(rate);
-        meta.getPersistentDataContainer().set(KEY, PersistentDataType.STRING, mob.getKey().getKey());
+        meta.getPersistentDataContainer().set(KEY, PersistentDataType.STRING, type.key());
         if (Math.abs(clean - 1.0) < 1e-6) meta.getPersistentDataContainer().remove(RATE_KEY);
         else meta.getPersistentDataContainer().set(RATE_KEY, PersistentDataType.DOUBLE, clean);
     }
 
-    /** The mob of a shop spawner item, or null for any other item (natural spawners included). */
-    public static EntityType mob(ItemStack item) {
+    /** What a shop spawner item makes, or null for any other item (natural spawners included). */
+    public static SpawnerType type(ItemStack item) {
         if (item == null || item.getType() != Material.SPAWNER || !item.hasItemMeta()) return null;
-        return mobType(item.getItemMeta().getPersistentDataContainer().get(KEY, PersistentDataType.STRING));
+        return SpawnerType.parse(item.getItemMeta().getPersistentDataContainer().get(KEY, PersistentDataType.STRING));
     }
 
     /** The rate multiplier tagged on a shop spawner item, defaulting to 1.0. */
@@ -131,10 +130,6 @@ public final class Spawners implements Listener {
         return BigDecimal.valueOf(cleanRate(rate)).stripTrailingZeros().toPlainString() + "x";
     }
 
-    private static EntityType mobType(String key) {
-        return key == null ? null : Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(key.toLowerCase(Locale.ROOT)));
-    }
-
     public Optional<Spawner> at(Block block) {
         if (block == null || block.getType() != Material.SPAWNER) return Optional.empty();
         return Optional.ofNullable(spawners.get(Spawner.key(block)));
@@ -143,7 +138,7 @@ public final class Spawners implements Listener {
     public void setCount(Block block, int count) {
         if (count < 1) throw new IllegalArgumentException("Use a stack size of at least 1.");
         Spawner spawner = at(block).orElseThrow(() -> new IllegalArgumentException("That block is not a shop spawner."));
-        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.mob, count, spawner.rate, spawner.loot);
+        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.type, count, spawner.rate, spawner.loot);
         save(replacement);
         spawner.count = count;
         spawner.resetStats();
@@ -154,7 +149,7 @@ public final class Spawners implements Listener {
     public void setRate(Block block, double rate) {
         double clean = parseRate(String.valueOf(rate));
         Spawner spawner = at(block).orElseThrow(() -> new IllegalArgumentException("That block is not a shop spawner."));
-        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.mob, spawner.count, clean, spawner.loot);
+        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.type, spawner.count, clean, spawner.loot);
         save(replacement);
         spawner.rate = clean;
         spawner.resetStats();
@@ -166,18 +161,18 @@ public final class Spawners implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
-        EntityType mob = mob(event.getItemInHand());
-        if (mob == null) return;
+        SpawnerType type = type(event.getItemInHand());
+        if (type == null) return;
         double rate = rate(event.getItemInHand());
         Block block = event.getBlockPlaced();
         if (block.getState() instanceof CreatureSpawner state) {
-            state.setSpawnedType(mob); // shown turning inside the cage
+            type.show(state);
             state.update();
         }
-        Spawner spawner = new Spawner(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(), mob, 1, rate, new ArrayList<>());
+        Spawner spawner = new Spawner(block.getWorld().getName(), block.getX(), block.getY(), block.getZ(), type, 1, rate, new ArrayList<>());
         spawners.put(spawner.key(), spawner);
         db.update("INSERT OR REPLACE INTO spawners (world, x, y, z, mob, count, loot, rate) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            spawner.world, spawner.x, spawner.y, spawner.z, mob.getKey().getKey(), 1, spawner.pack(), rate);
+            spawner.world, spawner.x, spawner.y, spawner.z, type.key(), 1, spawner.pack(), rate);
     }
 
     @EventHandler(priority = EventPriority.HIGH)
@@ -187,11 +182,11 @@ public final class Spawners implements Listener {
         if (spawner == null || event.useInteractedBlock() == Event.Result.DENY) return;
         Player player = event.getPlayer();
         ItemStack held = player.getInventory().getItemInMainHand();
-        boolean sameMob = mob(held) == spawner.mob;
-        if (!sameMob && player.isSneaking() && !held.isEmpty()) return; // building against it, as with a chest
+        boolean sameType = spawner.type.equals(type(held));
+        if (!sameType && player.isSneaking() && !held.isEmpty()) return; // building against it, as with a chest
         event.setCancelled(true); // no spawn eggs, and no second spawner placed beside it
         if (event.getHand() != EquipmentSlot.HAND) return;
-        if (!sameMob) {
+        if (!sameType) {
             new SpawnerMenu(player, spawner, 0).open(player);
             return;
         }
@@ -210,7 +205,7 @@ public final class Spawners implements Listener {
         save(spawner);
         cancelWork(spawner);
         if (player.getGameMode() != GameMode.CREATIVE) held.subtract(added);
-        player.sendMessage(Text.of("This spawner now holds ", Text.GRAY, spawner.count + " " + spawner.mobName() + " spawners", Text.NAME, ".", Text.GRAY));
+        player.sendMessage(Text.of("This spawner now holds ", Text.GRAY, spawner.count + " " + spawner.type.displayName() + " spawners", Text.NAME, ".", Text.GRAY));
         refresh(spawner, true);
     }
 
@@ -235,14 +230,14 @@ public final class Spawners implements Listener {
             spawner.resetStats();
             save(spawner);
             cancelWork(spawner);
-            if (dropsSpawner) center.getWorld().dropItemNaturally(center, SMPCore.get().shop().spawner(spawner.mob, spawner.rate));
+            if (dropsSpawner) center.getWorld().dropItemNaturally(center, SMPCore.get().shop().spawner(spawner.type, spawner.rate));
             refresh(spawner, true);
             return;
         }
         int brokenCount = spawner.count;
         remove(spawner);
         if (dropsSpawner) {
-            ItemStack item = SMPCore.get().shop().spawner(spawner.mob, spawner.rate);
+            ItemStack item = SMPCore.get().shop().spawner(spawner.type, spawner.rate);
             int max = item.getMaxStackSize();
             for (int left = brokenCount; left > 0; left -= max) {
                 center.getWorld().dropItemNaturally(center, item.asQuantity(Math.min(max, left)));
@@ -308,14 +303,14 @@ public final class Spawners implements Listener {
             spawner.markActiveCycle();
             long rolls = SpawnerLoot.rolls(mobs * (double) spawner.count * spawner.rate, ThreadLocalRandom.current());
             if (rolls <= 0) continue;
-            if (SpawnerLoot.supported(profile, spawner.mob)) {
+            if (SpawnerLoot.supported(profile, spawner.type)) {
                 pending.addLast(new Work(spawner, null, null, rolls));
                 busy.add(spawner.key());
                 continue;
             }
-            Class<? extends Entity> type = spawner.mob.getEntityClass();
-            if (type == null) continue;
-            Entity dummy = world.createEntity(center, type); // never added to the world
+            Class<? extends Entity> mob = spawner.type.mob().getEntityClass();
+            if (mob == null) continue;
+            Entity dummy = world.createEntity(center, mob); // never added to the world
             if (!(dummy instanceof Lootable lootable) || lootable.getLootTable() == null) continue;
             pending.addLast(new Work(spawner, lootable.getLootTable(), new LootContext.Builder(center).lootedEntity(dummy).build(), rolls));
             busy.add(spawner.key());
@@ -346,7 +341,7 @@ public final class Spawners implements Listener {
             long left;
             if (work.table() == null && work.remaining() > 2048) {
                 // Fast analytical batch for boosted/huge stacks: finishes in O(1) without starving other spawners
-                Map<Material, Long> batch = SpawnerLoot.rollBatch(profile, spawner.mob, work.remaining(), ThreadLocalRandom.current());
+                Map<Material, Long> batch = SpawnerLoot.rollBatch(profile, spawner.type, work.remaining(), ThreadLocalRandom.current());
                 for (var entry : batch.entrySet()) {
                     if (room <= 0) break;
                     long stored = spawner.add(new ItemStack(entry.getKey()), entry.getValue(), room);
@@ -359,7 +354,7 @@ public final class Spawners implements Listener {
             } else {
                 int rolls = (int) Math.min(work.remaining(), Math.min(256, budget));
                 for (int i = 0; i < rolls && room > 0; i++) {
-                    var drops = work.table() == null ? SpawnerLoot.roll(profile, spawner.mob) : work.table().populateLoot(ThreadLocalRandom.current(), work.context());
+                    var drops = work.table() == null ? SpawnerLoot.roll(profile, spawner.type) : work.table().populateLoot(ThreadLocalRandom.current(), work.context());
                     for (ItemStack drop : drops) {
                         long stored = spawner.add(drop, room);
                         room -= stored;
@@ -395,7 +390,7 @@ public final class Spawners implements Listener {
     }
 
     void saveStock(Spawner spawner, List<tools.archers.smpcore.sell.SellService.Stock> stock) {
-        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.mob, spawner.count, spawner.rate, new ArrayList<>());
+        Spawner replacement = new Spawner(spawner.world, spawner.x, spawner.y, spawner.z, spawner.type, spawner.count, spawner.rate, new ArrayList<>());
         replacement.stock(stock);
         save(replacement);
     }

@@ -14,6 +14,7 @@ import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.amethyst.AmethystItems;
+import tools.archers.smpcore.spawners.SpawnerType;
 
 /** BagelSMP's four Choice Crates: players pick the exact item they want instead of rolling randomly. */
 public enum CrateType {
@@ -86,8 +87,8 @@ public enum CrateType {
                 for (int i = 0; i < mobs.length; i++) {
                     EntityType mob = mobs[i];
                     String name = Text.titleCase(mob.getKey().getKey()) + " Spawner";
-                    ItemStack preview = SMPCore.get().shop().spawner(mob);
-                    list.add(new Choice(9 + i, name, preview, () -> SMPCore.get().shop().spawner(mob)));
+                    ItemStack preview = SMPCore.get().shop().spawner(SpawnerType.of(mob));
+                    list.add(new Choice(9 + i, name, preview, () -> SMPCore.get().shop().spawner(SpawnerType.of(mob))));
                 }
                 yield list;
             }

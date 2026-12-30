@@ -16,13 +16,11 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
-import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
-import tools.archers.smpcore.Text;
 import tools.archers.smpcore.sell.SellService;
 
 /**
- * A spawner bought from the shop: count spawners of one mob stacked in one block, an optional
+ * A spawner bought from the shop: count spawners of one type stacked in one block, an optional
  * per-spawner rate multiplier (1.0 default), and the drops they've made, kept in the order they
  * first appeared. Each kind of item is one entry, however many stacks it fills.
  */
@@ -40,7 +38,7 @@ public final class Spawner {
 
     final String world;
     final int x, y, z;
-    final EntityType mob;
+    final SpawnerType type;
     int count;
     double rate;
     final List<Entry> loot;
@@ -50,12 +48,12 @@ public final class Spawner {
     private long activeCycles;
     private final Map<Material, Long> sessionProduced = new LinkedHashMap<>();
 
-    Spawner(String world, int x, int y, int z, EntityType mob, int count, double rate, List<Entry> loot) {
+    Spawner(String world, int x, int y, int z, SpawnerType type, int count, double rate, List<Entry> loot) {
         this.world = world;
         this.x = x;
         this.y = y;
         this.z = z;
-        this.mob = mob;
+        this.type = type;
         this.count = count;
         this.rate = Spawners.cleanRate(rate);
         this.loot = loot;
@@ -83,12 +81,7 @@ public final class Spawner {
     public int x() { return x; }
     public int y() { return y; }
     public int z() { return z; }
-    public EntityType mob() { return mob; }
-
-    /** "Skeleton", "Zombified Piglin". */
-    public String mobName() {
-        return Text.titleCase(mob.getKey().getKey());
-    }
+    public SpawnerType type() { return type; }
 
     public long stored() {
         long total = 0;

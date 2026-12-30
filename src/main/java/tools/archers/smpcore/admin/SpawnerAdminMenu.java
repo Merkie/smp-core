@@ -16,7 +16,7 @@ public final class SpawnerAdminMenu extends AdminMenu {
         if (spawner == null) {
             set(11, Icon.of(Material.BARRIER).name("Look at a shop spawner").build());
         } else {
-            button(11, Icon.of(Material.SPAWNER).name(spawner.mobName())
+            button(11, Icon.of(Material.SPAWNER).name(spawner.type().displayName())
                 .lore("Stack: " + spawner.count(), "Rate: " + Spawners.formatRate(spawner.rate()), "Stored items: " + spawner.stored(), "Click to change stack size").build(), e ->
                 SMPCore.get().prompt().ask(admin, "Stack Size", typed -> {
                     run(admin, "spawners", "count", typed, block.getWorld().getName(), String.valueOf(block.getX()), String.valueOf(block.getY()), String.valueOf(block.getZ()));

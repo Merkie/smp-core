@@ -15,11 +15,8 @@ import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
-import org.bukkit.NamespacedKey;
-import org.bukkit.Registry;
 import org.bukkit.block.Block;
 import org.bukkit.configuration.file.YamlConfiguration;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Brand;
@@ -33,6 +30,7 @@ import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.spawners.Spawner;
 import tools.archers.smpcore.spawners.SpawnerLoot;
+import tools.archers.smpcore.spawners.SpawnerType;
 import tools.archers.smpcore.spawners.Spawners;
 import tools.archers.smpcore.ui.Dialogs;
 
@@ -260,6 +258,8 @@ public final class AdminDialogs {
 
     // --- Spawner Workbench & Rate Testing
 
+    private static final SpawnerType DEFAULT_SPAWNER = SpawnerType.parse("blaze");
+
     /** Spawner Workbench: inspects looked-at spawner (count, rate, live observed vs BagelSMP baseline) plus spawn/bench/rate tools. */
     public static void openSpawners(Player admin) {
         SMPCore plugin = SMPCore.get();
@@ -269,10 +269,10 @@ public final class AdminDialogs {
         if (spawner == null) {
             List<ActionButton> buttons = List.of(
                 Dialogs.adminButton(Text.of("Give Boosted Spawner", Text.accent()), Text.of("Spawn spawners with custom rate (1x, 10x, 100x...)", Text.GRAY), 160,
-                    (p, v) -> openGiveSpawner(p, p.getName(), EntityType.BLAZE)),
+                    (p, v) -> openGiveSpawner(p, p.getName(), DEFAULT_SPAWNER)),
                 Dialogs.adminButton(Text.of("Rate Benchmark", Text.accent()), Text.of("Simulate drops/hr & $/hr vs BagelSMP baseline", Text.GRAY), 160,
-                    (p, v) -> openBenchmarkForm(p, EntityType.BLAZE, 1, 1.0, 1.0)),
-                Dialogs.adminButton(Text.of("Edit Mob Drop Rates", Text.accent()), Text.of("Edit spawners.yml hourly rates live", Text.GRAY), 160,
+                    (p, v) -> openBenchmarkForm(p, DEFAULT_SPAWNER, 1, 1.0, 1.0)),
+                Dialogs.adminButton(Text.of("Edit Drop Rates", Text.accent()), Text.of("Edit spawners.yml hourly rates live", Text.GRAY), 160,
                     (p, v) -> openMobRatesPicker(p)),
                 Dialogs.adminButton(Text.of("Global Spawner Settings", Text.WHITE), Text.of("Cycle seconds, mobs/cycle, Silk Touch, sneak-mine", Text.GRAY), 160,
                     (p, v) -> openConfigGroup(p, "Spawners"))
@@ -296,8 +296,8 @@ public final class AdminDialogs {
         long capacity = spawner.capacity(config.getLong("spawners.capacity-per-spawner", 2304));
         long pct = Math.round(spawner.stored() * 100.0 / Math.max(1, capacity));
 
-        Map<Material, Double> expected = SpawnerLoot.expectedPerHour(profile, spawner.mob(), spawner.count(), spawner.rate(), cycleSec, mobsPerCycle);
-        Map<Material, Double> baseline = SpawnerLoot.bagelBaselinePerHour(spawner.mob(), spawner.count());
+        Map<Material, Double> expected = SpawnerLoot.expectedPerHour(profile, spawner.type(), spawner.count(), spawner.rate(), cycleSec, mobsPerCycle);
+        Map<Material, Double> baseline = SpawnerLoot.bagelBaselinePerHour(spawner.type(), spawner.count());
         Map<Material, Double> observed = spawner.observedPerHour(cycleSec);
 
         double expTotal = expected.values().stream().mapToDouble(Double::doubleValue).sum();
@@ -306,7 +306,7 @@ public final class AdminDialogs {
         long expDollars = hourlyValueCents(expected);
 
         StringBuilder info = new StringBuilder();
-        info.append(spawner.count()).append("x ").append(spawner.mobName()).append(" (Rate: ").append(Spawners.formatRate(spawner.rate())).append(")\n");
+        info.append(spawner.count()).append("x ").append(spawner.type().displayName()).append(" (Rate: ").append(Spawners.formatRate(spawner.rate())).append(")\n");
         info.append("Stored: ").append(Money.number(spawner.stored())).append(" / ").append(Money.number(capacity)).append(" (").append(pct).append("%)\n");
         info.append("Expected: ").append(fmtRate(expTotal)).append(" items/hr (").append(Money.brief(expDollars)).append("/hr @ 1.0x)\n");
         info.append("BagelSMP 1x Baseline: ").append(baseline.isEmpty() ? "Unmeasured" : fmtRate(baseTotal) + " items/hr").append("\n");
@@ -342,7 +342,7 @@ public final class AdminDialogs {
             }),
             Dialogs.adminButton(Text.of("Benchmark This Stack", Text.accent()), Text.of("Simulate 1 hour vs BagelSMP baseline", Text.GRAY), 150, (p, v) -> {
                 try {
-                    var res = SpawnerLoot.benchmark(profile, spawner.mob(), spawner.count(), 1.0, spawner.rate(), cycleSec, mobsPerCycle, ThreadLocalRandom.current());
+                    var res = SpawnerLoot.benchmark(profile, spawner.type(), spawner.count(), 1.0, spawner.rate(), cycleSec, mobsPerCycle, ThreadLocalRandom.current());
                     openBenchmarkResult(p, res);
                 } catch (IllegalArgumentException e) {
                     p.sendMessage(Text.error(e.getMessage()));
@@ -355,17 +355,17 @@ public final class AdminDialogs {
                 openSpawners(p);
             }),
             Dialogs.adminButton(Text.of("Give Boosted Spawner", Text.accent()), null, 150,
-                (p, v) -> openGiveSpawner(p, p.getName(), spawner.mob())),
-            Dialogs.adminButton(Text.of("Edit Drop Rates", Text.WHITE), Text.of("Edit " + spawner.mobName() + " rates in spawners.yml", Text.GRAY), 150,
-                (p, v) -> openEditMobRates(p, spawner.mob())),
+                (p, v) -> openGiveSpawner(p, p.getName(), spawner.type())),
+            Dialogs.adminButton(Text.of("Edit Drop Rates", Text.WHITE), Text.of("Edit " + spawner.type().displayName() + " rates in spawners.yml", Text.GRAY), 150,
+                (p, v) -> openEditMobRates(p, spawner.type())),
             Dialogs.adminButton(Text.of("Global Spawner Settings", Text.GRAY), null, 150,
                 (p, v) -> openConfigGroup(p, "Spawners"))
         );
 
         ActionButton back = Dialogs.adminButton(Text.of("Back", Text.OFF), null, 150, (p, v) -> openHub(p));
         Dialogs.show(admin, Dialogs.multiAction(
-            Component.text("Spawner: " + spawner.mobName()),
-            List.of(Dialogs.item(plugin.shop().spawner(spawner.mob(), spawner.rate()), Component.text(info.toString(), Text.WHITE))),
+            Component.text("Spawner: " + spawner.type().displayName()),
+            List.of(Dialogs.item(plugin.shop().spawner(spawner.type(), spawner.rate()), Component.text(info.toString(), Text.WHITE))),
             inputs,
             buttons,
             back,
@@ -374,13 +374,13 @@ public final class AdminDialogs {
     }
 
     /** Give normal or rate-boosted spawners to any online player. */
-    public static void openGiveSpawner(Player admin, String targetName, EntityType defaultMob) {
-        List<Dialogs.Choice> mobChoices = SpawnerLoot.knownMobs().stream()
-            .map(m -> Dialogs.Choice.of(m.getKey().getKey(), Text.titleCase(m.getKey().getKey())))
+    public static void openGiveSpawner(Player admin, String targetName, SpawnerType defaultType) {
+        List<Dialogs.Choice> mobChoices = SpawnerLoot.knownTypes().stream()
+            .map(m -> Dialogs.Choice.of(m.key(), m.displayName()))
             .toList();
         List<DialogInput> inputs = List.of(
             Dialogs.textInput("player", "Online Player", targetName, 24, 240),
-            Dialogs.selectInput("mob", "Mob Type", mobChoices, defaultMob.getKey().getKey(), 240),
+            Dialogs.selectInput("mob", "Spawner", mobChoices, defaultType.key(), 240),
             Dialogs.textInput("amount", "Amount (e.g. 1, 16, 64)", "1", 12, 240),
             Dialogs.textInput("rate", "Rate Multiplier (e.g. 1x, 10x, 100x)", "10x", 12, 240)
         );
@@ -413,17 +413,17 @@ public final class AdminDialogs {
         String amount = Dialogs.textValue(view, "amount", "1");
         String rate = overrideRate != null ? overrideRate : Dialogs.textValue(view, "rate", "1x");
         runAdminCommand(admin, "spawner", player, mob, amount, rate);
-        EntityType mobType = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(mob.toLowerCase(Locale.ROOT)));
-        openGiveSpawner(admin, player, mobType == null ? EntityType.BLAZE : mobType);
+        SpawnerType type = SpawnerType.parse(mob);
+        openGiveSpawner(admin, player, type == null ? DEFAULT_SPAWNER : type);
     }
 
-    /** Benchmark form: simulate any mob, stack, duration, and rate multiplier against BagelSMP measured rates. */
-    public static void openBenchmarkForm(Player admin, EntityType mob, int stack, double hours, double rate) {
-        List<Dialogs.Choice> mobChoices = SpawnerLoot.knownMobs().stream()
-            .map(m -> Dialogs.Choice.of(m.getKey().getKey(), Text.titleCase(m.getKey().getKey()) + (SpawnerLoot.BAGEL.containsKey(m) ? " (Bagel measured)" : " (unmeasured)")))
+    /** Benchmark form: simulate any spawner, stack, duration, and rate multiplier against BagelSMP measured rates. */
+    public static void openBenchmarkForm(Player admin, SpawnerType type, int stack, double hours, double rate) {
+        List<Dialogs.Choice> mobChoices = SpawnerLoot.knownTypes().stream()
+            .map(m -> Dialogs.Choice.of(m.key(), m.displayName() + (SpawnerLoot.BAGEL.containsKey(m) ? " (Bagel measured)" : " (unmeasured)")))
             .toList();
         List<DialogInput> inputs = List.of(
-            Dialogs.selectInput("mob", "Mob Type", mobChoices, mob.getKey().getKey(), 260),
+            Dialogs.selectInput("mob", "Spawner", mobChoices, type.key(), 260),
             Dialogs.textInput("stack", "Stack Size", String.valueOf(stack), 12, 260),
             Dialogs.textInput("hours", "Simulated Hours (e.g. 1, 10, 24)", stripDouble(hours), 12, 260),
             Dialogs.textInput("rate", "Rate Multiplier (e.g. 1x, 10x)", Spawners.formatRate(rate), 12, 260)
@@ -433,8 +433,8 @@ public final class AdminDialogs {
             Dialogs.adminButton(Text.of("Run Benchmark", Text.ON), Text.of("Run exact drop simulation now", Text.GRAY), 160, (p, view) -> {
                 try {
                     String mobKey = Dialogs.textValue(view, "mob", "blaze");
-                    EntityType chosen = Registry.ENTITY_TYPE.get(NamespacedKey.minecraft(mobKey.toLowerCase(Locale.ROOT)));
-                    if (chosen == null) throw new IllegalArgumentException("Unknown mob: " + mobKey);
+                    SpawnerType chosen = SpawnerType.parse(mobKey);
+                    if (chosen == null) throw new IllegalArgumentException("Unknown mob or block: " + mobKey);
                     long st = Money.count(Dialogs.textValue(view, "stack", "1"));
                     if (st < 1 || st > Integer.MAX_VALUE) throw new IllegalArgumentException("Invalid stack size.");
                     double hrs = Double.parseDouble(Dialogs.textValue(view, "hours", "1"));
@@ -450,7 +450,7 @@ public final class AdminDialogs {
                     openBenchmarkResult(p, res);
                 } catch (IllegalArgumentException e) {
                     p.sendMessage(Text.error(e.getMessage()));
-                    openBenchmarkForm(p, mob, stack, hours, rate);
+                    openBenchmarkForm(p, type, stack, hours, rate);
                 }
             })
         );
@@ -469,7 +469,7 @@ public final class AdminDialogs {
     /** Displays a benchmark result vs expected and BagelSMP measured baselines. */
     public static void openBenchmarkResult(Player admin, SpawnerLoot.BenchmarkResult res) {
         StringBuilder sb = new StringBuilder();
-        sb.append(res.stack()).append("x ").append(Text.titleCase(res.mob().getKey().getKey()))
+        sb.append(res.stack()).append("x ").append(res.type().displayName())
             .append(" @ ").append(Spawners.formatRate(res.rate()))
             .append(" (profile: ").append(res.profile()).append(")\n");
         sb.append("Simulated ").append(stripDouble(res.hours())).append("h (").append(Money.number(res.cycles())).append(" cycles, ")
@@ -492,25 +492,25 @@ public final class AdminDialogs {
             .append(Money.brief(dollars1x)).append(" @ 1.0x | ")
             .append(Money.brief(dollars1x * 2)).append(" @ 2.0x | ")
             .append(Money.brief(dollars1x * 3)).append(" @ 3.0x");
-        if (!res.measuredOnBagel()) sb.append("\n(Note: this mob was not measured on BagelSMP)");
+        if (!res.measuredOnBagel()) sb.append("\n(Note: this spawner was not measured on BagelSMP)");
 
         List<ActionButton> buttons = List.of(
             Dialogs.adminButton(Text.of("Re-run", Text.ON), null, 130, (p, v) -> {
                 var cfg = SMPCore.get().getConfig();
-                var next = SpawnerLoot.benchmark(res.profile(), res.mob(), res.stack(), res.hours(), res.rate(),
+                var next = SpawnerLoot.benchmark(res.profile(), res.type(), res.stack(), res.hours(), res.rate(),
                     cfg.getLong("spawners.seconds-per-cycle", 25), cfg.getInt("spawners.mobs-per-cycle", 2), ThreadLocalRandom.current());
                 openBenchmarkResult(p, next);
             }),
             Dialogs.adminButton(Text.of("Change Parameters", Text.accent()), null, 150,
-                (p, v) -> openBenchmarkForm(p, res.mob(), res.stack(), res.hours(), res.rate())),
-            Dialogs.adminButton(Text.of("Edit Mob Rates", Text.WHITE), null, 130,
-                (p, v) -> openEditMobRates(p, res.mob()))
+                (p, v) -> openBenchmarkForm(p, res.type(), res.stack(), res.hours(), res.rate())),
+            Dialogs.adminButton(Text.of("Edit Rates", Text.WHITE), null, 130,
+                (p, v) -> openEditMobRates(p, res.type()))
         );
 
         ActionButton back = Dialogs.adminButton(Text.of("Back", Text.OFF), null, 150, (p, v) -> openSpawners(p));
         Dialogs.show(admin, Dialogs.multiAction(
-            Component.text("Benchmark: " + Text.titleCase(res.mob().getKey().getKey())),
-            List.of(Dialogs.item(SMPCore.get().shop().spawner(res.mob(), res.rate()), Component.text(sb.toString(), Text.WHITE))),
+            Component.text("Benchmark: " + res.type().displayName()),
+            List.of(Dialogs.item(SMPCore.get().shop().spawner(res.type(), res.rate()), Component.text(sb.toString(), Text.WHITE))),
             List.of(),
             buttons,
             back,
@@ -518,22 +518,22 @@ public final class AdminDialogs {
         ));
     }
 
-    /** Pick a mob whose spawners.yml hourly rates to edit. */
+    /** Pick a spawner whose spawners.yml hourly rates to edit. */
     public static void openMobRatesPicker(Player admin) {
         List<ActionButton> buttons = new ArrayList<>();
-        for (EntityType mob : SpawnerLoot.knownMobs()) {
-            List<SpawnerLoot.Rate> rates = SpawnerLoot.bagelRates(mob);
+        for (SpawnerType type : SpawnerLoot.knownTypes()) {
+            List<SpawnerLoot.Rate> rates = SpawnerLoot.bagelRates(type);
             double total = rates == null ? 0 : rates.stream().mapToDouble(SpawnerLoot.Rate::perHour).sum();
-            String label = Text.titleCase(mob.getKey().getKey());
+            String label = type.displayName();
             Component tip = Text.of((rates == null ? "No bagel rates" : fmtRate(total) + " items/hr @ 1x")
-                + (SpawnerLoot.BAGEL.containsKey(mob) ? " (Bagel measured)" : " (editable estimate)"), Text.GRAY);
+                + (SpawnerLoot.BAGEL.containsKey(type) ? " (Bagel measured)" : " (editable estimate)"), Text.GRAY);
             buttons.add(Dialogs.adminButton(Text.of(label, Text.accent()), tip, 140,
-                (p, v) -> openEditMobRates(p, mob)));
+                (p, v) -> openEditMobRates(p, type)));
         }
         ActionButton back = Dialogs.adminButton(Text.of("Back", Text.OFF), null, 150, (p, v) -> openSpawners(p));
         Dialogs.show(admin, Dialogs.multiAction(
             Component.text("Edit spawners.yml Rates"),
-            List.of(Dialogs.text(Text.of("Select a mob to edit its drops per spawner per hour (at 1.0x rate):", Text.GRAY))),
+            List.of(Dialogs.text(Text.of("Select a spawner to edit its drops per spawner per hour (at 1.0x rate):", Text.GRAY))),
             List.of(),
             buttons,
             back,
@@ -541,9 +541,9 @@ public final class AdminDialogs {
         ));
     }
 
-    /** Edits one mob's drops/hr directly in spawners.yml and reloads. */
-    public static void openEditMobRates(Player admin, EntityType mob) {
-        List<SpawnerLoot.Rate> rates = SpawnerLoot.bagelRates(mob);
+    /** Edits one spawner's drops/hr directly in spawners.yml and reloads. */
+    public static void openEditMobRates(Player admin, SpawnerType type) {
+        List<SpawnerLoot.Rate> rates = SpawnerLoot.bagelRates(type);
         List<SpawnerLoot.Rate> editable = rates == null ? List.of() : rates;
         List<DialogInput> inputs = new ArrayList<>();
         for (int i = 0; i < editable.size(); i++) {
@@ -559,7 +559,7 @@ public final class AdminDialogs {
                     File file = new File(SMPCore.get().getDataFolder(), "spawners.yml");
                     YamlConfiguration yaml = new YamlConfiguration();
                     if (file.exists()) yaml.load(file);
-                    String mobPath = "mobs." + mob.getKey().getKey() + ".drops";
+                    String mobPath = "mobs." + type.key() + ".drops";
                     yaml.set(mobPath, null);
                     for (int i = 0; i < editable.size(); i++) {
                         String raw = Dialogs.textValue(view, "drop_" + i, "0");
@@ -578,17 +578,17 @@ public final class AdminDialogs {
                     }
                     yaml.save(file);
                     SMPCore.get().reload();
-                    p.sendMessage(Text.of("Saved " + Text.titleCase(mob.getKey().getKey()) + " rates to spawners.yml.", Text.MONEY));
+                    p.sendMessage(Text.of("Saved " + type.displayName() + " rates to spawners.yml.", Text.MONEY));
                 } catch (Exception e) {
                     p.sendMessage(Text.error(e.getMessage()));
                 }
-                openEditMobRates(p, mob);
+                openEditMobRates(p, type);
             })
         );
 
         ActionButton back = Dialogs.adminButton(Text.of("Back", Text.OFF), null, 150, (p, v) -> openMobRatesPicker(p));
         Dialogs.show(admin, Dialogs.multiAction(
-            Component.text(Text.titleCase(mob.getKey().getKey()) + " Drop Rates"),
+            Component.text(type.displayName() + " Drop Rates"),
             List.of(Dialogs.text(Text.of("Set a drop to 0 to remove it. Values are per 1 spawner per hour at 1.0x.", Text.GRAY))),
             inputs,
             buttons,
@@ -656,7 +656,7 @@ public final class AdminDialogs {
                 openPlayer(p, target);
             }),
             Dialogs.adminButton(Text.of("Give Spawner", Text.accent()), Text.of("Give normal or boosted spawners", Text.GRAY), 150,
-                (p, v) -> openGiveSpawner(p, target.name(), EntityType.BLAZE)),
+                (p, v) -> openGiveSpawner(p, target.name(), DEFAULT_SPAWNER)),
             Dialogs.adminButton(Text.of("Sell Progress", Text.WHITE), Text.of("Edit category sell progress", Text.GRAY), 150,
                 (p, v) -> openPlayerProgress(p, target)),
             Dialogs.adminButton(Text.of("Settings & Homes (Chest)", Text.GRAY), Text.of("Open full chest controls for settings & homes", Text.GRAY), 150,

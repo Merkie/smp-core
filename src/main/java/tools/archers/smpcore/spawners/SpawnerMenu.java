@@ -3,7 +3,6 @@ package tools.archers.smpcore.spawners;
 import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Material;
-import org.bukkit.entity.EntityType;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Items;
@@ -18,7 +17,7 @@ import tools.archers.smpcore.sell.SellService;
 
 /**
  * A shop spawner's storage, titled like BagelSMP's "39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ": the drops at 0-44 (click one
- * to take it), previous page at 45, Sell All at 48, the mob's head with what's stored and how full
+ * to take it), previous page at 45, Sell All at 48, the mob's head (or the block) with what's stored and how full
  * at 49, Drop Page at 50 (throws the page's items like pressing Q) and next page at 53.
  */
 public final class SpawnerMenu extends Menu {
@@ -29,7 +28,7 @@ public final class SpawnerMenu extends Menu {
     private final Player player;
 
     SpawnerMenu(Player player, Spawner spawner, long page) {
-        super(6, spawner.count + " " + Text.smallCaps(spawner.mobName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
+        super(6, spawner.count + " " + Text.smallCaps(spawner.type.displayName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
         this.player = player;
         this.spawner = spawner;
         this.page = page;
@@ -66,9 +65,9 @@ public final class SpawnerMenu extends Menu {
         button(50, Icon.of(Material.DROPPER).name("Drop Page").lore("Click to drop this page's items").build(), e -> dropPage());
     }
 
-    /** The mob's head: "39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ", optional custom rate, then each item stored ("14K Bone"), then how full it is. */
+    /** The mob's head or the block: "39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ", optional custom rate, then each item stored ("14K Bone"), then how full it is. */
     private ItemStack info() {
-        Icon head = Icon.of(head(spawner.mob)).name(spawner.count + " " + Text.smallCaps(spawner.mobName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
+        Icon head = Icon.of(head(spawner.type)).name(spawner.count + " " + Text.smallCaps(spawner.type.displayName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
         if (Math.abs(spawner.rate - 1.0) >= 1e-6) head.lore(Text.of("Rate: ", Text.GRAY, Spawners.formatRate(spawner.rate), Text.accent()));
         for (Spawner.Entry entry : spawner.loot) head.lore(Text.of(Money.number(entry.amount), Text.accent(), " " + Catalog.name(entry.item), Text.WHITE));
         long capacity = spawner.capacity(SMPCore.get().getConfig().getLong("spawners.capacity-per-spawner", 2304));
@@ -76,8 +75,9 @@ public final class SpawnerMenu extends Menu {
         return head.lore(Text.of("(" + percent + "% filled)", Text.accent())).build();
     }
 
-    private static Material head(EntityType mob) {
-        return switch (mob) {
+    private static Material head(SpawnerType type) {
+        if (type.isBlock()) return type.block();
+        return switch (type.mob()) {
             case SKELETON -> Material.SKELETON_SKULL;
             case WITHER_SKELETON -> Material.WITHER_SKELETON_SKULL;
             case ZOMBIE -> Material.ZOMBIE_HEAD;
@@ -85,7 +85,7 @@ public final class SpawnerMenu extends Menu {
             case PIGLIN -> Material.PIGLIN_HEAD;
             case ENDER_DRAGON -> Material.DRAGON_HEAD;
             default -> {
-                Material egg = Material.matchMaterial(mob.getKey().getKey() + "_spawn_egg");
+                Material egg = Material.matchMaterial(type.key() + "_spawn_egg");
                 yield egg != null ? egg : Material.SPAWNER;
             }
         };

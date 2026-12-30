@@ -23,13 +23,13 @@ class SpawnerLootTest {
 
     @Test
     void bagelRatesAreTheFiveMinuteCountsPerSpawnerPerHour() {
-        var cow = SpawnerLoot.BAGEL.get(EntityType.COW);
+        var cow = SpawnerLoot.BAGEL.get(SpawnerType.of(EntityType.COW));
         assertEquals(Material.LEATHER, cow.get(0).item());
         assertEquals(98 * 12.0 / 47, cow.get(0).perHour(), 1e-9);
-        assertEquals(108, SpawnerLoot.BAGEL.get(EntityType.BLAZE).get(0).perHour(), 1e-9);
-        assertTrue(SpawnerLoot.supported("bagel", EntityType.SPIDER), "unmeasured classic mobs fall back to donut drops");
-        assertFalse(SpawnerLoot.supported("bagel", EntityType.ZOMBIE));
-        assertFalse(SpawnerLoot.supported("vanilla", EntityType.COW));
+        assertEquals(108, SpawnerLoot.BAGEL.get(SpawnerType.of(EntityType.BLAZE)).get(0).perHour(), 1e-9);
+        assertTrue(SpawnerLoot.supported("bagel", SpawnerType.of(EntityType.SPIDER)), "unmeasured classic mobs fall back to donut drops");
+        assertFalse(SpawnerLoot.supported("bagel", SpawnerType.of(EntityType.ZOMBIE)));
+        assertFalse(SpawnerLoot.supported("vanilla", SpawnerType.of(EntityType.COW)));
     }
 
     @Test
@@ -51,17 +51,40 @@ class SpawnerLootTest {
     void spawnersYamlLoadsAllNineShopMobsAndMatchesMeasuredBaselines() {
         var yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(getClass().getResourceAsStream("/spawners.yml"), StandardCharsets.UTF_8));
         SpawnerLoot.load(yaml, null);
-        assertTrue(SpawnerLoot.supported("bagel", EntityType.ZOMBIE), "spawners.yml configures zombie rates");
-        assertEquals(108.0, SpawnerLoot.bagelRates(EntityType.BLAZE).get(0).perHour(), 1e-6);
-        assertEquals(98 * 12.0 / 47, SpawnerLoot.bagelRates(EntityType.COW).get(0).perHour(), 1e-4);
-        assertEquals(67 * 12.0 / 11, SpawnerLoot.bagelRates(EntityType.IRON_GOLEM).get(0).perHour(), 1e-4);
+        assertTrue(SpawnerLoot.supported("bagel", SpawnerType.of(EntityType.ZOMBIE)), "spawners.yml configures zombie rates");
+        assertEquals(108.0, SpawnerLoot.bagelRates(SpawnerType.of(EntityType.BLAZE)).get(0).perHour(), 1e-6);
+        assertEquals(98 * 12.0 / 47, SpawnerLoot.bagelRates(SpawnerType.of(EntityType.COW)).get(0).perHour(), 1e-4);
+        assertEquals(67 * 12.0 / 11, SpawnerLoot.bagelRates(SpawnerType.of(EntityType.IRON_GOLEM)).get(0).perHour(), 1e-4);
+    }
+
+    @Test
+    void blockSpawnersMakeTheirBlockInEveryProfile() {
+        var log = SpawnerType.parse("minecraft:oak_log");
+        assertEquals(new SpawnerType(null, Material.OAK_LOG), log);
+        assertEquals("oak_log", log.key());
+        assertEquals("Oak Log", log.displayName());
+        assertEquals(SpawnerType.of(EntityType.PIG), SpawnerType.parse("pig"));
+        assertNull(SpawnerType.parse("air"));
+        assertNull(SpawnerType.parse("player"));
+        assertNull(SpawnerType.parse("nonsense"));
+        for (String profile : new String[] {"bagel", "donut", "vanilla"}) {
+            assertTrue(SpawnerLoot.supported(profile, log), profile);
+            assertEquals(java.util.Map.of(Material.OAK_LOG, 1080.0), SpawnerLoot.expectedPerHour(profile, log, 10, 1.0, 25, 2), profile);
+            long made = SpawnerLoot.rollBatch(profile, log, 288_000, new SplittableRandom(7)).get(Material.OAK_LOG);
+            assertEquals(108_000, made, 1_500, profile);
+        }
+
+        var yaml = YamlConfiguration.loadConfiguration(new InputStreamReader(getClass().getResourceAsStream("/spawners.yml"), StandardCharsets.UTF_8));
+        SpawnerLoot.load(yaml, null);
+        assertTrue(SpawnerLoot.knownTypes().contains(log));
+        assertTrue(SpawnerLoot.knownTypes().contains(SpawnerType.parse("cobblestone")));
     }
 
     @Test
     void boostedBatchRollsAndBenchmarkScaleLinearlyWithRate() {
         var random = new SplittableRandom(42);
         // 10 blaze spawners at 10x rate = 10,800 rods/hr vs 1,080 rods/hr Bagel 1x baseline
-        var res = SpawnerLoot.benchmark("bagel", EntityType.BLAZE, 10, 100.0, 10.0, 25, 2, random);
+        var res = SpawnerLoot.benchmark("bagel", SpawnerType.of(EntityType.BLAZE), 10, 100.0, 10.0, 25, 2, random);
         assertTrue(res.measuredOnBagel());
         assertEquals(1, res.drops().size());
         var rods = res.drops().get(0);
@@ -71,7 +94,7 @@ class SpawnerLootTest {
         assertEquals(10_800.0, rods.simulatedPerHour(), 10_800.0 * 0.02);
 
         // Huge boosted batch (>2048 rolls) uses fast analytical sampling and stays accurate
-        var huge = SpawnerLoot.rollBatch("bagel", EntityType.COW, 288_000, random); // 1000 spawner-hours
+        var huge = SpawnerLoot.rollBatch("bagel", SpawnerType.of(EntityType.COW), 288_000, random); // 1000 spawner-hours
         assertEquals(98 * 12.0 / 47 * 1000, huge.get(Material.LEATHER), 500.0);
         assertEquals(325 * 12.0 / 47 * 1000, huge.get(Material.BEEF), 600.0);
     }

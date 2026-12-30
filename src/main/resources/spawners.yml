@@ -52,3 +52,12 @@ mobs:
     drops:
       gold_nugget: 72.0
       rotten_flesh: 36.0
+  # Spawners that make a block, in every loot profile. A block that isn't listed makes 108 of itself.
+  oak_log:
+    measured: false
+    drops:
+      oak_log: 108.0
+  cobblestone:
+    measured: false
+    drops:
+      cobblestone: 108.0

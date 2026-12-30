@@ -2,7 +2,7 @@
 # Items: price is for one item (cents allowed: 0.5). amount is where the buy screen starts.
 # slot is where the item shows in its category (0-44; default 9, 10, 11... in order). name and color
 # (hex) change how it's shown. A category with currency: shards is paid in shards from /afk.
-# Spawners take a mob (spawner: pig). Run /smp reload after editing.
+# Spawners take a mob (spawner: pig) or the block they make (spawner: oak_log). Run /smp reload after editing.
 categories:
   end:
     name: End
@@ -82,3 +82,6 @@ categories:
       - {spawner: zombified_piglin, price: 2250, color: "#E39191"}
       - {spawner: blaze, price: 2250, color: "#FFA033"}
       - {spawner: iron_golem, price: 2250, color: "#D8D8D8"}
+      # Not on BagelSMP
+      - {spawner: oak_log, price: 2250, color: "#B8945F"}
+      - {spawner: cobblestone, price: 750, color: "#9A9A9A"}
