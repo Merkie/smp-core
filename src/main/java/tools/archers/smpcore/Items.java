@@ -4,6 +4,7 @@ import java.util.Collection;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.util.Vector;
 
 public final class Items {
     /** Other plugins put this (a boolean) on items that players shouldn't lose to /sell or /orders by accident. */
@@ -19,7 +20,8 @@ public final class Items {
     public static void give(Player player, Collection<ItemStack> items) {
         if (items.isEmpty()) return;
         var leftover = player.getInventory().addItem(items.toArray(ItemStack[]::new));
-        for (ItemStack item : leftover.values()) player.getWorld().dropItemNaturally(player.getLocation(), item, drop -> {
+        for (ItemStack item : leftover.values()) player.getWorld().dropItem(player.getLocation(), item, drop -> {
+            drop.setVelocity(new Vector()); // items are thrown a block or two otherwise, out of reach or into lava
             drop.setOwner(player.getUniqueId());
             drop.setCanMobPickup(false);
         });
