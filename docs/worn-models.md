@@ -39,7 +39,9 @@ Displays that ride a player would cover that player's own camera, so the model i
 
 The server tells nobody which way a player's body faces. Each game works it out from the steps and head turns it receives, and `Player.getBodyYaw()` is something else: off by 45° when walking after a turn, and by up to 100° when strafing. `ClientBody` repeats the game's calculation. `Worn` sends the result two ticks ahead, in the same ticks in which the server sends the player's own movement (`Tracker`), because that is when both start gliding. The head is sent as it is.
 
-Two limits: at each start and end of sneaking the model follows a tick late. And somebody who comes near a wearer who stands still sees the body facing the way the head does, so the model can be off for them until the wearer moves.
+A game that starts showing a player takes the body's direction from the head's in the packet that adds them. For a wearer who stands still that can be 50° off the model. With PacketEvents installed, `FirstLook` puts the body's direction into that packet and sends the head's right after it.
+
+Limits: at each start and end of sneaking the model follows a tick late. And without PacketEvents, or when the model is put on only after somebody came near, that newcomer sees the model turned away from the body until the wearer moves.
 
 After changes, measure against a real client: compare the display's matrix with the body's from `LivingEntityRenderer` while a bot strafes, turns and sneaks.
 

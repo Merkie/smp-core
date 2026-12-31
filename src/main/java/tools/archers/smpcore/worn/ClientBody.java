@@ -84,6 +84,11 @@ final class ClientBody implements Cloneable {
         if (Math.abs(head) > MOST_HEAD_TURN) body += head - Math.signum(head) * MOST_HEAD_TURN;
     }
 
+    /** The way the body is turned, without the twist of a swing. */
+    float facing() {
+        return body;
+    }
+
     /** The way the body is drawn after the last tick. */
     float yaw() {
         float share = swing > 1 ? (swing - 1f) / swingTicks : 0;

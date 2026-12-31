@@ -119,6 +119,16 @@ public final class WornModels implements Listener {
         return wearers.computeIfAbsent(player.getUniqueId(), id -> new Wearer(player));
     }
 
+    /** Whether the player has a model on, also while it doesn't show for a moment. */
+    boolean wearsAny(Player player) {
+        return models.stream().anyMatch(model -> model.wornBy(player));
+    }
+
+    /** Which way those who are watching see the player's body. */
+    float body(Player player) {
+        return wearer(player).body.facing();
+    }
+
     /** Tops up an effect that a full set gives. Regeneration heals by counting its duration down, so it must not restart every second. */
     public static void giveEffect(Player player, PotionEffectType type, int amplifier) {
         PotionEffect now = player.getPotionEffect(type);

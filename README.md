@@ -15,7 +15,7 @@ Nothing open source covered all of this well when this was written (October 2026
 Requires **Paper 1.21.11 or newer** and the Java version required by that Paper release (Java 21 for 1.21.11, Java 25 for 26.3). Version 0.7.0 is integration-tested on Paper 1.21.11 and startup-tested on 26.3 with all prices loaded. Earlier versions also passed the menu suite on 26.1.2.
 
 1. Put `smp-core-<version>.jar` in `plugins/`.
-2. Optional: install [PacketEvents](https://modrinth.com/plugin/packetevents) 2.14+ for BagelSMP's `Worth: $X` line under items when you hover over them.
+2. Optional: install [PacketEvents](https://modrinth.com/plugin/packetevents) 2.14+ for BagelSMP's `Worth: $X` line under items when you hover over them. It also lets somebody who comes near a player in the Cupid Set see the wings and bow straight at once.
 3. Optional: install [Vault](https://github.com/MilkBowl/Vault). SMPCore then provides the server's economy, so shops and other plugins use the same balances. Remove any other economy plugin, such as EssentialsX Economy.
 4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml`, `crates.yml`, `shop.yml`, `spawners.yml` and `data.db`.
 5. Join as an operator and run `/smp setup` to name the server and pick its colors.

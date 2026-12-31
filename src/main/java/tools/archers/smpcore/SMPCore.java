@@ -53,6 +53,7 @@ import tools.archers.smpcore.teleport.Requests;
 import tools.archers.smpcore.world.AfkArea;
 import tools.archers.smpcore.world.FastHoppers;
 import tools.archers.smpcore.world.RandomTeleport;
+import tools.archers.smpcore.worn.FirstLook;
 import tools.archers.smpcore.worn.WornModels;
 
 public final class SMPCore extends JavaPlugin implements Listener {
@@ -174,6 +175,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         nameCommands();
         if (events.getPlugin("packetevents") != null) {
             WorthDisplay.register(this);
+            FirstLook.register(this);
             getLogger().info("Showing item worth in tooltips through PacketEvents.");
         } else {
             getLogger().info("Install PacketEvents to show item worth in tooltips.");

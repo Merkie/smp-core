@@ -117,6 +117,31 @@ try {
     assert.ok(Math.abs(at - buyer) < 1, `wearer at ${at}, viewer at ${buyer}`)
     assert.equal(await riding(), parts)
   })
+  await step('a newcomer is shown the body the way Buyer sees it (needs PacketEvents)', async () => {
+    const guest = new Player('Guest')
+    await guest.join()
+    try {
+      await wearer.say('/gamemode spectator Guest')
+      await wearer.say('/tp Guest ~600 200 ~600')
+      // Looking round pulls the body to 90 degrees; looking back to 45 leaves it there
+      for (const yaw of [0, 90, 140, 45]) {
+        wearer.bot._client.write('look', { yaw, pitch: 0, flags: { onGround: true, hasHorizontalCollision: false } })
+        await sleep(500)
+      }
+      const id = wearer.bot.entity.id
+      const told = []
+      guest.bot._client.on('spawn_entity', (p) => p.entityId === id && told.push(p.headPitch))
+      guest.bot._client.on('entity_head_rotation', (p) => p.entityId === id && told.push(p.headYaw))
+      await wearer.say('/tp Guest Tester')
+      await sleep(1500)
+      const angles = told.map((angle) => (angle * 360) / 256)
+      // Angles are sent in steps of 1.4 degrees
+      assert.ok(angles.length === 2 && Math.abs(angles[0] - 90) < 3 && Math.abs(angles[1] - 45) < 3, `told ${angles}, not the body at 90 and then the head at 45`)
+      assert.equal(await displays(), parts)
+    } finally {
+      guest.bot.quit()
+    }
+  })
   await step('invisibility hides it', async () => {
     await wearer.say('/effect give Tester invisibility 5')
     await sleep(800)
