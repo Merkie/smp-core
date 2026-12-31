@@ -177,14 +177,14 @@ names:
     await buyer.expectMessage(/Sky 4 /)
   })
 
-  await step('a + rank with an end shows its time and is never made shorter', async () => {
+  await step('bought days of the + rank add up, and the time left shows', async () => {
     await command('/smp plus give Buyer 7', /^Gave Buyer .*\+ for 7 days\.$/)
-    await command('/smp plus give Buyer 1', /^Buyer already has .*\+ for longer: 6d 23h/)
+    await command('/smp plus give Buyer 3', /^Gave Buyer .*\+ for 3 more days\.$/)
     await sleep(1500)
-    assert.ok(buyer.sidebar().some((line) => /\+ 6d 23h/.test(line.text)), 'sidebar')
-    await command('/smp plus list', /Buyer.*6d 23h/)
+    assert.ok(buyer.sidebar().some((line) => /\+ 9d 23h/.test(line.text)), 'sidebar')
+    await command('/smp plus list', /Buyer.*9d 23h/)
     await command('/smp plus give Buyer', /^Gave Buyer .*\+\.$/)
-    await command('/smp plus give Buyer 7', /already has .*\+\.$/)
+    await command('/smp plus give Buyer 7', /already has .*\+ for good\.$/)
     await command('/smp plus remove Buyer', /^Took /)
   })
 

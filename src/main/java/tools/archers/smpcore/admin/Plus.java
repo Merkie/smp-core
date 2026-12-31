@@ -64,6 +64,15 @@ public final class Plus implements Listener {
         return true;
     }
 
+    /**
+     * Adds bought time, to what they still have or from now. Returns false if they have it for good.
+     * For time that doesn't add up, such as a vote's day, use grantUntil.
+     */
+    public boolean extend(UUID uuid, Duration time) {
+        long from = Math.max(until(uuid), System.currentTimeMillis());
+        return from != FOREVER && grantUntil(uuid, Math.addExact(from, time.toMillis()));
+    }
+
     /** Returns false if they didn't have it from here. */
     public boolean revoke(UUID uuid) {
         boolean removed = db.update("DELETE FROM plus WHERE uuid = ?", uuid) == 1;

@@ -35,6 +35,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Database;
 import tools.archers.smpcore.Items;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.amethyst.AmethystItems;
@@ -210,16 +211,21 @@ public final class Crates implements Listener {
                 r.getLong(5), r.getLong(6), r.getInt(7), r.getLong(8)), player.getUniqueId(), value);
     }
 
+    /**
+     * Items and experience are on disk with the player before the saved reward goes, so a crash loses
+     * neither. Money and shards go together with it.
+     */
     private void hand(Player player, Owed owed) {
+        // The time it waited for the player doesn't count
+        for (ItemStack item : owed.items()) AmethystItems.postpone(item, System.currentTimeMillis() - owed.created());
+        Items.give(player, owed.items());
+        if (owed.experience() > 0) player.giveExp(owed.experience());
+        if (!owed.items().isEmpty() || owed.experience() > 0) PlayerSaves.write(player);
         db.transaction(() -> {
             db.update("DELETE FROM crate_rewards WHERE id = ?", owed.id());
             if (owed.money() > 0) SMPCore.get().accounts().deposit(player.getUniqueId(), owed.money());
             if (owed.shards() > 0) SMPCore.get().shards().add(player.getUniqueId(), owed.shards());
         });
-        // The time it waited for the player doesn't count
-        for (ItemStack item : owed.items()) AmethystItems.postpone(item, System.currentTimeMillis() - owed.created());
-        Items.give(player, owed.items());
-        if (owed.experience() > 0) player.giveExp(owed.experience());
     }
 
     /** Rewards of openings that the player left, or died, in the middle of. */

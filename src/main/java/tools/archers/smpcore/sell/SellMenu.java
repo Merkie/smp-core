@@ -6,6 +6,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.catalog.SellCategory;
@@ -35,6 +36,7 @@ public final class SellMenu extends Menu {
         SellService.Sale sale = SMPCore.get().sell().sell(player, items);
         Items.give(player, sale.kept());
         if (sale.total() > 0) {
+            PlayerSaves.soon(player);
             player.updateInventory(); // worth tooltips follow a new multiplier
             player.sendMessage(Text.of("+" + Money.brief(sale.total()), Text.MONEY));
             SMPCore.get().effects().hotbar(player, Text.of("Sold " + sale.count() + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));

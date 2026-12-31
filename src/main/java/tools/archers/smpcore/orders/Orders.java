@@ -16,9 +16,12 @@ import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Database;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.amethyst.AmethystItems;
 import tools.archers.smpcore.catalog.Catalog;
+import tools.archers.smpcore.cupid.CupidSet;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.settings.Setting;
 
@@ -134,7 +137,7 @@ public final class Orders {
         int taken = 0;
         List<ItemStack> stored = new ArrayList<>(order.stored.stream().map(ItemStack::clone).toList());
         for (ItemStack item : items) {
-            int take = Catalog.key(item).equals(order.item) && !tools.archers.smpcore.cupid.CupidSet.isCupid(item) && !tools.archers.smpcore.Items.isKept(item) ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
+            int take = Catalog.key(item).equals(order.item) && deliverable(item) ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
             if (take > 0) {
                 ItemStack part = item.clone();
                 part.setAmount(take);
@@ -160,6 +163,7 @@ public final class Orders {
         order.open = open;
         order.stored.clear();
         order.stored.addAll(stored);
+        PlayerSaves.soon(deliverer);
         String name = name(order);
         deliverer.sendMessage(Text.of("+" + Money.brief(pay), Text.MONEY));
         SMPCore.get().effects().hotbar(deliverer, Text.of("Delivered " + count + " " + name + " for ", Text.GRAY, Money.brief(pay), Text.MONEY));
@@ -168,6 +172,11 @@ public final class Orders {
         if (!order.open) SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS,
             Text.of("Your order for " + order.amount + " " + name + " is complete. Collect it in ", Text.GRAY, "/orders", Text.accent(), ".", Text.GRAY));
         return kept;
+    }
+
+    /** Special items look like the plain one that was ordered, but aren't: Amethyst items are gone after a few days. */
+    private static boolean deliverable(ItemStack item) {
+        return !AmethystItems.isAmethyst(item) && !CupidSet.isCupid(item) && !Items.isKept(item);
     }
 
     /** Gives the owner as many waiting items as fit; deletes the order once it's closed and empty. */
@@ -187,6 +196,7 @@ public final class Orders {
         order.stored.addAll(rest);
         if (!order.open && order.stored.isEmpty()) delete(order);
         else save(order);
+        PlayerSaves.now(owner);
     }
 
     /** Closes an open order and refunds what hasn't been delivered. */

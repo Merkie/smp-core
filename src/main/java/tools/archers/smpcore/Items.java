@@ -15,11 +15,14 @@ public final class Items {
         return item.getPersistentDataContainer().has(KEEP);
     }
 
-    /** Puts items in the player's inventory, dropping whatever doesn't fit at their feet. */
+    /** Puts items in the player's inventory. Whatever doesn't fit drops at their feet, where only they can pick it up. */
     public static void give(Player player, Collection<ItemStack> items) {
         if (items.isEmpty()) return;
         var leftover = player.getInventory().addItem(items.toArray(ItemStack[]::new));
-        for (ItemStack item : leftover.values()) player.getWorld().dropItemNaturally(player.getLocation(), item);
+        for (ItemStack item : leftover.values()) player.getWorld().dropItemNaturally(player.getLocation(), item, drop -> {
+            drop.setOwner(player.getUniqueId());
+            drop.setCanMobPickup(false);
+        });
     }
 
     public static void give(Player player, ItemStack item) {

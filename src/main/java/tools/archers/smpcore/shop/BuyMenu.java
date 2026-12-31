@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Names;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Buttons;
@@ -73,7 +74,10 @@ public final class BuyMenu extends Menu {
             return;
         }
         ItemStack stack = product.stack(amount);
-        if (stack != null) Items.give(player, stack);
+        if (stack != null) {
+            Items.give(player, stack);
+            PlayerSaves.soon(player);
+        }
         for (String command : product.commands()) {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("{player}", player.getName()).replace("{amount}", String.valueOf(amount)));
         }

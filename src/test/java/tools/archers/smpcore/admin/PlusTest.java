@@ -3,6 +3,7 @@ package tools.archers.smpcore.admin;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -28,6 +29,24 @@ class PlusTest {
             assertEquals(Plus.FOREVER, plus.until(player));
             assertTrue(plus.revoke(player));
             assertFalse(plus.granted(player));
+        }
+    }
+
+    @Test
+    void boughtDaysAddUpAndAVotesDayDoesNot(@TempDir Path folder) throws Exception {
+        try (var db = new Database(folder.resolve("days.db").toFile())) {
+            var plus = new Plus(null, db);
+            UUID player = UUID.randomUUID();
+            long now = System.currentTimeMillis();
+            assertTrue(plus.extend(player, Duration.ofDays(10)));
+            assertTrue(plus.extend(player, Duration.ofDays(30)));
+            assertTrue(plus.extend(player, Duration.ofDays(7)));
+            assertEquals(now + 47 * DAY, plus.until(player), 5_000);
+            assertFalse(plus.grantUntil(player, now + DAY));
+            assertEquals(now + 47 * DAY, plus.until(player), 5_000);
+            assertTrue(plus.grant(player));
+            assertFalse(plus.extend(player, Duration.ofDays(30)));
+            assertEquals(Plus.FOREVER, plus.until(player));
         }
     }
 

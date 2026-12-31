@@ -12,6 +12,7 @@ import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Database;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.amethyst.AmethystItems;
@@ -88,6 +89,7 @@ public final class AuctionHouse {
             seller.getUniqueId(), seller.getName(), item.serializeAsBytes(), price, now, expires);
         Listing listing = new Listing(id, seller.getUniqueId(), seller.getName(), item.clone(), price, now, expires);
         listings.put(id, listing);
+        PlayerSaves.now(seller); // without the item, or a crash would copy it
         seller.sendMessage(Text.of("You listed ", Text.GRAY, describe(item), Text.NAME, " for ", Text.GRAY, Money.brief(price), Text.MONEY, ".", Text.GRAY));
         return listing;
     }
@@ -112,6 +114,7 @@ public final class AuctionHouse {
         if (!paid[0]) return Result.FUNDS;
         listings.remove(id);
         Items.give(buyer, listing.item());
+        PlayerSaves.now(buyer);
         buyer.sendMessage(Text.of("Purchased", Text.accent(), " " + describe(listing.item()) + " from ", Text.GRAY, listing.sellerName(), Text.accent(), "!", Text.GRAY));
         SMPCore.get().effects().alert(listing.seller(), Setting.AUCTION_ALERTS, Text.of(buyer.getName(), Text.NAME, " bought your ", Text.GRAY,
             describe(listing.item()), Text.NAME, " for ", Text.GRAY, Money.brief(toSeller), Text.MONEY, ".", Text.GRAY));
@@ -125,6 +128,7 @@ public final class AuctionHouse {
         db.update("DELETE FROM listings WHERE id = ?", id);
         listings.remove(id);
         Items.give(seller, listing.item());
+        PlayerSaves.now(seller);
         seller.sendMessage(Text.of("You unlisted ", Text.GRAY, describe(listing.item()), Text.NAME, ".", Text.GRAY));
         return true;
     }

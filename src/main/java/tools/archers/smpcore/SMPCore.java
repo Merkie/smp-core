@@ -196,6 +196,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> amethystListener.tickElytraTrails(), 10L, 10L);
         scheduler.runTaskTimer(this, () -> crates.tickKeyAll(), 20L, 20L);
         scheduler.runTaskTimer(this, () -> plus.expire(), 20L, 20L);
+        scheduler.runTaskTimer(this, PlayerSaves::tick, 20L, 20L);
         scheduler.runTaskTimer(this, () -> worn.tick(), 1L, 1L);
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(CupidModel::giveSetBonus), 20L, 20L);
         crates.spawnHolograms();

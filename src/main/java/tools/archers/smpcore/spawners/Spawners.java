@@ -43,6 +43,7 @@ import org.bukkit.loot.LootTable;
 import org.bukkit.loot.Lootable;
 import org.bukkit.persistence.PersistentDataType;
 import tools.archers.smpcore.Database;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 
@@ -205,6 +206,7 @@ public final class Spawners implements Listener {
         save(spawner);
         cancelWork(spawner);
         if (player.getGameMode() != GameMode.CREATIVE) held.subtract(added);
+        PlayerSaves.soon(player);
         player.sendMessage(Text.of("This spawner now holds ", Text.GRAY, spawner.count + " " + spawner.type.displayName() + " spawners", Text.NAME, ".", Text.GRAY));
         refresh(spawner, true);
     }

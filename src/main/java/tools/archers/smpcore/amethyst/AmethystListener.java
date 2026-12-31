@@ -1,5 +1,6 @@
 package tools.archers.smpcore.amethyst;
 
+import com.destroystokyo.paper.event.inventory.PrepareResultEvent;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -30,8 +31,10 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
+import org.bukkit.event.block.CrafterCraftEvent;
 import org.bukkit.event.inventory.FurnaceBurnEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.PrepareItemCraftEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
@@ -47,6 +50,7 @@ import org.bukkit.util.RayTraceResult;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.Names;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Menu;
@@ -413,6 +417,7 @@ public final class AmethystListener implements Listener {
         long hours = SMPCore.get().getConfig().getLong("amethyst.shard-booster-hours", 24);
         long mult = SMPCore.get().getConfig().getLong("amethyst.shard-booster-multiplier", 4);
         consumeOne(player, item, hand);
+        PlayerSaves.soon(player);
         SMPCore.get().shardBoosters().activate(player.getUniqueId(), Duration.ofHours(hours).toMillis());
         AmethystItems.playEffects(player.getLocation().add(0, 1.0, 0), 22);
         Duration left = SMPCore.get().shardBoosters().remaining(player.getUniqueId());
@@ -440,6 +445,34 @@ public final class AmethystListener implements Listener {
             if (hand == EquipmentSlot.OFF_HAND) player.getInventory().setItemInOffHand(null);
             else player.getInventory().setItemInMainHand(null);
         }
+    }
+
+    // --- Never an ingredient: the result would be a plain item that lasts, or would copy the enchantments
+
+    private static boolean hasAmethyst(Inventory inventory) {
+        for (ItemStack item : inventory.getContents()) if (AmethystItems.isAmethyst(item)) return true;
+        return false;
+    }
+
+    /** The crafting grid. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareCraft(PrepareItemCraftEvent event) {
+        for (ItemStack item : event.getInventory().getMatrix()) {
+            if (!AmethystItems.isAmethyst(item)) continue;
+            event.getInventory().setResult(null);
+            return;
+        }
+    }
+
+    /** Anvil, grindstone and smithing table. */
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onPrepareResult(PrepareResultEvent event) {
+        if (hasAmethyst(event.getInventory())) event.setResult(null);
+    }
+
+    @EventHandler(ignoreCancelled = true)
+    public void onCrafter(CrafterCraftEvent event) {
+        if (event.getBlock().getState(false) instanceof Container crafter && hasAmethyst(crafter.getInventory())) event.setCancelled(true);
     }
 
     // --- Self Destruct sweep & Elytra fairy trail

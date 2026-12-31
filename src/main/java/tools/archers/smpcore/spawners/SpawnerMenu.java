@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.catalog.Catalog;
@@ -106,6 +107,7 @@ public final class SpawnerMenu extends Menu {
         spawner.take(stack, amount);
         SMPCore.get().spawners().save(spawner); // before the items are given, so a crash can't copy them
         player.getInventory().addItem(stack.asQuantity(amount));
+        PlayerSaves.soon(player);
         SMPCore.get().spawners().refresh(spawner, false);
     }
 

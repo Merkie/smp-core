@@ -113,7 +113,7 @@ public final class AdminCommand implements TabExecutor {
             "/smp auction list|close [id] - return listings to their owner",
             "/smp order list|close [id] - refund unfilled orders",
             "/smp setworth (item|hand) (price) [category] - set a sell price",
-            "/smp plus give (player) [days] - give the + rank, for good without days",
+            "/smp plus give (player) [days] - give the + rank for good, or add days to it",
             "/smp plus remove (player) - take the + rank",
             "/smp plus list - everyone with the + rank",
             "/smp " + Names.get().command() + " give|take|set (player) (amount)",
@@ -438,13 +438,12 @@ public final class AdminCommand implements TabExecutor {
         if (action.equals("give")) {
             long days = args.length > 3 ? Money.count(args[3]) : 0;
             if (args.length > 3 && (days < 1 || days > 36_500)) throw new IllegalArgumentException("Use 1 to 36500 days, or none to give it for good.");
-            if (!(days == 0 ? plugin.plus().grant(uuid) : plugin.plus().grantUntil(uuid, System.currentTimeMillis() + Duration.ofDays(days).toMillis()))) {
-                long until = plugin.plus().until(uuid);
-                sender.sendMessage(Text.error(name + " already has " + rank + (until == Plus.FOREVER ? "" : " for longer: "
-                    + Text.duration(Duration.ofMillis(until - System.currentTimeMillis()))) + "."));
+            boolean had = plugin.plus().granted(uuid);
+            if (!(days == 0 ? plugin.plus().grant(uuid) : plugin.plus().extend(uuid, Duration.ofDays(days)))) {
+                sender.sendMessage(Text.error(name + " already has " + rank + " for good."));
                 return;
             }
-            String time = days == 0 ? "" : " for " + days + (days == 1 ? " day" : " days");
+            String time = days == 0 ? "" : " for " + days + (had ? " more" : "") + (days == 1 ? " day" : " days");
             sender.sendMessage(Text.of("Gave ", Text.GRAY, name, Text.NAME, " ", Text.GRAY).append(plugin.brand().plus()).append(Text.of(time + ".", Text.GRAY)));
             Player online = Bukkit.getPlayer(uuid);
             if (online != null) online.sendMessage(Text.of("You now have ", Text.GRAY).append(plugin.brand().plus()).append(Text.of(time + "!", Text.GRAY)));

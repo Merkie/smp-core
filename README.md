@@ -67,7 +67,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | `/smp` / `/smp panel` | Native Minecraft Dialog admin dashboard (`ui.dialogs: true`): Server Setup, grouped Configuration forms, Spawner Workbench, Player controls, Held Item Worth editor, and quick links to Market/Team menus. |
 | `/smp setup` | Server Setup Dialog (or classic chest menu when `ui.dialogs: false`): server name and colors, region, sidebar, starting balance, hopper speed, `/rtp` settings, AFK area, and Dialog UI toggle. |
 | `/smp setworth <item\|hand> <price> [category]` | Sets a sell price in `prices.yml` and reloads it: `/smp setworth stone 10`. `0` makes an item worth nothing. An item that wasn't sellable before goes in the blocks category unless you name one (crops, ores, mob, natural, fish, armor, enchanted, potions, blocks). |
-| `/smp plus give <player> [days]`, `/smp plus remove <player>`, `/smp plus list` | Gives or takes the + rank, also of offline players. Without days it lasts until removed. With days it ends that long from now, and never shortens a rank that lasts longer. The player sees the time left in the sidebar and in `/settings`, and is told when it ends. |
+| `/smp plus give <player> [days]`, `/smp plus remove <player>`, `/smp plus list` | Gives or takes the + rank, also of offline players. Without days it lasts until removed. With days it ends that long from now, or that much later if they still have it: 10 days and then 30 are 40. The player sees the time left in the sidebar and in `/settings`, and is told when it ends. |
 | `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
 | `/smp spawner <player> <mob or block> [amount] [rate]` | Gives shop spawners, optionally with a custom rate multiplier (e.g. `10x`, `100x`) for testing or boosted stacks. |
 | `/smp config list`, `/smp config get <key>`, `/smp config set <key> <value>` | Inspect and change every supported config option, with validation. Boolean values accept on/off or true/false; `none` clears text. Changes apply immediately, including spawner cycle timing. |
@@ -112,6 +112,8 @@ Storage holds 2,304 items per spawner by default. Right-click with a matching sp
 Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel table prices blaze rods, but not the `donut` profile's blaze powder; use `/smp setworth blaze_powder <price> mob` to set its price for your economy.
 
 **Crates.** `crates.yml` holds the crates: their names, colors and rewards. It comes with BagelSMP's four, where the player chooses one reward. A crate with `mode: random` shows what is inside with the chances, and gives one reward by weight. A reward is an item (with a name, an amount and enchantments), an Amethyst item (with hours, after which it is gone), money, shards, experience, several shop spawners together, or an item from another plugin. The file's comments explain every field. `/smp reload` lists what is wrong with the file and then changes nothing. When the server starts with mistakes in it, the log lists them and the rest is used. A key and its reward are saved together, so a player who leaves during the opening, or a server that stops, loses nothing: the reward comes when they are back.
+
+**Crashes.** Money, listings and orders are kept at once, but the game writes players to disk only every few minutes. So SMPCore writes a player itself after a trade: at once for a crate's prize, `/ah` and collecting an order, and within about ten seconds for `/sell`, `/shop`, deliveries and spawners, one player a second at most.
 
 **Names.** `names` in `config.yml` says what Amethyst items and shards are called, with their colors and the item that stands for shards. Everything players see follows: items, crates, menus, messages and the sidebar. Items that players already have change when they are next seen. Ids in commands and files stay (`/smp keys give Steve amethyst 1`).
 
@@ -240,7 +242,8 @@ SMPCore.get().crates().opener(new Opener() {
 });
 
 SMPCore.get().crates().menu(player, CrateType.named("common"), block.getLocation());
-SMPCore.get().plus().grantUntil(player.getUniqueId(), System.currentTimeMillis() + 86_400_000);
+SMPCore.get().plus().grantUntil(player.getUniqueId(), System.currentTimeMillis() + 86_400_000); // doesn't add up, never shortens
+SMPCore.get().plus().extend(player.getUniqueId(), Duration.ofDays(30));                        // adds up, for bought days
 ```
 
 `opening.finish()` hands over the reward. SMPCore calls it after 30 seconds if you don't. If the player leaves first, `opening.over()` is true and they get the reward when they are back. Register items and the opener in `onEnable`. A custom item that no plugin provides is left out of the crate, with a line in the log.
@@ -276,6 +279,7 @@ cd e2e && npm install
 MC_PORT=25565 MC_VERSION=1.21.11 npm test   # mineflayer speaks up to 1.21.11 and 26.1
 MC_PORT=25565 MC_VERSION=1.21.11 node audit.js   # then run the admin, team-home and navigation checks
 MC_PORT=25565 SMPCORE_FOLDER=/path/to/plugins/SMPCore node crates.js   # crates.yml, names, timed + and homes
+MC_PORT=25565 node trades.js   # items lost, copied or made permanent; its first lines say how to check a crash
 ```
 
 `MC_PORT=25565 AUDIT_STAGE=restart node audit.js` checks team membership, its shared home and configuration after restarting that same disposable server. The audit also checks 45 auction listings, permission revocation during a sign prompt, offline player controls, unavailable preferences, individual threshold signs, partial order refunds, and blaze-spawner pagination and sales. `AUDIT_ROSTER=true` additionally checks a roster seeded with more than 27 members while the test server was stopped.
