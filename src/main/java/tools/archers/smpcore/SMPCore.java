@@ -282,8 +282,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private void nameCommands() {
         PluginCommand shards = getCommand("shards"), afk = getCommand("afk");
         if (shards == null || afk == null) return;
-        shards.setDescription("Check " + Names.get().lower());
-        afk.setDescription("Go to the AFK area to earn " + Names.get().lower());
+        shards.setDescription("Check " + Names.get().inText());
+        afk.setDescription("Go to the AFK area to earn " + Names.get().inText());
         String word = Names.get().command();
         if (word.equals(shardsAlias == null ? "shards" : shardsAlias.getName())) return;
         var known = getServer().getCommandMap().getKnownCommands();

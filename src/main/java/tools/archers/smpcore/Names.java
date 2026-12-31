@@ -33,19 +33,34 @@ public record Names(String amethyst, TextColor amethystColor, String shard, Stri
         current = this;
     }
 
-    /** "one shard", "3 shards", in the middle of a sentence. */
-    public String amount(long amount) {
-        return amount == 1 ? "one " + shard.toLowerCase(Locale.ROOT) : amount + " " + lower();
+    /** "1 Shard", "25 Shards". */
+    public String count(long amount) {
+        return amount + " " + of(amount);
     }
 
-    /** "shards", in the middle of a sentence. */
-    public String lower() {
-        return shards.toLowerCase(Locale.ROOT);
+    /** The name for this many: "Shard" for 1, "Shards" for the rest. */
+    public String of(long amount) {
+        return amount == 1 ? shard : shards;
+    }
+
+    /** An amount in the middle of a sentence: "one shard" and "3 shards", or "1 Star" and "3 Stars" (see {@link #inText}). */
+    public String countInText(long amount) {
+        if (!bagelShards()) return count(amount);
+        return amount == 1 ? "one shard" : amount + " shards";
+    }
+
+    /** The currency in the middle of a sentence. BagelSMP writes its shards small there; another name stays as config.yml has it. */
+    public String inText() {
+        return bagelShards() ? "shards" : shards;
+    }
+
+    private boolean bagelShards() {
+        return shard.equals(DEFAULT.shard) && shards.equals(DEFAULT.shards);
     }
 
     /** The word for the currency in commands: "stars" for /stars. */
     public String command() {
-        String word = lower().replaceAll("[^a-z0-9_]", "");
+        String word = shards.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "");
         return word.isEmpty() ? "shards" : word;
     }
 

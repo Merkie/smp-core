@@ -83,9 +83,9 @@ public final class Stats implements Listener {
 
     public record Rank(UUID uuid, String name, long value) {}
 
-    /** One page of a leaderboard, highest first. */
+    /** One page of a leaderboard, highest first, equal ones by name. {@link #rank} counts in the same order. */
     public List<Rank> page(Board board, int page, int size) {
-        return db.query("SELECT uuid, name, " + board.column + " FROM players ORDER BY " + board.column + " DESC, name LIMIT ? OFFSET ?",
+        return db.query("SELECT uuid, name, " + board.column + " FROM players ORDER BY " + board.column + " DESC, name, uuid LIMIT ? OFFSET ?",
             r -> new Rank(UUID.fromString(r.getString(1)), r.getString(2), r.getLong(3)), size, page * size);
     }
 
@@ -95,8 +95,8 @@ public final class Stats implements Listener {
 
     /** A player's place on a board, 1 being the top. */
     public long rank(Board board, UUID uuid) {
-        long value = db.number("SELECT " + board.column + " FROM players WHERE uuid = ?", uuid);
-        return db.number("SELECT COUNT(*) FROM players WHERE " + board.column + " > ?", value) + 1;
+        return db.number("SELECT COUNT(*) FROM players p JOIN players me ON me.uuid = ? WHERE p." + board.column + " > me." + board.column
+            + " OR (p." + board.column + " = me." + board.column + " AND (p.name, p.uuid) < (me.name, me.uuid))", uuid) + 1;
     }
 
     public long value(Board board, UUID uuid) {

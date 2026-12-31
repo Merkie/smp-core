@@ -70,7 +70,7 @@ public final class BuyMenu extends Menu {
             paid = plugin.shards().take(player.getUniqueId(), total);
         }
         if (!paid) {
-            player.sendMessage(Text.error(product.currency() == Shop.Currency.MONEY ? "You don't have enough funds to do this." : "You don't have enough " + Names.get().lower() + "."));
+            player.sendMessage(Text.error(product.currency() == Shop.Currency.MONEY ? "You don't have enough funds to do this." : "You don't have enough " + Names.get().inText() + "."));
             return;
         }
         ItemStack stack = product.stack(amount);

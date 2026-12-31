@@ -19,7 +19,7 @@ public final class Shards {
     public void add(UUID uuid, long amount) {
         nonnegative(amount);
         if (db.update("INSERT INTO shards (uuid, amount) VALUES (?, ?) ON CONFLICT (uuid) DO UPDATE SET amount = amount + excluded.amount WHERE amount <= ?", uuid, amount, Long.MAX_VALUE - amount) != 1) {
-            throw new ArithmeticException("That shard balance would exceed the supported amount.");
+            throw new ArithmeticException("That balance would exceed the supported amount.");
         }
     }
 

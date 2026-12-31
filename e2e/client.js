@@ -46,6 +46,8 @@ export class Player {
     // Text above the hotbar; mineflayer ignores this packet
     this.actionBars = []
     this.bot._client.on('action_bar', (packet) => this.actionBars.push(plain(packet.text)))
+    this.subtitles = []
+    this.bot._client.on('set_title_subtitle', (packet) => this.subtitles.push(plain(packet.text)))
     this.sidebarAt = null
     this.scores = {}
     this.bot._client.on('scoreboard_score', (packet) => (this.scores[packet.itemName] = { value: packet.value, name: simple(packet.display_name) }))

@@ -27,7 +27,7 @@ public final class PlayerAdminMenu extends AdminMenu {
                 if (admin.hasPermission("smpcore.admin")) plugin.getCommand("eco").execute(admin, "eco", new String[] {"set", target.name(), typed});
                 new PlayerAdminMenu(admin, target).open(admin);
             }, () -> new PlayerAdminMenu(admin, target).open(admin)));
-        button(11, Icon.of(Names.get().shardIcon()).name(Names.get().shards()).lore(String.valueOf(plugin.shards().balance(target.uuid()))).lore("Click to set " + Names.get().lower()).build(), e ->
+        button(11, Icon.of(Names.get().shardIcon()).name(Names.get().shards()).lore(String.valueOf(plugin.shards().balance(target.uuid()))).lore("Click to set " + Names.get().inText()).build(), e ->
             plugin.prompt().ask(admin, "Amount", typed -> {
                 run(admin, "shards", "set", target.name(), typed);
                 new PlayerAdminMenu(admin, target).open(admin);

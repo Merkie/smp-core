@@ -61,7 +61,8 @@ public final class CrateMenu {
                 Reward reward = rewards.get(i);
                 set(slot(i, rewards.size(), 9) - 9, icon(reward, List.of(Text.of("Chance: ", Text.GRAY, chance(reward.weight(), total), Text.WHITE))));
             }
-            button(getInventory().getSize() - 5, Icon.of(Material.TRIPWIRE_HOOK)
+            // The crate's key, as many as they have. It only shines when it opens something
+            button(getInventory().getSize() - 5, Icon.of(Material.TRIPWIRE_HOOK).glint(keys > 0).amount((int) Math.min(keys, 64))
                 .name(Text.of(keys > 0 ? "Open" : "You need a " + crate.keyName(), keys > 0 ? crate.color : Text.RED))
                 .lore(yourKeys(keys)).build(), e -> {
                 if (opened || !SMPCore.get().crates().open(player, crate, at)) return; // a double click opens one

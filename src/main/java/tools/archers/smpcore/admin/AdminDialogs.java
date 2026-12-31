@@ -59,7 +59,7 @@ public final class AdminDialogs {
                 (p, v) -> openAmethyst(p, p.getName())),
             Dialogs.adminButton(Text.of("Crates & Keys", Text.accent()), Text.of("Bind crate chests, set /crates warp, give keys, run Key-All", Text.GRAY), 150,
                 (p, v) -> openCrates(p)),
-            Dialogs.adminButton(Text.of("Manage Player", Text.accent()), Text.of("Balances, " + Names.get().lower() + ", + rank, spawners, progress", Text.GRAY), 150,
+            Dialogs.adminButton(Text.of("Manage Player", Text.accent()), Text.of("Balances, " + Names.get().inText() + ", + rank, spawners, progress", Text.GRAY), 150,
                 (p, v) -> openPlayerPicker(p)),
             Dialogs.adminButton(Text.of("Set Held Item Worth", Text.accent()), Text.of("Price the item in your main hand", Text.GRAY), 150,
                 (p, v) -> openSetWorth(p)),
@@ -647,7 +647,7 @@ public final class AdminDialogs {
         );
 
         List<ActionButton> buttons = List.of(
-            Dialogs.adminButton(Text.of("Save Player", Text.ON), Text.of("Apply balance, " + Names.get().lower() + ", and + rank", Text.GRAY), 150, (p, view) -> {
+            Dialogs.adminButton(Text.of("Save Player", Text.ON), Text.of("Apply balance, " + Names.get().inText() + ", and + rank", Text.GRAY), 150, (p, view) -> {
                 String newBal = Dialogs.textValue(view, "balance", "");
                 if (!newBal.isEmpty() && !newBal.equals(Money.plainDollars(bal))) {
                     plugin.getCommand("eco").execute(p, "eco", new String[] {"set", target.name(), newBal});

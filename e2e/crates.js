@@ -54,6 +54,7 @@ const command = async (text, expect) => {
   return expect && tester.expectMessage(expect)
 }
 const slots = (player) => player.bot.currentWindow.slots.slice(0, player.bot.currentWindow.inventoryStart)
+const shines = (player, slot) => player.bot.currentWindow.slots[slot].components.some((c) => c.type === 'enchantment_glint_override' && c.data)
 const held = (player, name) => player.bot.inventory.items().filter((item) => item.name === name)
 
 /** Opens a random crate from its menu and waits for the message with the reward. */
@@ -127,8 +128,22 @@ names:
     await sleep(1500)
     assert.ok(buyer.sidebar().some((line) => line.text === '★ Stars 7' && /ffd65c/i.test(line.raw)), 'sidebar')
     await buyer.say('/shop stars')
-    await buyer.expectWindow(/ꜱᴛᴀʀꜱ|Stars/i)
+    await buyer.expectWindow(/^ꜱʜᴏᴘ - ꜱᴛᴀʀꜱ$/)
+    const pig = slots(buyer).findIndex((item) => plain(item?.customName) === 'ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ')
+    assert.deepEqual(buyer.item(pig).lore, ['Buy Price: 750x Stars'])
+    await buyer.click(pig)
+    await buyer.expectWindow(/^ʙᴜʏɪɴɢ ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ$/)
+    await buyer.click(23)
+    await buyer.expectMessage(/^You don't have enough Stars\.$/)
     await buyer.close()
+    await tester.say('/smp setup')
+    await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
+    await tester.click(25) // the AFK area is where Tester stands
+    await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
+    assert.ok(tester.item(25).lore.includes('1 Star a minute (/afk)'), tester.item(25).lore.join('|'))
+    await tester.close()
+    await buyer.say('/afk')
+    await buyer.waitFor(() => buyer.subtitles.includes('Earn 1 Star per minute'), 'the title')
   })
 
   await step('/smp crates rename adds old keys to the new crate', async () => {
@@ -143,6 +158,8 @@ names:
     await buyer.expectWindow(/^Sky Crate$/)
     assert.deepEqual([buyer.item(4).name, buyer.item(4).label], ['netherite_helmet', ''])
     assert.deepEqual(buyer.item(4).lore.at(-1), 'Chance: 100%')
+    assert.deepEqual([buyer.item(22).name, buyer.item(22).label, buyer.item(22).count, buyer.item(22).lore], ['tripwire_hook', 'Open', 6, ['Your keys: 6']])
+    assert.ok(shines(buyer, 22), 'the key shines')
     await buyer.close()
     await openCrate('sky', /^Sky Crate$/, /^You opened a Sky Crate and got Netherite Helmet!$/)
     assert.equal(held(buyer, 'netherite_helmet').length, 1)
@@ -150,6 +167,7 @@ names:
     await openCrate('mixed', /^Mixed Crate$/, /^You opened a Mixed Crate and got (\$5K|25 Stars)!$/)
     await openCrate('mixed', /^Mixed Crate$/)
     await buyer.expectMessage(/^You need a Mixed Key to open this crate\.$/)
+    assert.deepEqual([buyer.item(22).label, buyer.item(22).lore, shines(buyer, 22)], ['You need a Mixed Key', ['Your keys: 0'], false])
     await buyer.close()
   })
 

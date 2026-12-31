@@ -324,6 +324,12 @@ try {
     await tester.click(0)
     await tester.expectWindow(/^ᴛᴇꜱᴛᴇʀ ꜱᴛᴀᴛꜱ$/)
     await tester.close()
+    // Nobody has killed a player yet, so everybody has the same: the list and your own place still agree
+    await tester.say('/leaderboard kills')
+    await tester.expectWindow(/^ᴍᴏꜱᴛ ᴋɪʟʟꜱ \(Page 1\/1\)$/)
+    assert.deepEqual([tester.item(0).label, tester.item(1).label], ['Buyer', 'Tester'])
+    assert.deepEqual([tester.item(1).lore, tester.item(48).lore], [['Kills: 0 (#2)'], ['Kills: 0 (#2)']])
+    await tester.close()
     await tester.say('/team leaderboard')
     await tester.expectWindow(/^ᴛᴇᴀᴍ ᴍᴏɴᴇʏ \(Page 1\/1\)$/)
     assert.match(tester.item(0).lore[0], /^Money: 37\.7K \(#1\)$/)
@@ -603,6 +609,7 @@ try {
     await tester.close()
     await buyer.say('/afk')
     await buyer.expectMessage(/^You teleported to ᴀꜰᴋ\.$/)
+    await buyer.waitFor(() => buyer.subtitles.includes('Earn one shard per minute'), 'the title')
     const before = Date.now()
     let shards = 50
     while (shards === 50 && Date.now() - before < 65000) {

@@ -68,7 +68,7 @@ public final class Shop {
             long total = price * amount;
             if (currency == Currency.MONEY) return Text.of(Money.brief(total), Text.MONEY);
             TextColor color = Names.get().shardColor();
-            return Text.of(total + "x ", color).append(Component.text(Names.get().shards(), color).decorate(TextDecoration.BOLD));
+            return Text.of(total + "x ", color).append(Component.text(Names.get().of(total), color).decorate(TextDecoration.BOLD));
         }
 
         /** "$850" or "★750", for chat. */

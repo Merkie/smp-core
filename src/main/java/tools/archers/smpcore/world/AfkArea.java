@@ -51,7 +51,7 @@ public final class AfkArea {
             player.sendMessage(Text.of("You teleported to ", Text.GRAY, Text.smallCaps("AFK"), Names.get().shardColor(), ".", Text.GRAY));
             long perMinute = perMinute();
             player.showTitle(Title.title(Text.of(Text.smallCaps("AFK"), Names.get().shardColor()),
-                Text.of("Earn " + Names.get().amount(perMinute) + " per minute", Text.WHITE),
+                Text.of("Earn " + Names.get().countInText(perMinute) + " per minute", Text.WHITE),
                 Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
         });
     }

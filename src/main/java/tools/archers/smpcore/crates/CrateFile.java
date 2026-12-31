@@ -167,7 +167,7 @@ public final class CrateFile {
             }
             case "shards" -> {
                 long shards = number(map, kind, 0, 1, Integer.MAX_VALUE);
-                yield currency(shards + " " + (shards == 1 ? Names.get().shard() : Names.get().shards()), Names.get().shardIcon(), Names.get().shardColor(), weight, 0, shards, 0);
+                yield currency(Names.get().count(shards), Names.get().shardIcon(), Names.get().shardColor(), weight, 0, shards, 0);
             }
             default -> {
                 int points = (int) number(map, kind, 0, 1, 10_000_000);

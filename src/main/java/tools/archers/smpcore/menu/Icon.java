@@ -60,6 +60,12 @@ public final class Icon {
         return this;
     }
 
+    /** The shine of an enchanted item, without an enchantment. */
+    public Icon glint(boolean on) {
+        if (on) item.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+        return this;
+    }
+
     public ItemStack build() {
         item.editMeta(this::finish);
         return item;

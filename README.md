@@ -115,7 +115,7 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 
 **Crashes.** Money, listings and orders are kept at once, but the game writes players to disk only every few minutes. So SMPCore writes a player itself after a trade: at once for a crate's prize, `/ah` and collecting an order, and within about ten seconds for `/sell`, `/shop`, deliveries and spawners, one player a second at most.
 
-**Names.** `names` in `config.yml` says what Amethyst items and shards are called, with their colors and the item that stands for shards. Everything players see follows: items, crates, menus, messages and the sidebar. Items that players already have change when they are next seen. Ids in commands and files stay (`/smp keys give Steve amethyst 1`).
+**Names.** `names` in `config.yml` says what Amethyst items and shards are called, with their colors and the item that stands for shards. Everything players see follows: items, crates, menus, messages and the sidebar. Names of your own are written as you write them there, also inside a sentence (`Earn 1 Star per minute`, where BagelSMP has `Earn one shard per minute`). Items that players already have change when they are next seen. Ids in commands and files stay (`/smp keys give Steve amethyst 1`).
 
 **Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
 

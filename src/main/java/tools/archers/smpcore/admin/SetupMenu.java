@@ -87,7 +87,7 @@ public final class SetupMenu extends AdminMenu {
             e -> askNumber(player, "Seconds", "rtp.cooldown-seconds"));
 
         boolean sidebar = config.getBoolean("sidebar.enabled");
-        button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, " + Names.get().lower() + ", kills, deaths", "and playtime on the right"), e -> {
+        button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, " + Names.get().inText() + ", kills, deaths", "and playtime on the right"), e -> {
             config.set("sidebar.enabled", !sidebar);
             save(player);
         });
@@ -134,7 +134,7 @@ public final class SetupMenu extends AdminMenu {
         afkIcon.lore(afk.spot().map(spot -> Text.of("Currently: ", Text.WHITE).append(AfkArea.describe(spot))).orElse(current("Not set")));
         long perMinute = config.getLong("afk.shards-per-minute");
         afkIcon.lore(Text.of("Players within " + config.getInt("afk.radius") + " blocks earn", Text.GRAY),
-            Text.of(Names.get().amount(perMinute) + " a minute (/afk)", Text.GRAY), Component.empty());
+            Text.of(Names.get().countInText(perMinute) + " a minute (/afk)", Text.GRAY), Component.empty());
         afkIcon.lore("Click to set it where you stand", "Right-click to remove it");
         button(25, afkIcon.build(), e -> {
             afk.set(e.isRightClick() ? null : player.getLocation());
