@@ -354,6 +354,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
                 player.closeInventory();
                 menu.closed(player);
             }
+            Menu.abandon(player);
         }
         prompt.cancelAll();
         homes.cancelAll();

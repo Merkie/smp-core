@@ -112,6 +112,18 @@ public final class SignPrompt implements Listener {
         if (question != null) question.onCancel.run();
     }
 
+    /**
+     * Ends the player's open question as if they had left it empty, at once: whatever was held for the
+     * answer is back in their inventory when this returns. The sign closes, and an answer that is still
+     * on its way does nothing.
+     */
+    public static void cancel(Player player) {
+        Question question = SMPCore.get().prompt().waiting.remove(player.getUniqueId());
+        if (question == null) return;
+        player.closeInventory();
+        cancel(player, question);
+    }
+
     /** Cancels every open question, for a server stop. */
     public void cancelAll() {
         waiting.forEach((uuid, question) -> {

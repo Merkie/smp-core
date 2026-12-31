@@ -22,6 +22,9 @@ import tools.archers.smpcore.SMPCore;
  * reopened to change their title, which is how BagelSMP pages through lists.
  */
 public abstract class Menu implements InventoryHolder {
+    /** Menus that open next tick. */
+    private static final Map<Menu, Player> OPENING = new HashMap<>();
+
     private final Inventory inventory;
     private final Map<Integer, Consumer<InventoryClickEvent>> buttons = new HashMap<>();
 
@@ -62,7 +65,10 @@ public abstract class Menu implements InventoryHolder {
         return isStorage(slot);
     }
 
-    /** Runs when the player closes the menu, including by disconnecting or opening another menu. */
+    /**
+     * Runs when the player closes the menu, including by disconnecting or opening another menu, and
+     * when it can't open at all, so whatever it holds always goes back.
+     */
     public void closed(Player player) {}
 
     public boolean canUse(Player player) { return true; }
@@ -105,9 +111,17 @@ public abstract class Menu implements InventoryHolder {
 
     /** Opens on the next tick: opening a menu inside a click handler is not allowed. */
     public void open(Player player) {
+        OPENING.put(this, player);
         SMPCore.later(() -> {
-            if (player.isOnline() && canUse(player)) player.openInventory(inventory);
+            if (!OPENING.remove(this, player)) return;
+            // null: another plugin refused it, for example because the player is in a duel
+            if (!canUse(player) || player.openInventory(inventory) == null) closed(player);
         });
+    }
+
+    /** For a player who leaves, or a server stop: menus that were about to open give back what they hold. */
+    public static void abandon(Player player) {
+        for (Menu menu : List.copyOf(OPENING.keySet())) if (OPENING.remove(menu, player)) menu.closed(player);
     }
 
     public static void close(Player player) {

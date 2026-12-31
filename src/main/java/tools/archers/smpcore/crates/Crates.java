@@ -188,6 +188,11 @@ public final class Crates implements Listener {
         }
     }
 
+    /** True while an opening of this player still has to pay out. */
+    public boolean isOpening(UUID uuid) {
+        return openings.values().stream().anyMatch(opening -> opening.player().getUniqueId().equals(uuid));
+    }
+
     private void stop(Opening opening) {
         opening.over = true;
         opening.limit.cancel();
