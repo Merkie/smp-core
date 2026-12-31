@@ -44,6 +44,8 @@ public final class WornModels implements Listener {
         final ClientBody body, ownBody;
         final List<Worn> worn = new ArrayList<>();
         final Set<UUID> hiddenFrom = new HashSet<>();
+        /** There while anything is worn. */
+        NameTag name;
         int heldUntil;
 
         Wearer(Player player) {
@@ -55,6 +57,12 @@ public final class WornModels implements Listener {
             worn.forEach(Worn::remove);
             worn.clear();
             hiddenFrom.clear();
+            dropName();
+        }
+
+        void dropName() {
+            if (name != null) name.remove();
+            name = null;
         }
     }
 
@@ -93,7 +101,7 @@ public final class WornModels implements Listener {
             wearer.body.tick();
             wearer.ownBody.hear(player.getX(), player.getY(), player.getZ(), player.getYaw());
             wearer.ownBody.tick();
-            boolean shows = now >= wearer.heldUntil && shows(player);
+            boolean shows = now >= wearer.heldUntil && shows(player), dressed = false;
             for (WornModel model : models) {
                 Worn worn = wearer.worn.stream().filter(w -> w.model == model).findFirst().orElse(null);
                 // Something else (a portal, another plugin) may have thrown the displays off
@@ -105,13 +113,20 @@ public final class WornModels implements Listener {
                 if (worn == null && shows && model.wornBy(player)) {
                     worn = new Worn(plugin, model, player, body);
                     wearer.worn.add(worn);
-                    // Look again at who may see all of it
-                    showAll(wearer);
-                    syncHidden(player, wearer);
+                    dressed = true;
                 }
                 if (worn != null) worn.tick(sends, wearer.body.swinging(), body, player.isInsideVehicle() ? body : wearer.ownBody.yaw());
             }
-            if (now % 10 == 0 && !wearer.worn.isEmpty()) syncHidden(player, wearer);
+            if (wearer.worn.isEmpty() || now % 20 == 0 && wearer.name != null && !wearer.name.intact()) wearer.dropName();
+            if (wearer.worn.isEmpty()) continue;
+            if (wearer.name == null) {
+                wearer.name = new NameTag(plugin, player);
+                dressed = true;
+            }
+            wearer.name.tick();
+            // Look again at who may see all of it
+            if (dressed) showAll(wearer);
+            if (dressed || now % 10 == 0) syncHidden(player, wearer);
         }
     }
 
@@ -155,6 +170,7 @@ public final class WornModels implements Listener {
     private void syncHidden(Player player, Wearer wearer) {
         for (Player viewer : player.getWorld().getPlayers()) {
             if (viewer == player) continue;
+            wearer.name.syncTo(viewer);
             boolean hide = !viewer.canSee(player);
             if (hide == wearer.hiddenFrom.contains(viewer.getUniqueId())) continue;
             wearer.worn.stream().flatMap(Worn::displays).forEach(display -> {

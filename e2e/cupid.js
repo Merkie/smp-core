@@ -28,13 +28,26 @@ const displays = async () => Number(/count: (\d+)/i.exec(await ask('/execute if 
 const riding = async () => (await ask('/execute as Tester on passengers if entity @s')).split('\n').filter((l) => /test passed/i.test(l)).length
 const attribute = async (name) => Number(/is (-?[\d.]+)/.exec(await ask(`/attribute Tester minecraft:${name} get`))?.[1])
 
+/** The wearer's names among the text displays that a client knows. */
+const tags = (seen) => [...seen.names.values()].filter((tag) => tag.shown && /Tester/.test(tag.name))
+
 /** Counts what a client is told about the model. */
 function watch(player) {
-  const seen = { displays: new Set(), riders: 0, hearts: 0, poses: 0 }
+  const seen = { displays: new Set(), names: new Map(), riders: 0, hearts: 0, poses: 0 }
   const client = player.bot._client
-  const type = player.bot.registry.entitiesByName.block_display.id
-  client.on('spawn_entity', (p) => p.type === type && seen.displays.add(p.entityId))
-  client.on('entity_destroy', (p) => p.entityIds.forEach((id) => seen.displays.delete(id)))
+  const { block_display: block, text_display: text } = player.bot.registry.entitiesByName
+  client.on('spawn_entity', (p) => p.type === block.id && seen.displays.add(p.entityId))
+  client.on('spawn_entity', (p) => p.type === text.id && seen.names.set(p.entityId, {}))
+  client.on('entity_destroy', (p) => p.entityIds.forEach((id) => seen.displays.delete(id) || seen.names.delete(id)))
+  client.on('entity_metadata', (p) => {
+    const tag = seen.names.get(p.entityId)
+    if (!tag) return
+    for (const { key, value } of p.metadata) {
+      if (key === 0) tag.sneaking = (value & 2) !== 0
+      if (key === 2) tag.name = JSON.stringify(value)
+      if (key === 3) tag.shown = value
+    }
+  })
   client.on('set_passengers', (p) => (seen.riders = p.passengers.length))
   client.on('entity_metadata', (p) => seen.displays.has(p.entityId) && seen.poses++)
   client.on('world_particles', (p) => JSON.stringify(p.particle ?? p).includes('heart') && seen.hearts++)
@@ -77,11 +90,57 @@ try {
     for (const e of ['speed', 'strength', 'regeneration']) assert.match(effects, new RegExp(e))
   })
   await step('the viewer sees the model riding the wearer; the wearer does not', async () => {
-    parts = await riding()
-    assert.ok(parts > 50, `${parts} riders`)
+    parts = await displays()
+    assert.ok(parts > 50, `${parts} parts`)
     assert.equal(theirs.displays.size, parts)
-    assert.equal(theirs.riders, parts)
+    // One more has the name
+    assert.equal(await riding(), parts + 1)
+    assert.equal(theirs.riders, parts + 1)
     assert.equal(mine.displays.size, 0)
+  })
+  await step('others see the name, which the game hides while something rides the wearer', async () => {
+    const sneak = async (shift) => {
+      wearer.bot._client.write('player_input', { inputs: { forward: false, backward: false, left: false, right: false, jump: false, shift, sprint: false } })
+      await sleep(900)
+    }
+    assert.equal(tags(theirs).length, 1)
+    assert.ok(!tags(theirs)[0].sneaking)
+    assert.equal(tags(mine).length, 0, 'the wearer is told of it')
+    await sneak(true)
+    assert.ok(tags(theirs)[0].sneaking, 'not dimmed while sneaking')
+    await wearer.say('/execute at Tester run tp Buyer ~40 ~ ~')
+    await sleep(900)
+    assert.equal(tags(theirs).length, 0, 'seen from 40 blocks while sneaking')
+    await sneak(false)
+    assert.equal(tags(theirs).length, 1, 'not seen from 40 blocks')
+    await wearer.say('/tp Buyer Tester')
+    await sleep(900)
+  })
+  await step('no second name for who has the wearer in a team, whose name the game always shows', async () => {
+    // With the Scoreboard setting on, Buyer has a scoreboard without teams
+    const sidebar = async (on) => {
+      await viewer.say('/settings')
+      await viewer.expectWindow(/^ꜱᴇᴛᴛɪɴɢꜱ$/)
+      const slot = viewer.settingSlot('lectern')
+      if (viewer.item(slot).lore.includes('Currently: ON') !== on) await viewer.click(slot)
+      await viewer.close()
+      await sleep(900)
+    }
+    await sidebar(true)
+    await wearer.say('/minecraft:team add club')
+    await wearer.say('/minecraft:team join club Tester')
+    await sleep(900)
+    try {
+      assert.equal(tags(theirs).length, 1, 'gone for a viewer without the team')
+      await sidebar(false)
+      assert.equal(tags(theirs).length, 0, 'there twice')
+    } finally {
+      await wearer.say('/minecraft:team remove club')
+      await sleep(900)
+    }
+    assert.equal(tags(theirs).length, 1, 'not back')
+    await sidebar(true)
+    assert.equal(tags(theirs).length, 1)
   })
   await step('it animates and drops hearts', async () => {
     const before = theirs.poses
@@ -95,7 +154,7 @@ try {
       await wearer.say(command)
       await sleep(1500)
       assert.notEqual(await ask('/data get entity Tester Pos'), from, 'did not move')
-      assert.equal(await riding(), parts)
+      assert.equal(await riding(), parts + 1)
       assert.equal(await displays(), parts)
     })
   }
@@ -115,7 +174,7 @@ try {
     const at = /\[(-?[\d.]+)d/.exec(await ask('/data get entity Tester Pos'))?.[1]
     const buyer = /\[(-?[\d.]+)d/.exec(await ask('/data get entity Buyer Pos'))?.[1]
     assert.ok(Math.abs(at - buyer) < 1, `wearer at ${at}, viewer at ${buyer}`)
-    assert.equal(await riding(), parts)
+    assert.equal(await riding(), parts + 1)
   })
   await step('a newcomer is shown the body the way Buyer sees it (needs PacketEvents)', async () => {
     const guest = new Player('Guest')
@@ -146,6 +205,7 @@ try {
     await wearer.say('/effect give Tester invisibility 5')
     await sleep(800)
     assert.equal(await displays(), 0)
+    assert.equal(tags(theirs).length, 0, 'the name is still there')
     await wearer.say('/effect clear Tester invisibility')
     await sleep(800)
     assert.equal(await displays(), parts)
@@ -154,6 +214,7 @@ try {
     await wearer.bot.unequip('torso')
     await sleep(800)
     assert.equal(await displays(), 0)
+    assert.equal(tags(theirs).length, 0, 'the name is still there')
     await wearer.bot.equip(wearer.bot.inventory.items().find((i) => i.name === 'leather_chestplate'), 'torso')
     await sleep(800)
     assert.equal(await displays(), parts)
@@ -165,11 +226,13 @@ try {
     await sleep(2000) // the bot respawns at once
     assert.ok(before.every((id) => !theirs.displays.has(id)), 'the old model is still there')
     assert.equal(await displays(), parts)
+    assert.equal(tags(theirs).length, 1)
   })
   await step('leaving removes it', async () => {
     wearer.bot.quit()
     await sleep(1500)
     assert.equal(theirs.displays.size, 0)
+    assert.equal(tags(theirs).length, 0)
   })
 } finally {
   wearer.bot?.quit()

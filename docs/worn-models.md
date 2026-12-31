@@ -35,6 +35,16 @@ Two faces in one plane flicker, so make overlapping parts a little thicker or th
 
 Displays that ride a player would cover that player's own camera, so the model is hidden from them. Instead they get a flat panel (the background of a text display) for the front of each part with a `color`. The game draws a panel from its front only, so it shows in third person from ahead and never in first person. The inventory shows only the armor.
 
+## The name
+
+The game hides the name of a player whom anything rides, so whoever wears a model would be nameless in a fight. `NameTag` gives them an empty text display that rides along with the name on it. The game draws that like a player's: through walls, and dimmed and not through walls while the wearer sneaks. The wearer doesn't get it, and it goes when the model does.
+
+A player in a scoreboard team keeps the game's own name, with the team's prefix and color, whatever rides them. So the display is hidden from every viewer whose scoreboard has the wearer in a team. A plugin that sends teams only as packets can't be seen this way: its viewers would get both names.
+
+The name is drawn from 2.05 to 2.33 blocks above the feet. A part that reaches higher covers it.
+
+Differences from the game's own: while sneaking it is 0.125 higher, and hiding the interface with F1 doesn't hide it.
+
 ## Which way the body faces
 
 The server tells nobody which way a player's body faces. Each game works it out from the steps and head turns it receives, and `Player.getBodyYaw()` is something else: off by 45° when walking after a turn, and by up to 100° when strafing. `ClientBody` repeats the game's calculation. `Worn` sends the result two ticks ahead, in the same ticks in which the server sends the player's own movement (`Tracker`), because that is when both start gliding. The head is sent as it is.
