@@ -54,7 +54,8 @@ public record Names(String amethyst, TextColor amethystColor, String shard, Stri
         return bagelShards() ? "shards" : shards;
     }
 
-    private boolean bagelShards() {
+    /** The currency has BagelSMP's name. */
+    public boolean bagelShards() {
         return shard.equals(DEFAULT.shard) && shards.equals(DEFAULT.shards);
     }
 

@@ -2,6 +2,7 @@ package tools.archers.smpcore.shop;
 
 import java.util.Locale;
 import org.bukkit.entity.Player;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Buttons;
@@ -13,9 +14,11 @@ public final class ShopMenu extends Menu {
     public ShopMenu(Player player) {
         super(3, Text.smallCaps("Shop"));
         for (Shop.Category category : SMPCore.get().shop().categories()) {
-            String shop = category.name().toLowerCase(Locale.ROOT);
+            // "the end shop" and "the shard shop" as on BagelSMP, but "the Star Shop"
+            boolean named = category.currency() == Shop.Currency.SHARDS && !Names.get().bagelShards();
+            String shop = named ? category.name() : category.name().toLowerCase(Locale.ROOT);
             button(category.slot(), Icon.of(category.icon()).name(Text.of(Text.smallCaps(category.name()), category.nameColor()))
-                .lore("Click to view the " + (shop.endsWith("shop") ? shop : shop + " shop")).build(),
+                .lore("Click to view the " + (shop.toLowerCase(Locale.ROOT).endsWith("shop") ? shop : shop + " shop")).build(),
                 e -> new CategoryMenu(player, category).open(player));
         }
     }
