@@ -9,6 +9,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -53,7 +54,7 @@ public final class Sidebar {
         }
         if (player.getScoreboard() != board) player.setScoreboard(board);
         Objective objective = board.getObjective("smpcore");
-        objective.displayName(SMPCore.get().brand().sidebarTitle());
+        objective.displayName(title());
         Stats.PlayerStats stats = SMPCore.get().stats().of(player.getUniqueId()).orElse(null);
         if (stats == null) return;
         // BagelSMP's lines: a colored icon, the label in white, the value in the icon's color
@@ -74,6 +75,12 @@ public final class Sidebar {
             score.customName(lines.get(i));
         }
         for (int i = lines.size(); i < 12; i++) board.resetScores("line" + i);
+    }
+
+    /** sidebar.title in MiniMessage format, or the server's name when it's empty. */
+    private static Component title() {
+        String text = SMPCore.get().getConfig().getString("sidebar.title", "");
+        return text.isBlank() ? SMPCore.get().brand().sidebarTitle() : MiniMessage.miniMessage().deserialize(text);
     }
 
     /**

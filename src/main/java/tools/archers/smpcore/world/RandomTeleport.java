@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.HeightMap;
@@ -75,39 +76,55 @@ public final class RandomTeleport {
     /** The world for a dimension, if the server has it and rtp lets players go there. */
     public Optional<World> world(Dimension dimension) {
         if (dimension != Dimension.OVERWORLD && !config().getBoolean(dimension.id(), true)) return Optional.empty();
+        String chosen = config().getString("world", "");
+        if (dimension == Dimension.OVERWORLD && !chosen.isBlank()) return Optional.ofNullable(Bukkit.getWorld(chosen));
         return Bukkit.getWorlds().stream().filter(w -> w.getEnvironment() == dimension.environment).findFirst();
     }
 
     public void teleport(Player player, Dimension dimension) {
+        World world = ready(player, dimension);
+        // The search starts when the countdown ends, so a spot can't go bad while the player waits
+        if (world != null) Teleports.countdown(player, () -> start(player, world, at -> {}));
+    }
+
+    /** Teleports without the countdown, for portals. landed gets the spot once the player is there. */
+    public void now(Player player, Dimension dimension, Consumer<Location> landed) {
+        World world = ready(player, dimension);
+        if (world != null) start(player, world, landed);
+    }
+
+    /** The world to search, or null after telling the player why they can't go. */
+    private World ready(Player player, Dimension dimension) {
         World world = world(dimension).orElse(null);
         if (world == null) {
             player.sendMessage(Text.error("Random teleport to the " + dimension.label() + " is turned off."));
-            return;
+            return null;
         }
         UUID uuid = player.getUniqueId();
         if (searching.contains(uuid)) {
             player.sendMessage(Text.error("You are already being teleported."));
-            return;
+            return null;
         }
         long wait = lastUsed.getOrDefault(uuid, 0L) + Math.min(config().getLong("cooldown-seconds", 10), Long.MAX_VALUE / 4000) * 1000 - System.currentTimeMillis();
         if (wait > 0 && !player.hasPermission("smpcore.admin")) {
             long seconds = (wait + 999) / 1000;
             player.sendMessage(Text.error("You need to wait another " + seconds + (seconds == 1 ? " second." : " seconds.")));
-            return;
+            return null;
         }
-        // The search starts when the countdown ends, so a spot can't go bad while the player waits
-        Teleports.countdown(player, () -> {
-            if (searching.add(uuid)) search(player, world, MAX_TRIES);
-        });
+        return world;
     }
 
-    private void search(Player player, World world, int triesLeft) {
+    private void start(Player player, World world, Consumer<Location> landed) {
+        if (searching.add(player.getUniqueId())) search(player, world, MAX_TRIES, landed);
+    }
+
+    private void search(Player player, World world, int triesLeft, Consumer<Location> landed) {
         int radius = Math.max(1, config().getInt("radius", 10000));
         ThreadLocalRandom random = ThreadLocalRandom.current();
         int x = config().getInt("center-x") + random.nextInt(-radius, radius + 1);
         int z = config().getInt("center-z") + random.nextInt(-radius, radius + 1);
         if (!world.getWorldBorder().isInside(new Location(world, x, 0, z))) {
-            next(player, world, triesLeft);
+            next(player, world, triesLeft, landed);
             return;
         }
         world.getChunkAtAsync(x >> 4, z >> 4).thenAccept(chunk -> {
@@ -117,7 +134,7 @@ public final class RandomTeleport {
             }
             Location spot = safeSpot(chunk);
             if (spot == null) {
-                next(player, world, triesLeft);
+                next(player, world, triesLeft, landed);
                 return;
             }
             Location from = player.getLocation();
@@ -128,6 +145,7 @@ public final class RandomTeleport {
                 if (!done) return;
                 lastUsed.put(player.getUniqueId(), System.currentTimeMillis());
                 SMPCore.get().effects().tell(player, Text.of("You teleported to a random location.", Text.GRAY));
+                landed.accept(spot);
             });
         }).exceptionally(e -> {
             searching.remove(player.getUniqueId());
@@ -136,9 +154,9 @@ public final class RandomTeleport {
         });
     }
 
-    private void next(Player player, World world, int triesLeft) {
+    private void next(Player player, World world, int triesLeft, Consumer<Location> landed) {
         if (triesLeft > 1) {
-            search(player, world, triesLeft - 1);
+            search(player, world, triesLeft - 1, landed);
             return;
         }
         searching.remove(player.getUniqueId());

@@ -51,11 +51,15 @@ settings:
 
 sidebar:
   enabled: true
+  # The top line, in MiniMessage format: <b><gradient:#FFF3C2:#FFB01F>MySMP</gradient></b>. Blank is the server's name.
+  title: ""
   # The sidebar's bottom line, shown with the player's ping: play.example.net (41ms). Any text, with
   # & color codes (&b, &l, &#FF8800). Set it in game with /smp setup.
   footer: play.example.net
 
 rtp:
+  # The world /rtp uses for the Overworld. Blank is the main world; set it when that one is only a spawn.
+  world: ""
   # /rtp lands up to this many blocks from the center in each direction.
   radius: 10000
   center-x: 0

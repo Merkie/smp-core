@@ -187,8 +187,8 @@ orders: { duration-hours: 168, order-limit: 18, plus-order-limit: 45 }
 teams: { max-members: 50, friendly-fire: false }
 pay: { minimum: 1 }
 settings: { show-preference-only: false }
-sidebar: { enabled: true, footer: play.example.net }   # footer: any text (& color codes work), shown with the player's ping
-rtp: { radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
+sidebar: { enabled: true, title: "", footer: play.example.net }   # title: MiniMessage text, blank for the server's name; footer: any text (& color codes work), shown with the player's ping
+rtp: { world: "", radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
 spawners: { seconds-per-cycle: 25, mobs-per-cycle: 2, capacity-per-spawner: 2304, player-range: 16, loot-rolls-per-tick: 1024, loot-profile: bagel }
 hoppers: { items-per-transfer: 12 }   # 1 is vanilla
