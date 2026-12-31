@@ -136,6 +136,7 @@ names:
     await buyer.click(23)
     await buyer.expectMessage(/^You don't have enough Stars\.$/)
     await buyer.close()
+    await command('/smp config set server.name Sky', /now Sky/) // without a name, setup asks for one first
     await tester.say('/smp setup')
     await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
     await tester.click(25) // the AFK area is where Tester stands
@@ -160,6 +161,7 @@ names:
     assert.deepEqual(buyer.item(4).lore.at(-1), 'Chance: 100%')
     assert.deepEqual([buyer.item(22).name, buyer.item(22).label, buyer.item(22).count, buyer.item(22).lore], ['tripwire_hook', 'Open', 6, ['Your keys: 6']])
     assert.ok(shines(buyer, 22), 'the key shines')
+    assert.deepEqual([21, 23].map((slot) => [buyer.item(slot).name, buyer.item(slot).label]), Array(2).fill(['lime_stained_glass_pane', 'Open']))
     await buyer.close()
     await openCrate('sky', /^Sky Crate$/, /^You opened a Sky Crate and got Netherite Helmet!$/)
     assert.equal(held(buyer, 'netherite_helmet').length, 1)
@@ -167,7 +169,7 @@ names:
     await openCrate('mixed', /^Mixed Crate$/, /^You opened a Mixed Crate and got (\$5K|25 Stars)!$/)
     await openCrate('mixed', /^Mixed Crate$/)
     await buyer.expectMessage(/^You need a Mixed Key to open this crate\.$/)
-    assert.deepEqual([buyer.item(22).label, buyer.item(22).lore, shines(buyer, 22)], ['You need a Mixed Key', ['Your keys: 0'], false])
+    assert.deepEqual([buyer.item(22).label, buyer.item(22).lore, shines(buyer, 22), buyer.item(21)], ['You need a Mixed Key', ['Your keys: 0'], false, null])
     await buyer.close()
   })
 

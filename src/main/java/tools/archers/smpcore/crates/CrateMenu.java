@@ -1,10 +1,12 @@
 package tools.archers.smpcore.crates;
 
 import java.util.List;
+import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
@@ -61,14 +63,20 @@ public final class CrateMenu {
                 Reward reward = rewards.get(i);
                 set(slot(i, rewards.size(), 9) - 9, icon(reward, List.of(Text.of("Chance: ", Text.GRAY, chance(reward.weight(), total), Text.WHITE))));
             }
-            // The crate's key, as many as they have. It only shines when it opens something
-            button(getInventory().getSize() - 5, Icon.of(Material.TRIPWIRE_HOOK).glint(keys > 0).amount((int) Math.min(keys, 64))
-                .name(Text.of(keys > 0 ? "Open" : "You need a " + crate.keyName(), keys > 0 ? crate.color : Text.RED))
-                .lore(yourKeys(keys)).build(), e -> {
+            Consumer<InventoryClickEvent> open = e -> {
                 if (opened || !SMPCore.get().crates().open(player, crate, at)) return; // a double click opens one
                 opened = true;
                 close(player);
-            });
+            };
+            // The crate's key, as many as they have. A hook alone is easy to miss, so it stands between two
+            // panes in the green of Confirm, unless there is nothing to open it with
+            Component name = keys > 0 ? Text.of("Open", crate.color) : Text.of("You need a " + crate.keyName(), Text.RED);
+            int middle = getInventory().getSize() - 5;
+            button(middle, Icon.of(Material.TRIPWIRE_HOOK).glint(keys > 0).amount((int) Math.min(keys, 64)).name(name).lore(yourKeys(keys)).build(), open);
+            if (keys < 1) return;
+            ItemStack side = Icon.of(Material.LIME_STAINED_GLASS_PANE).name(name).lore(yourKeys(keys)).build();
+            button(middle - 1, side, open);
+            button(middle + 1, side, open);
         }
     }
 
