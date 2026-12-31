@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { Vec3 } from 'vec3'
 import { Player, plain, sleep } from './client.js'
 
 const folder = process.env.SMPCORE_FOLDER
@@ -148,7 +149,7 @@ names:
     assert.ok(tester.item(25).lore.includes('1 Star a minute (/afk)'), tester.item(25).lore.join('|'))
     await tester.close()
     await buyer.say('/afk')
-    await buyer.waitFor(() => buyer.subtitles.includes('Earn 1 Star per minute'), 'the title')
+    await buyer.waitFor(() => buyer.subtitles.includes('Earn 1 Star per minute'), 'the title', 10000)
   })
 
   await step('/smp crates rename adds old keys to the new crate', async () => {
@@ -220,6 +221,28 @@ names:
     const beds = slots(buyer).slice(9, 18).map((item) => item ? item.customLore?.map(plain).join(' ') ?? '' : null)
     assert.deepEqual(beds.map((lore) => lore !== null && /for this home/.test(lore)), [false, false, false, false, false, true, true, true, false], JSON.stringify(beds))
     await buyer.close()
+  })
+
+  await step('no home in a world of homes.blocked-worlds', async () => {
+    const bed = () => buyer.bot.inventory.items().some((item) => item.name.endsWith('_bed'))
+    await command('/smp config set homes.blocked-worlds world', /now world/)
+    await buyer.say('/sethome')
+    await buyer.expectMessage(/^You can't set a home here\.$/)
+    await sleep(500)
+    assert.ok(!bed(), 'no bed')
+    await command('/smp config set homes.blocked-worlds none', /homes\.blocked-worlds is now/)
+    await buyer.say('/sethome')
+    await buyer.waitFor(bed, 'the Home Bed')
+    // Blocked while it's in hand
+    await command('/smp config set homes.blocked-worlds world_nether,world', /now world_nether,world/)
+    const at = buyer.bot.entity.position.floored().offset(2, 0, 0)
+    await tester.say(`/fill ${at.x} ${at.y} ${at.z} ${at.x + 1} ${at.y} ${at.z} air`)
+    await buyer.bot.lookAt(at.offset(0.5, 0, 0.5), true)
+    buyer.mark()
+    await buyer.bot.placeBlock(buyer.bot.blockAt(at.offset(0, -1, 0)), new Vec3(0, 1, 0)).catch(() => {})
+    await buyer.expectMessage(/^You can't set a home here\.$/)
+    await buyer.waitFor(() => !bed(), 'the bed to go')
+    assert.equal(buyer.bot.blockAt(at).name, 'air')
   })
 
   console.log(`${passed} checks passed`)

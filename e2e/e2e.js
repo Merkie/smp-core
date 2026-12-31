@@ -69,6 +69,10 @@ try {
     await tester.shiftIn('bedrock')
     assert.equal(tester.item(0).name, 'diamond')
     assert.equal(tester.item(37).name, 'diamond', 'category icons stay put')
+    await tester.click(0) // picked up by hand and put down
+    assert.deepEqual((tester.bot.currentWindow.selectedItem?.customLore ?? []).map(plain), ['Worth: $7.6K'], 'worth on the cursor')
+    await tester.click(1)
+    assert.deepEqual(tester.item(1).lore, ['Worth: $7.6K'], 'worth in the menu')
     await tester.close()
     await tester.expectMessage(/^\+\$7\.6K$/)
     assert.equal(tester.count('bedrock'), 1)
@@ -607,8 +611,15 @@ try {
     await tester.expectWindow(/^ꜱᴍᴘ ꜱᴇᴛᴜᴘ$/)
     assert.match(tester.item(25).lore[0], /^Currently: world -?\d+, -?\d+, -?\d+$/)
     await tester.close()
+    await buyer.say('/afk') // no way out of a fight: it counts down, and moving stops it
+    await buyer.expectActionBar(/^Teleporting in 5s$/)
+    const told = buyer.messages.length
+    await tester.say('/execute at Buyer run tp Buyer ~2 ~ ~')
+    await buyer.waitFor(() => buyer.messages.slice(told).includes('Teleport cancelled because you moved.'), 'the countdown to stop')
+    await sleep(5500)
+    assert.ok(!buyer.messages.slice(told).some((m) => /^You teleported/.test(m)), 'no teleport after moving')
     await buyer.say('/afk')
-    await buyer.expectMessage(/^You teleported to ᴀꜰᴋ\.$/)
+    await buyer.expectMessage(/^You teleported to ᴀꜰᴋ\.$/, 10000)
     await buyer.waitFor(() => buyer.subtitles.includes('Earn one shard per minute'), 'the title')
     const before = Date.now()
     let shards = 50
@@ -659,11 +670,12 @@ try {
     assert.match(buyer.item(14).lore[0], /^Ping \(\d+ms\)$/)
     tester.mark()
     await buyer.click(16)
-    await buyer.expectMessage(/^You sent Tester a teleport request\. This teleport request might be a tp trap\.$/)
+    await buyer.expectMessage(/^You sent Tester a teleport request\.$/)
     await buyer.expectActionBar(/^You sent a teleport request\.$/)
     await tester.expectMessage(/^Buyer sent you a tpa request\.$/)
     await tester.expectMessage(/^\[CLICK\] or type \/tpaccept Buyer\.$/)
     await tester.expectMessage(/^This teleport request might be a tp trap\.$/)
+    assert.ok(!buyer.messages.some((m) => /tp trap/.test(m)), 'the warning is only for who is asked')
     await buyer.say('/tpa Tester')
     await buyer.expectMessage(/^You already have a pending teleport request to this player\.$/)
     await tester.say('/tpaccept')
@@ -853,6 +865,24 @@ try {
     await tester.expectMessage(/^Found no elements matching Items\[2\]$/)
     for (const at of [y, y + 1]) await tester.say(`/setblock ${x} ${at} ${z} air`)
     await tester.say(`/setblock ${x} ${y - 1} ${z} air`)
+  })
+
+  await step('a death shows in both sidebars at once, and chainmail afterwards', async () => {
+    const number = (player, word) => Number(player.sidebar().find((line) => line.text.includes(` ${word} `))?.text.match(/(\d+)$/)?.[1])
+    const kills = number(tester, 'Kills'), deaths = number(buyer, 'Deaths')
+    await tester.say('/smp config set teams.friendly-fire true') // they are in one team
+    await tester.say('/gamerule keep_inventory true')
+    await tester.say('/item replace entity Buyer armor.head with leather_helmet')
+    await tester.say('/damage Buyer 100 minecraft:player_attack by Tester')
+    await tester.waitFor(() => number(tester, 'Kills') === kills + 1, 'the kill')
+    await buyer.waitFor(() => number(buyer, 'Deaths') === deaths + 1, 'the death')
+    // The bot respawns by itself. What it wore stays, only the empty places are filled
+    await buyer.waitFor(() => buyer.bot.inventory.slots[8]?.name === 'chainmail_boots', 'the chainmail')
+    assert.deepEqual([5, 6, 7, 8].map((slot) => buyer.bot.inventory.slots[slot]?.name), ['leather_helmet', 'chainmail_chestplate', 'chainmail_leggings', 'chainmail_boots'])
+    assert.ok(!(buyer.bot.inventory.slots[8].customLore ?? []).length, 'free armor is worth nothing')
+    await tester.say('/gamerule keep_inventory false')
+    await tester.say('/smp config set teams.friendly-fire false')
+    for (const piece of ['leather_helmet', 'chainmail_chestplate', 'chainmail_leggings', 'chainmail_boots']) await tester.say(`/clear Buyer ${piece}`)
   })
 
   await step('/rtp lands on safe ground in each dimension', async () => {
