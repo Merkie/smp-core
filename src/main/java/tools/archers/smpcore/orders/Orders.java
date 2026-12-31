@@ -134,7 +134,7 @@ public final class Orders {
         int taken = 0;
         List<ItemStack> stored = new ArrayList<>(order.stored.stream().map(ItemStack::clone).toList());
         for (ItemStack item : items) {
-            int take = Catalog.key(item).equals(order.item) && !tools.archers.smpcore.cupid.CupidSet.isCupid(item) ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
+            int take = Catalog.key(item).equals(order.item) && !tools.archers.smpcore.cupid.CupidSet.isCupid(item) && !tools.archers.smpcore.Items.isKept(item) ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
             if (take > 0) {
                 ItemStack part = item.clone();
                 part.setAmount(take);

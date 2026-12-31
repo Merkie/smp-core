@@ -53,6 +53,7 @@ import tools.archers.smpcore.teleport.Requests;
 import tools.archers.smpcore.world.AfkArea;
 import tools.archers.smpcore.world.FastHoppers;
 import tools.archers.smpcore.world.RandomTeleport;
+import tools.archers.smpcore.worn.WornModels;
 
 public final class SMPCore extends JavaPlugin implements Listener {
     private static final List<String> COMMANDS = List.of("sell", "sellmulti", "sellhistory", "worth", "ah", "orders", "settings", "team",
@@ -89,6 +90,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private ShardBoosters shardBoosters;
     private AmethystListener amethystListener;
     private Crates crates;
+    private WornModels worn;
     private CupidModel cupid;
     private org.bukkit.scheduler.BukkitTask spawnerCycle;
     /** /stars, when that's what this server calls shards. */
@@ -144,14 +146,16 @@ public final class SMPCore extends JavaPlugin implements Listener {
         shardBoosters = new ShardBoosters(database);
         amethystListener = new AmethystListener();
         crates = new Crates(database);
-        cupid = new CupidModel(this);
+        worn = new WornModels(this);
+        cupid = new CupidModel();
+        worn.register(cupid);
         loadPrices();
         loadCrates();
         loadShop();
         loadSpawnerRates();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, cupid)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, worn, cupid)) events.registerEvents(listener, this);
         FastHoppers hoppers = FastHoppers.create();
         if (hoppers != null) events.registerEvents(hoppers, this);
         Commands commands = new Commands(this);
@@ -192,7 +196,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> amethystListener.tickElytraTrails(), 10L, 10L);
         scheduler.runTaskTimer(this, () -> crates.tickKeyAll(), 20L, 20L);
         scheduler.runTaskTimer(this, () -> plus.expire(), 20L, 20L);
-        scheduler.runTaskTimer(this, () -> cupid.tick(), 1L, 1L);
+        scheduler.runTaskTimer(this, () -> worn.tick(), 1L, 1L);
+        scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(CupidModel::giveSetBonus), 20L, 20L);
         crates.spawnHolograms();
 
         // After /reload, players are already online
@@ -335,7 +340,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         tools.archers.smpcore.teleport.Teleports.stopAll();
-        if (cupid != null) cupid.removeAll();
+        if (worn != null) worn.removeAll();
         if (crates != null) {
             CrateAnimation.stopAll();
             crates.finishAll();
@@ -412,4 +417,5 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public ShardBoosters shardBoosters() { return shardBoosters; }
     public Crates crates() { return crates; }
     public CupidModel cupid() { return cupid; }
+    public WornModels worn() { return worn; }
 }

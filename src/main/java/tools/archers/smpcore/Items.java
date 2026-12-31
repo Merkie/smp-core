@@ -1,11 +1,19 @@
 package tools.archers.smpcore;
 
 import java.util.Collection;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
 public final class Items {
+    /** Other plugins put this (a boolean) on items that players shouldn't lose to /sell or /orders by accident. */
+    public static final NamespacedKey KEEP = new NamespacedKey("smpcore", "keep");
+
     private Items() {}
+
+    public static boolean isKept(ItemStack item) {
+        return item.getPersistentDataContainer().has(KEEP);
+    }
 
     /** Puts items in the player's inventory, dropping whatever doesn't fit at their feet. */
     public static void give(Player player, Collection<ItemStack> items) {
