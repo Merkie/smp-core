@@ -218,7 +218,7 @@ public final class SellService {
 
     public boolean sellable(ItemStack item) {
         if (tools.archers.smpcore.amethyst.AmethystItems.isAmethyst(item)) return false;
-        if (tools.archers.smpcore.cupid.CupidSet.isCupid(item)) return false;
+        if (tools.archers.smpcore.cupid.CupidSet.isCupid(item) || tools.archers.smpcore.Items.isKept(item)) return false;
         if (item.getItemMeta() instanceof BundleMeta bundle && bundle.hasItems()) return false;
         if (item.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox box && !box.getInventory().isEmpty()) return false;
         return catalog.price(item) > 0;
