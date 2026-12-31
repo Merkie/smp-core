@@ -68,7 +68,7 @@ public final class CrateType {
     }
 
     /**
-     * Lets another plugin provide the items that crates.yml calls "custom: eternity:2027_helmet". Call
+     * Lets another plugin provide the items that crates.yml calls "custom: myplugin:party_hat". Call
      * it when that plugin starts; until then the crate leaves the reward out.
      */
     public static void custom(String id, Supplier<ItemStack> item) {
