@@ -47,6 +47,8 @@ public final class CrateMenu {
 
     /** A random crate: its rewards with their chances, and the open button under them. */
     static final class OpenMenu extends Menu {
+        private boolean opened;
+
         OpenMenu(Player player, CrateType crate, Location at) {
             this(player, crate, at, crate.rewards());
         }
@@ -62,7 +64,9 @@ public final class CrateMenu {
             button(getInventory().getSize() - 5, Icon.of(Material.TRIPWIRE_HOOK)
                 .name(Text.of(keys > 0 ? "Open" : "You need a " + crate.keyName(), keys > 0 ? crate.color : Text.RED))
                 .lore(yourKeys(keys)).build(), e -> {
-                if (SMPCore.get().crates().open(player, crate, at)) close(player);
+                if (opened || !SMPCore.get().crates().open(player, crate, at)) return; // a double click opens one
+                opened = true;
+                close(player);
             });
         }
     }

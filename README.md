@@ -17,7 +17,7 @@ Requires **Paper 1.21.11 or newer** and the Java version required by that Paper 
 1. Put `smp-core-<version>.jar` in `plugins/`.
 2. Optional: install [PacketEvents](https://modrinth.com/plugin/packetevents) 2.14+ for BagelSMP's `Worth: $X` line under items when you hover over them.
 3. Optional: install [Vault](https://github.com/MilkBowl/Vault). SMPCore then provides the server's economy, so shops and other plugins use the same balances. Remove any other economy plugin, such as EssentialsX Economy.
-4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml`, `shop.yml`, `spawners.yml` and `data.db`.
+4. Start the server. It creates `plugins/SMPCore/config.yml`, `prices.yml`, `crates.yml`, `shop.yml`, `spawners.yml` and `data.db`.
 5. Join as an operator and run `/smp setup` to name the server and pick its colors.
 
 SMPCore registers `/msg`, `/r`, `/bal` and `/pay` itself. If another plugin provides those, the one that loads first keeps the plain command name. Use the `smpcore:` prefix to reach SMPCore's version.
@@ -45,9 +45,9 @@ Amounts and prices in commands and signs accept `1500`, `1.5k`, `10k`, `33m`, `1
 | `/msg`, `/r` | Private messages, shown as `YOU -> name: hi`. They honor the Private Messages setting. |
 | `/shop [category]` | BagelSMP's shop: End, Nether, Gear, Food and the Shard Shop. Pick an amount with the red and green panes, then Confirm. |
 | `/rtp [overworld\|nether\|end]` (`/wild`) | Random teleport to safe ground, up to 10,000 blocks out by default. Without a dimension it opens BagelSMP's menu. |
-| `/shards [player]`, `/afk` | Shards, spent in the Shard Shop. `/afk` goes to the AFK area, where players earn one shard a minute (4× with an active Amethyst Shard Booster). |
-| `/crates [menu\|common\|prime\|gold\|amethyst]` | Warps to the crates area (if set) or opens the Choice Crates menu to pick your reward with a 3D crate animation. |
-| `/keys [player]` | Shows your crate key balances (Common, Prime, Gold, Amethyst). |
+| `/shards [player]`, `/afk` | Shards, spent in the Shard Shop. `/afk` goes to the AFK area, where players earn one shard a minute (4× with an active Amethyst Shard Booster). A server that calls them Stars has `/stars` too. |
+| `/crates [menu\|crate]` | Warps to the crates area (if set) or opens the crates menu. `/crates common` opens that crate's menu: pick a reward, or in a random crate see what is inside and open it. |
+| `/keys [player]` | Shows your crate key balances. |
 | `/tpa <player>`, `/tpahere <player>` | Teleport requests. Confirm in BagelSMP's menu, and the other player gets a clickable request. Clicking anyone's chat message sends them a `/tpa`. |
 | `/tpaccept [player]`, `/tpadeny [player]`, `/tpacancel [player]`, `/tpauto` | Answer the newest request (or that player's), cancel yours, or accept every request automatically. |
 | `/sethome [number]` | Swaps what you're holding for a Home Bed; place it to set the home there. Scrolling away cancels and gives your item back. |
@@ -67,7 +67,7 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | `/smp` / `/smp panel` | Native Minecraft Dialog admin dashboard (`ui.dialogs: true`): Server Setup, grouped Configuration forms, Spawner Workbench, Player controls, Held Item Worth editor, and quick links to Market/Team menus. |
 | `/smp setup` | Server Setup Dialog (or classic chest menu when `ui.dialogs: false`): server name and colors, region, sidebar, starting balance, hopper speed, `/rtp` settings, AFK area, and Dialog UI toggle. |
 | `/smp setworth <item\|hand> <price> [category]` | Sets a sell price in `prices.yml` and reloads it: `/smp setworth stone 10`. `0` makes an item worth nothing. An item that wasn't sellable before goes in the blocks category unless you name one (crops, ores, mob, natural, fish, armor, enchanted, potions, blocks). |
-| `/smp plus give\|remove <player>`, `/smp plus list` | Gives or takes the + rank. It works offline and lasts until removed. |
+| `/smp plus give <player> [days]`, `/smp plus remove <player>`, `/smp plus list` | Gives or takes the + rank, also of offline players. Without days it lasts until removed. With days it ends that long from now, and never shortens a rank that lasts longer. The player sees the time left in the sidebar and in `/settings`, and is told when it ends. |
 | `/smp shards give\|take\|set <player> <amount>` | Changes a player's shards. |
 | `/smp spawner <player> <mob or block> [amount] [rate]` | Gives shop spawners, optionally with a custom rate multiplier (e.g. `10x`, `100x`) for testing or boosted stacks. |
 | `/smp config list`, `/smp config get <key>`, `/smp config set <key> <value>` | Inspect and change every supported config option, with validation. Boolean values accept on/off or true/false; `none` clears text. Changes apply immediately, including spawner cycle timing. |
@@ -79,10 +79,11 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | `/smp auction list\|close [id]` | Inspect active listings or expire one immediately. The owner can reclaim its item in Your Items. |
 | `/smp order list\|close [id]` | Inspect orders or close one. Refunds the unfilled portion and preserves delivered items for collection. |
 | `/smp spawners [info\|count\|rate\|reset\|bench\|setrate]` | Opens the Spawner Workbench Dialog (with no args in game), inspects/edits a placed stack's count or rate multiplier, resets its live observed items/hr timer, runs a fast-forward rate benchmark vs BagelSMP's measured baseline, or edits per-mob drop rates in `spawners.yml`. |
-| `/smp amethyst [player] [item] [amount] [hours]` | Opens the Amethyst Items Dialog (no args) or gives any of the 9 Amethyst items (`tree_chopper`, `sell_wand`, `drill`, `shovel`, `elytra`, `shard_booster`, `gift_box`, `water_bucket`, `lava_bucket`) with optional custom Self Destruct hours (`0` = permanent). The Water and Lava Buckets have no timer: each places its liquid 100 times (the tooltip shows `Uses: 73/100`) and becomes a plain empty bucket after the last use. They can't be emptied into cauldrons, used to catch fish, burned as fuel or fired from dispensers. |
+| `/smp amethyst [player] [item] [amount] [hours]` | Opens the Amethyst Items Dialog (no args) or gives any of the 9 Amethyst items (`tree_chopper`, `sell_wand`, `drill`, `shovel`, `elytra`, `shard_booster`, `gift_box`, `water_bucket`, `lava_bucket`) with optional custom Self Destruct hours (`0` = permanent). The Water and Lava Buckets, the Shard Booster and the Gift Box have no timer unless you give hours. A bucket places its liquid 100 times (the tooltip shows `Uses: 73/100`) and becomes a plain empty bucket after the last use. They can't be emptied into cauldrons, used to catch fish, burned as fuel or fired from dispensers. |
 | `/smp cupid [player] [set\|helmet\|chestplate\|leggings\|boots]` | Gives the Cupid Set (the whole set, to yourself, by default). See [Cupid Set](docs/cupid-set.md). |
-| `/smp keys give\|take\|set <player> <crate> <amount>` | Manages player crate key balances (`common`, `prime`, `gold`, `amethyst`). |
+| `/smp keys give\|take\|set <player> <crate> <amount>` | Manages player crate key balances. |
 | `/smp crates [set\|remove\|setwarp\|keyall]` | Opens the Crates & Keys Dialog (no args), binds/unbinds physical crate chests (with floating holograms), sets the `/crates` warp, or fires Key-All immediately. |
+| `/smp crates rename <old id> <crate>` | Turns everybody's keys of one crate into keys of another, on top of those they have, and moves its placed blocks. For after you change an id in `crates.yml`. |
 | `/smp reload` | Re-reads `config.yml`, `prices.yml`, `shop.yml` and `spawners.yml`. |
 
 The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Market and Spawner Controls. Text and numbers use signs; multiplier thresholds are edited individually so all 20 tiers fit. Destructive team and home actions and market closures have confirmation menus. An open admin menu or pending sign cannot bypass a permission revocation.
@@ -100,7 +101,7 @@ The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Mar
 
 **Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can collect items or cancel. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type.
 
-**Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards (see Spawners). BagelSMP also sells crate keys there. SMPCore has no crates, but `shop.yml` shows how to sell another plugin's keys by running its command.
+**Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards (see Spawners). It also sells crate keys (`{key: common, price: 300}`). Products can run commands instead, to sell things of other plugins.
 
 **Spawners.** Shop spawners never spawn mobs or XP; natural spawners stay vanilla. While a player is within `spawners.player-range` (16) blocks, each cycle (25 seconds) rolls `spawners.mobs-per-cycle` (2) drops per spawner in the stack. The default `bagel` loot profile makes what BagelSMP's spawners made when each of our stacks was counted for 5 minutes on 2026-10-15. Per spawner per hour: blaze 108 blaze rods, pig 108 porkchops, cow 25 leather and 83 beef, skeleton 56 bones and 52 arrows, iron golem 73 iron ingots and 35 poppies, creeper 108 gunpowder. A longer or shorter cycle, or more mobs per cycle, scales those rates. Spiders and zombified piglins weren't measured and use the `donut` drops. The `donut` profile uses classic documented drop types: pork, beef, string and spider eyes, gold nuggets, bones and arrows, blaze powder, gunpowder, and iron ingots, with vanilla-style random counts. The `vanilla` profile restores the previous unmodified loot-table behavior, which omits player-kill-only drops. Other mobs always use vanilla loot tables.
 
@@ -109,6 +110,10 @@ A shop spawner can also make a block, which turns inside its cage. The Shard Sho
 Storage holds 2,304 items per spawner by default. Right-click with a matching spawner to add one; sneak to add the held stack. Otherwise right-click opens storage: take stacks, Sell All, or Drop Page from the player's perspective. Mining drops one spawner, with or without Silk Touch; the block remains until the last is mined, which also drops the loot. Anyone can access or mine a shop spawner; explosions cannot break it. Large storage menus build only the current page, Sell All uses aggregated quantities, and loot rolls are spread across ticks using `spawners.loot-rolls-per-tick`. A stack with an unfinished cycle does not queue another cycle. Configuration or count changes discard unfinished rolls; stored loot remains intact, and setting production to zero also stops pending work. Loot removal and sale payment share one transaction.
 
 Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel table prices blaze rods, but not the `donut` profile's blaze powder; use `/smp setworth blaze_powder <price> mob` to set its price for your economy.
+
+**Crates.** `crates.yml` holds the crates: their names, colors and rewards. It comes with BagelSMP's four, where the player chooses one reward. A crate with `mode: random` shows what is inside with the chances, and gives one reward by weight. A reward is an item (with a name, an amount and enchantments), an Amethyst item (with hours, after which it is gone), money, shards, experience, several shop spawners together, or an item from another plugin. The file's comments explain every field. `/smp reload` lists what is wrong with the file and then changes nothing. When the server starts with mistakes in it, the log lists them and the rest is used. A key and its reward are saved together, so a player who leaves during the opening, or a server that stops, loses nothing: the reward comes when they are back.
+
+**Names.** `names` in `config.yml` says what Amethyst items and shards are called, with their colors and the item that stands for shards. Everything players see follows: items, crates, menus, messages and the sidebar. Items that players already have change when they are next seen. Ids in commands and files stay (`/smp keys give Steve amethyst 1`).
 
 **Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
 
@@ -193,12 +198,15 @@ afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set b
 spawners: { seconds-per-cycle: 25, mobs-per-cycle: 2, capacity-per-spawner: 2304, player-range: 16, loot-rolls-per-tick: 1024, loot-profile: bagel }
 hoppers: { items-per-transfer: 12 }   # 1 is vanilla
 teleport-delay-seconds: 5   # the countdown before /tpa, /home and /rtp teleports (0 skips it)
-homes: { limit: 2, plus-limit: 5 }
+homes: { limit: 2, plus-limit: 5 }   # at most 8; homes above a player's limit stay, but need the + rank again
+names: { amethyst: Amethyst, amethyst-color: "#6E3AAD", shard: Shard, shards: Shards, shard-color: "#A303F9", shard-icon: amethyst_shard }
+amethyst: { self-destruct-hours: 72, shard-booster-hours: 24, shard-booster-multiplier: 4, gift-box-item: amethyst_cluster }
+crates: { keyall-interval-minutes: 60, keyall-crate: common, keyall-amount: 1 }   # 0 minutes turns Key-All off
 ```
 
 ## Data
 
-Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, personal and shared team homes, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, and teams. Money is stored in cents. Back up this file with the world. Balances reject overflow instead of becoming floating-point values; cumulative stats saturate at the integer limit.
+Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, personal and shared team homes, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, teams, crate keys, and rewards that wait for their player. Money is stored in cents. Back up this file with the world. Balances reject overflow instead of becoming floating-point values; cumulative stats saturate at the integer limit.
 
 When the server stops, open `/sell` and delivery chests are processed, and items waiting in a menu or a price prompt go back to their owner.
 
@@ -206,13 +214,36 @@ When the server stops, open `/sell` and delivery chests are processed, and items
 
 - **Order matching from `/sell`.** DonutSMP sends `/sell` items to higher-paying orders first. SMPCore doesn't.
 - **AFK zones.** BagelSMP has several numbered AFK zones with a 200-player cap each. SMPCore has one AFK area.
-- **Crates.** The Shard Shop's keys need a crate plugin, and the sidebar has no Keyall countdown.
 - **Treats.** BagelSMP's Halloween currency (and its sidebar line) isn't included.
 - **Staff `/tphere`.** Use Paper's `/tp <player> <admin>`; SMPCore does not add a separate alias.
 - **Respawning.** BagelSMP sends players to a random spot when they die without a respawn bed. SMPCore leaves respawning to the server unless a home is set as the respawn point.
 - **Other systems.** Duels and bounties aren't included, along with their leaderboards and stats.
 
 [The dated feature audit](docs/audit-2026-10-12.md) separates classic features, current DonutSMP changes, known omissions and research uncertainty.
+
+## For other plugins
+
+Add SMPCore to `depend` in your `plugin.yml` and compile against its jar.
+
+```java
+// An item for crates.yml: {custom: "myplugin:crown", weight: 5}
+CrateType.custom("myplugin:crown", () -> crown());
+
+// Your own animation for every crate opening. SMPCore has taken the key, chosen the reward and saved it.
+SMPCore.get().crates().opener(new Opener() {
+    public boolean open(Opening opening) {
+        if (opening.at() == null) return false;      // SMPCore plays its own
+        play(opening.player(), opening.crate(), opening.items(), opening::finish);
+        return true;
+    }
+    public boolean ready(Player player, CrateType crate, Location at) { return true; } // false: no key is taken
+});
+
+SMPCore.get().crates().menu(player, CrateType.named("common"), block.getLocation());
+SMPCore.get().plus().grantUntil(player.getUniqueId(), System.currentTimeMillis() + 86_400_000);
+```
+
+`opening.finish()` hands over the reward. SMPCore calls it after 30 seconds if you don't. If the player leaves first, `opening.over()` is true and they get the reward when they are back. Register items and the opener in `onEnable`. A custom item that no plugin provides is left out of the crate, with a line in the log.
 
 ## Development
 
@@ -237,13 +268,14 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 - hoppers moving 12 items a cycle, without losing or copying any
 - /sethome with cancelling by scrolling, the home bed's menus, /homes, going home, and another player breaking a home
 
-1. Start a disposable Paper server with `online-mode=false`, `white-list=false`, `allow-flight=true`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder. The bots have physics disabled; allow-flight prevents false flight kicks.
+1. Start a disposable Paper server with `online-mode=false`, `white-list=false`, `allow-flight=true`, `Tester` in `ops.json`, and PacketEvents installed. The plugin needs a fresh `plugins/SMPCore` folder with `ui: {dialogs: false}` in its `config.yml`, since the bots use the signs and menus. The bots have physics disabled; allow-flight prevents false flight kicks.
 2. Run:
 
 ```sh
 cd e2e && npm install
 MC_PORT=25565 MC_VERSION=1.21.11 npm test   # mineflayer speaks up to 1.21.11 and 26.1
 MC_PORT=25565 MC_VERSION=1.21.11 node audit.js   # then run the admin, team-home and navigation checks
+MC_PORT=25565 SMPCORE_FOLDER=/path/to/plugins/SMPCore node crates.js   # crates.yml, names, timed + and homes
 ```
 
 `MC_PORT=25565 AUDIT_STAGE=restart node audit.js` checks team membership, its shared home and configuration after restarting that same disposable server. The audit also checks 45 auction listings, permission revocation during a sign prompt, offline player controls, unavailable preferences, individual threshold signs, partial order refunds, and blaze-spawner pagination and sales. `AUDIT_ROSTER=true` additionally checks a roster seeded with more than 27 members while the test server was stopped.

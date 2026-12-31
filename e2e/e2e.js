@@ -5,8 +5,11 @@
 import assert from 'node:assert/strict'
 import { Player, plain, sleep } from './client.js'
 
+// E2E_SKIP=13 starts at the 14th check. Some checks need what earlier ones left behind.
 let passed = 0
+let checked = 0
 async function step(name, body) {
+  if (checked++ < Number(process.env.E2E_SKIP ?? 0)) return
   await body()
   passed++
   console.log(`  ok ${name}`)
@@ -456,10 +459,11 @@ try {
     // mineflayer's NBT reader garbles characters outside the BMP, so the 🗡 arrives as replacement characters
     const text = (l) => l.text.replace(/\uFFFD+/g, '🗡')
     assert.deepEqual(lines.slice(0, 5).map(text), ['', '$ Money 30.2K', '★ Shards 0', '🗡 Kills 0', '☠ Deaths 0'])
-    assert.match(lines[5].text, /^⌚ Playtime \d+m$/)
-    assert.equal(lines[6].text, ' '.repeat(24))
-    assert.match(lines[7].text, /^play\.archersmp\.net \(\d+ms\)$/)
-    assert.match(lines[7].raw, /aqua/, '& color codes work')
+    assert.match(lines[5].text, /^⌛ Keyall \d+m \d+s$/)
+    assert.match(lines[6].text, /^⌚ Playtime \d+m$/)
+    assert.equal(lines[7].text, ' '.repeat(24))
+    assert.match(lines[8].text, /^play\.archersmp\.net \(\d+ms\)$/)
+    assert.match(lines[8].raw, /aqua/, '& color codes work')
     assert.match(lines[2].raw, /#a503fc/i, 'each line has its own color')
     assert.match(lines[3].raw, /#ff0000/i)
   })
@@ -508,9 +512,10 @@ try {
     await buyer.expectMessage(/^You have ★800\.$/)
     await buyer.say('/shop shards')
     await buyer.expectWindow(/^ꜱʜᴏᴘ - ꜱʜᴀʀᴅꜱ$/)
-    assert.equal(buyer.item(9).label, 'ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ')
-    assert.deepEqual(buyer.item(9).lore, ['Buy Price: 750x Shards'])
-    await buyer.click(9)
+    assert.deepEqual([2, 3, 4, 5].map((slot) => buyer.item(slot).label), ['ᴄᴏᴍᴍᴏɴ ᴋᴇʏ', 'ᴘʀɪᴍᴇ ᴋᴇʏ', 'ɢᴏʟᴅ ᴋᴇʏ', 'ᴀᴍᴇᴛʜʏꜱᴛ ᴋᴇʏ'])
+    const pigSlot = buyer.bot.currentWindow.slots.findIndex((item) => item && plain(item.customName) === 'ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ')
+    assert.deepEqual(buyer.item(pigSlot).lore, ['Buy Price: 750x Shards'])
+    await buyer.click(pigSlot)
     await buyer.expectWindow(/^ʙᴜʏɪɴɢ ᴘɪɢ ꜱᴘᴀᴡɴᴇʀ$/)
     await buyer.click(23)
     await buyer.expectMessage(/^You bought 1 Pig Spawner for ★750\.$/)

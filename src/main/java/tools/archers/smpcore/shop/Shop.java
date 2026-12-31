@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.logging.Logger;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextColor;
@@ -30,6 +31,7 @@ import tools.archers.smpcore.economy.Shards;
  * another plugin's things).
  */
 public final class Shop {
+    private static final Pattern GIVES_KEYS = Pattern.compile("^/?smp keys give \\S+ (\\S+)");
     public enum Currency { MONEY, SHARDS }
 
     public record Category(String id, String name, String title, Material icon, int slot, TextColor color, Currency currency, List<Product> products) {
@@ -91,8 +93,8 @@ public final class Shop {
             List<Product> products = new ArrayList<>();
             List<Map<?, ?>> items = c.getMapList("items");
             for (int i = 0; i < items.size(); i++) {
-                Object key = items.get(i).get("key");
-                if (key != null && CrateType.parse(String.valueOf(key)).isEmpty()) {
+                String key = crateId(items.get(i));
+                if (key != null && CrateType.parse(key).isEmpty()) {
                     log.info("shop.yml: " + id + " leaves out the " + key + " key, because crates.yml has no such crate.");
                     continue;
                 }
@@ -119,6 +121,15 @@ public final class Shop {
 
     public Optional<Category> category(String id) {
         return categories.stream().filter(c -> c.id().equalsIgnoreCase(id) || c.command().equalsIgnoreCase(id)).findFirst();
+    }
+
+    /** The crate whose key a product sells, also when it's written as a command, or null. */
+    private static String crateId(Map<?, ?> map) {
+        if (map.get("commands") instanceof List<?> commands) for (Object command : commands) {
+            var gives = GIVES_KEYS.matcher(String.valueOf(command));
+            if (gives.find()) return gives.group(1);
+        }
+        return string(map, "key");
     }
 
     private static Product product(Map<?, ?> map, int defaultSlot, Currency currency) {
