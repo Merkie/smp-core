@@ -14,8 +14,7 @@ import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
 
 /**
- * BagelSMP's "Choose 1 Item" crate menu and the /crates menu, and the menu of a random crate: a plain
- * chest with what is inside, and an open button.
+ * BagelSMP's crate menus, "Choose 1 Item" and "Get Random Item", and the /crates menu.
  */
 public final class CrateMenu {
     private CrateMenu() {}
@@ -27,7 +26,7 @@ public final class CrateMenu {
         }
 
         private ChooseMenu(Player player, CrateType crate, Location at, List<Reward> choices) {
-            super(rows(choices.size()) + 2, Text.smallCaps("Choose 1 Item"));
+            super(rows(choices.size(), 9) + 2, Text.smallCaps("Choose 1 Item"));
             long keys = SMPCore.get().crates().keys(player.getUniqueId(), crate);
             ItemStack frame = Icon.of(Material.GRAY_STAINED_GLASS_PANE)
                 .name(Text.of(Text.smallCaps(crate.crateName()), crate.color))
@@ -47,36 +46,31 @@ public final class CrateMenu {
         }
     }
 
-    /** A random crate: its rewards with their chances, and the open button under them. */
+    /** A random crate: its rewards with their chances in a gray frame, and the key that opens it under them. */
     static final class OpenMenu extends Menu {
         private boolean opened;
 
         OpenMenu(Player player, CrateType crate, Location at) {
-            this(player, crate, at, crate.rewards());
+            this(player, crate, at, crate.rewards(), width(crate.rewards().size()));
         }
 
-        private OpenMenu(Player player, CrateType crate, Location at, List<Reward> rewards) {
-            super(rows(rewards.size()) + 2, crate.crateName());
-            long keys = SMPCore.get().crates().keys(player.getUniqueId(), crate);
+        private OpenMenu(Player player, CrateType crate, Location at, List<Reward> rewards, int width) {
+            super(rows(rewards.size(), width) + 2, Text.smallCaps("Get Random Item"));
+            boolean key = SMPCore.get().crates().keys(player.getUniqueId(), crate) > 0;
             long total = crate.totalWeight();
+            ItemStack frame = Icon.filler(Material.GRAY_STAINED_GLASS_PANE);
+            for (int i = 0; i < getInventory().getSize(); i++) set(i, frame);
             for (int i = 0; i < rewards.size(); i++) {
                 Reward reward = rewards.get(i);
-                set(slot(i, rewards.size(), 9) - 9, icon(reward, List.of(Text.of("Chance: ", Text.GRAY, chance(reward.weight(), total), Text.WHITE))));
+                set(slot(i, rewards.size(), width), icon(reward, List.of(Text.of("Chance: ", Text.GRAY, chance(reward.weight(), total), Text.WHITE))));
             }
             Consumer<InventoryClickEvent> open = e -> {
                 if (opened || !SMPCore.get().crates().open(player, crate, at)) return; // a double click opens one
                 opened = true;
                 close(player);
             };
-            // The crate's key, as many as they have. A hook alone is easy to miss, so it stands between two
-            // panes in the green of Confirm, unless there is nothing to open it with
-            Component name = keys > 0 ? Text.of("Open", crate.color) : Text.of("You need a " + crate.keyName(), Text.RED);
-            int middle = getInventory().getSize() - 5;
-            button(middle, Icon.of(Material.TRIPWIRE_HOOK).glint(keys > 0).amount((int) Math.min(keys, 64)).name(name).lore(yourKeys(keys)).build(), open);
-            if (keys < 1) return;
-            ItemStack side = Icon.of(Material.LIME_STAINED_GLASS_PANE).name(name).lore(yourKeys(keys)).build();
-            button(middle - 1, side, open);
-            button(middle + 1, side, open);
+            Component name = key ? Text.of("Open", crate.color) : Text.of("You need a " + crate.keyName(), Text.RED);
+            button(getInventory().getSize() - 5, Icon.of(Material.TRIAL_KEY).name(name).build(), open);
         }
     }
 
@@ -117,9 +111,14 @@ public final class CrateMenu {
         return icon.lore(lore).build();
     }
 
-    /** Rows for this many rewards, nine in each. */
-    private static int rows(int count) {
-        return Math.max(1, (count + 8) / 9);
+    private static int rows(int count, int width) {
+        return Math.max(1, (count + width - 1) / width);
+    }
+
+    /** How many rewards go in a row between the sides of the frame: 5 if that takes no more rows than 7. Too many for the frame take all 9. */
+    static int width(int count) {
+        if (count > 4 * 7) return 9;
+        return rows(count, 5) == rows(count, 7) ? 5 : 7;
     }
 
     /**

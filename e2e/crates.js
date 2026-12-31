@@ -55,14 +55,13 @@ const command = async (text, expect) => {
   return expect && tester.expectMessage(expect)
 }
 const slots = (player) => player.bot.currentWindow.slots.slice(0, player.bot.currentWindow.inventoryStart)
-const shines = (player, slot) => player.bot.currentWindow.slots[slot].components.some((c) => c.type === 'enchantment_glint_override' && c.data)
 const held = (player, name) => player.bot.inventory.items().filter((item) => item.name === name)
 
 /** Opens a random crate from its menu and waits for the message with the reward. */
-async function openCrate(crate, title, message) {
+async function openCrate(crate, message) {
   await buyer.say(`/crates ${crate}`)
-  await buyer.expectWindow(title)
-  const button = slots(buyer).findIndex((item) => item?.name === 'tripwire_hook')
+  await buyer.expectWindow(/^ɢᴇᴛ ʀᴀɴᴅᴏᴍ ɪᴛᴇᴍ$/)
+  const button = slots(buyer).findIndex((item) => item?.name === 'trial_key')
   buyer.mark()
   await buyer.click(button)
   return message && buyer.expectMessage(message, 15000)
@@ -161,29 +160,29 @@ names:
 
   await step('a random crate shows what is inside and gives one reward', async () => {
     await buyer.say('/crates sky')
-    await buyer.expectWindow(/^Sky Crate$/)
-    assert.deepEqual([buyer.item(4).name, buyer.item(4).label], ['netherite_helmet', ''])
-    assert.deepEqual(buyer.item(4).lore.at(-1), 'Chance: 100%')
-    assert.deepEqual([buyer.item(22).name, buyer.item(22).label, buyer.item(22).count, buyer.item(22).lore], ['tripwire_hook', 'Open', 6, ['Your keys: 6']])
-    assert.ok(shines(buyer, 22), 'the key shines')
-    assert.deepEqual([21, 23].map((slot) => [buyer.item(slot).name, buyer.item(slot).label]), Array(2).fill(['lime_stained_glass_pane', 'Open']))
+    await buyer.expectWindow(/^ɢᴇᴛ ʀᴀɴᴅᴏᴍ ɪᴛᴇᴍ$/)
+    assert.deepEqual([buyer.item(13).name, buyer.item(13).label], ['netherite_helmet', ''])
+    assert.deepEqual(buyer.item(13).lore.at(-1), 'Chance: 100%')
+    assert.deepEqual([buyer.item(22).name, buyer.item(22).label, buyer.item(22).count], ['trial_key', 'Open', 1])
+    assert.equal(slots(buyer).filter((item) => item?.name === 'gray_stained_glass_pane').length, 25)
+    assert.ok(!slots(buyer).some((item) => /keys?:? ?6|6 keys?/i.test(JSON.stringify([item?.customName, item?.customLore]))), 'no count')
     await buyer.close()
-    await openCrate('sky', /^Sky Crate$/, /^You opened a Sky Crate and got Netherite Helmet!$/)
+    await openCrate('sky', /^You opened a Sky Crate and got Netherite Helmet!$/)
     assert.equal(held(buyer, 'netherite_helmet').length, 1)
     await command('/smp keys set Buyer mixed 1')
-    await openCrate('mixed', /^Mixed Crate$/, /^You opened a Mixed Crate and got (\$5K|25 Stars)!$/)
-    await openCrate('mixed', /^Mixed Crate$/)
+    await openCrate('mixed', /^You opened a Mixed Crate and got (\$5K|25 Stars)!$/)
+    await openCrate('mixed')
     await buyer.expectMessage(/^You need a Mixed Key to open this crate\.$/)
-    assert.deepEqual([buyer.item(22).label, buyer.item(22).lore, shines(buyer, 22), buyer.item(21)], ['You need a Mixed Key', ['Your keys: 0'], false, null])
+    assert.equal(buyer.item(22).label, 'You need a Mixed Key')
     await buyer.close()
   })
 
   await step('two spawners at once, and hours on a bucket', async () => {
     await command('/smp keys set Buyer cages 1')
-    await openCrate('cages', /^Cage Crate$/, /^You opened a Cage Crate and got Creeper and Pig Spawners!$/)
+    await openCrate('cages', /^You opened a Cage Crate and got Creeper and Pig Spawners!$/)
     assert.equal(held(buyer, 'spawner').length, 2)
     await command('/smp keys set Buyer tools 1')
-    await openCrate('tools', /^Cloud Crate$/, /^You opened a Cloud Crate and got Cloud Water Bucket!$/)
+    await openCrate('tools', /^You opened a Cloud Crate and got Cloud Water Bucket!$/)
     await sleep(500)
     const lore = held(buyer, 'water_bucket')[0].customLore.map(plain).join('\n')
     assert.match(lore, /[45]h/, `time left on the bucket: ${lore}`)
@@ -191,7 +190,7 @@ names:
 
   await step('leaving during the opening loses nothing', async () => {
     const before = held(buyer, 'netherite_helmet').length
-    await openCrate('sky', /^Sky Crate$/)
+    await openCrate('sky')
     await sleep(300)
     buyer.bot.quit()
     await sleep(1000)
