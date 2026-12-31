@@ -7,6 +7,7 @@ import com.github.retrooper.packetevents.event.PacketReceiveEvent;
 import com.github.retrooper.packetevents.event.PacketSendEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.wrapper.play.client.WrapperPlayClientCreativeInventoryAction;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetCursorItem;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetPlayerInventory;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerSetSlot;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerWindowItems;
@@ -63,16 +64,23 @@ public final class WorthDisplay implements PacketListener, Listener {
                     items.set(slot, decorated);
                     changed = true;
                 }
-                if (changed) {
-                    packet.setItems(items);
-                    event.markForReEncode(true);
-                }
+                var carried = decorate(player, packet.getCarriedItem().orElse(null));
+                if (carried != null) packet.setCarriedItem(carried);
+                if (changed) packet.setItems(items);
+                if (changed || carried != null) event.markForReEncode(true);
             } else if (event.getPacketType() == PacketType.Play.Server.SET_SLOT) {
                 WrapperPlayServerSetSlot packet = new WrapperPlayServerSetSlot(event);
                 if (packet.getWindowId() == -1 || !shows(player, packet.getWindowId(), packet.getSlot())) return;
                 var decorated = decorate(player, packet.getItem());
                 if (decorated == null) return;
                 packet.setItem(decorated);
+                event.markForReEncode(true);
+            } else if (event.getPacketType() == PacketType.Play.Server.SET_CURSOR_ITEM) {
+                // An item is put down the way it looks in the hand, and the server only corrects what differs
+                WrapperPlayServerSetCursorItem packet = new WrapperPlayServerSetCursorItem(event);
+                var decorated = decorate(player, packet.getStack());
+                if (decorated == null) return;
+                packet.setStack(decorated);
                 event.markForReEncode(true);
             } else if (event.getPacketType() == PacketType.Play.Server.SET_PLAYER_INVENTORY) {
                 WrapperPlayServerSetPlayerInventory packet = new WrapperPlayServerSetPlayerInventory(event);

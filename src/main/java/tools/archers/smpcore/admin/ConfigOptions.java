@@ -2,6 +2,7 @@ package tools.archers.smpcore.admin;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
@@ -57,6 +58,7 @@ public final class ConfigOptions {
         bool("teams.friendly-fire", "Friendly Fire", "Teams"),
         count("homes.limit", "Home Slots", "Players", 1, Homes.MAX_SLOTS),
         count("homes.plus-limit", "Plus Home Slots", "Players", 1, Homes.MAX_SLOTS),
+        text("homes.blocked-worlds", "Worlds Without Homes", "Players", ConfigOptions::worlds),
         bool("settings.show-preference-only", "Show Unavailable Settings", "Players"),
         count("teleport-delay-seconds", "Teleport Countdown", "Teleports", 0, Integer.MAX_VALUE / 20),
         text("rtp.world", "RTP Overworld", "Teleports"),
@@ -205,6 +207,12 @@ public final class ConfigOptions {
         // Unit tests have no item registry
         if (material == null || Bukkit.getServer() != null && (!material.isItem() || material.isAir())) throw invalid("There is no item called " + typed + ".");
         return material.getKey().getKey();
+    }
+
+    /** World names, separated by commas. */
+    private static Object worlds(String typed) {
+        if (typed.equalsIgnoreCase("none")) return List.of();
+        return Arrays.stream(typed.split(",")).map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
     }
 
     private static Object thresholds(String typed) {

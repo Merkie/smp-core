@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.teleport.Teleports;
 
 /**
  * The AFK area, set in /smp setup: /afk goes there, and every minute each player within afk.radius
@@ -40,6 +41,13 @@ public final class AfkArea {
         SMPCore.get().saveConfig();
     }
 
+    /** /afk: there after the same countdown as /home and /rtp, so it's no way out of a fight. */
+    public void teleport(Player player) {
+        if (spot().isEmpty()) go(player); // says that there is none
+        else Teleports.countdown(player, () -> go(player));
+    }
+
+    /** There without the countdown, for portals. */
     public void go(Player player) {
         Location spot = spot().orElse(null);
         if (spot == null) {

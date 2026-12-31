@@ -87,6 +87,8 @@ homes:
   # rank ended stay where they are, but need the rank again.
   limit: 2
   plus-limit: 5
+  # Worlds where no home can be set, for a spawn or an arena: [world, arena]. Homes that are there already stay.
+  blocked-worlds: []
 
 afk:
   # /afk goes here. Set it with /smp setup. Players within the radius earn shards every minute.

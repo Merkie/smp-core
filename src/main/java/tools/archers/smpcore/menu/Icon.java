@@ -66,6 +66,15 @@ public final class Icon {
         return this;
     }
 
+    /**
+     * Hides the mob that the game writes under a spawner, for menus that name it themselves. Only on
+     * icons: a real spawner without that line wouldn't stack with the ones players have.
+     */
+    public Icon hideMob() {
+        if (item.getType() == Material.SPAWNER) item.editMeta(meta -> meta.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP));
+        return this;
+    }
+
     public ItemStack build() {
         item.editMeta(this::finish);
         return item;

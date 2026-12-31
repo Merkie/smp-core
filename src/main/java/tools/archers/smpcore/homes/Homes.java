@@ -13,6 +13,7 @@ import org.bukkit.DyeColor;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
+import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.block.BlockFace;
 import org.bukkit.block.data.type.Bed;
@@ -59,6 +60,8 @@ public final class Homes implements Listener {
     public static final int MAX_SLOTS = 8;
     /** Marks a Home Bed item, holding the home slot it sets. */
     public static final NamespacedKey BED_KEY = new NamespacedKey("smpcore", "home_bed");
+    /** What somebody in a world of homes.blocked-worlds is told. */
+    public static final String NOT_HERE = "You can't set a home here.";
 
     /** A /sethome in progress: the hotbar slot the bed replaced and what was there. */
     private record Pending(int slot, int hotbar, ItemStack original) {}
@@ -102,10 +105,20 @@ public final class Homes implements Listener {
         return Math.min(MAX_SLOTS, Math.max(config.getInt("homes.limit"), config.getInt("homes.plus-limit")));
     }
 
+    /** Whether homes.blocked-worlds has this world, by its name or its key ("minecraft:the_nether"). */
+    public static boolean isBlocked(World world) {
+        List<String> blocked = SMPCore.get().getConfig().getStringList("homes.blocked-worlds");
+        return blocked.stream().anyMatch(name -> name.equalsIgnoreCase(world.getName()) || name.equalsIgnoreCase(world.getKey().toString()));
+    }
+
     // --- /sethome
 
     /** Gives the player a Home Bed for a slot (the first free one if null). */
     public void startSetHome(Player player, Integer slot) {
+        if (isBlocked(player.getWorld())) {
+            player.sendMessage(Text.error(NOT_HERE));
+            return;
+        }
         if (slot == null) {
             List<Home> homes = of(player.getUniqueId());
             for (int i = 1; i <= limit(player) && slot == null; i++) {
@@ -185,6 +198,12 @@ public final class Homes implements Listener {
         if (p == null || !(event.getBlockPlaced().getBlockData() instanceof Bed)) {
             event.setCancelled(true);
             if (p != null) pending.put(player.getUniqueId(), p);
+            return;
+        }
+        if (isBlocked(event.getBlockPlaced().getWorld())) { // they came here with the bed in hand
+            event.setCancelled(true);
+            player.sendMessage(Text.error(NOT_HERE));
+            SMPCore.later(() -> restore(player, p));
             return;
         }
         Block foot = event.getBlockPlaced();

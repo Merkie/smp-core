@@ -48,7 +48,7 @@ public final class BuyMenu extends Menu {
         Component name = product.color() == null && !product.item().getType().equals(Material.SPAWNER)
             ? Text.of(product.name(), Text.WHITE)
             : Text.of(Text.smallCaps(product.name()), product.color() == null ? Text.accent() : product.color());
-        return Icon.of(product.item()).name(name).lore(Text.of("Buy Price: ", Text.WHITE).append(product.cost(amount))).amount(amount).build();
+        return Icon.of(product.item()).hideMob().name(name).lore(Text.of("Buy Price: ", Text.WHITE).append(product.cost(amount))).amount(amount).build();
     }
 
     private static ItemStack pane(Material material, String label, int count, TextColor color) {

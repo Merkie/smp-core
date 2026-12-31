@@ -110,9 +110,10 @@ public final class CrateMenu {
     /** A reward as one menu item: its first item, and the names of the others under it. */
     private static ItemStack icon(Reward reward, List<Component> lore) {
         List<ItemStack> items = reward.preview();
-        if (items.size() == 1 && lore.isEmpty()) return items.getFirst();
-        Icon icon = Icon.of(items.getFirst());
-        if (items.size() > 1) icon.name(Text.of(reward.label(), items.getFirst().effectiveName().color() == null ? Text.WHITE : items.getFirst().effectiveName().color()));
+        ItemStack first = items.getFirst();
+        if (items.size() == 1 && lore.isEmpty() && first.getType() != Material.SPAWNER) return first;
+        Icon icon = Icon.of(first).hideMob();
+        if (items.size() > 1) icon.name(Text.of(reward.label(), first.effectiveName().color() == null ? Text.WHITE : first.effectiveName().color()));
         return icon.lore(lore).build();
     }
 

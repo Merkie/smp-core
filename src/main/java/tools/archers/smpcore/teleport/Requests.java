@@ -70,7 +70,7 @@ public final class Requests implements Listener {
         if (here) {
             effects.tell(from, Text.of("You sent ", Text.GRAY, to.getName(), Text.NAME, " a tpahere.", Text.GRAY));
         } else {
-            from.sendMessage(Text.of("You sent ", Text.GRAY, to.getName(), Text.NAME, " a teleport request. ", Text.GRAY, "This teleport request might be a tp trap.", Text.RED));
+            from.sendMessage(Text.of("You sent ", Text.GRAY, to.getName(), Text.NAME, " a teleport request.", Text.GRAY));
             effects.hotbar(from, Text.of("You sent a teleport request.", Text.GRAY));
         }
         effects.tell(to, Text.of(name, Text.NAME, " sent you a " + request.kind() + " request.", Text.GRAY));

@@ -11,13 +11,15 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import tools.archers.smpcore.Database;
+import tools.archers.smpcore.SMPCore;
 
 /**
- * Leaderboard numbers come from vanilla statistics (so history from before the plugin counts),
- * copied into the players table on join, quit, every few minutes and before leaderboards are shown.
+ * Leaderboard numbers come from vanilla statistics (so history from before the plugin counts), copied
+ * into the players table on join, quit and death, every few minutes and before leaderboards are shown.
  */
 public final class Stats implements Listener {
     public record PlayerStats(UUID uuid, String name, long balance, long kills, long deaths, long mobs, long placed, long broken,
@@ -111,5 +113,16 @@ public final class Stats implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         save(event.getPlayer());
+    }
+
+    /** So that the kill and the death show in both sidebars now. */
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onDeath(PlayerDeathEvent event) {
+        Player dead = event.getPlayer(), killer = dead.getKiller();
+        // The game counts them after this event
+        SMPCore.later(() -> {
+            save(dead);
+            if (killer != null && killer != dead) save(killer);
+        });
     }
 }

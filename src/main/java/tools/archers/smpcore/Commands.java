@@ -131,7 +131,7 @@ public final class Commands implements TabExecutor {
                 else RandomTeleport.Dimension.parse(args[0]).ifPresentOrElse(dimension -> plugin.rtp().teleport(player, dimension),
                     () -> player.sendMessage(Text.error("Usage: /rtp [overworld|nether|end]")));
             }
-            case "afk" -> plugin.afk().go(player);
+            case "afk" -> plugin.afk().teleport(player);
             case "crates" -> crates(player, args);
             case "tpa", "tpahere" -> {
                 if (args.length == 0) player.sendMessage(Text.error("Usage: /" + name + " (player)"));

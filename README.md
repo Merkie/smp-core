@@ -117,13 +117,13 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 
 **Names.** `names` in `config.yml` says what Amethyst items and shards are called, with their colors and the item that stands for shards. Everything players see follows: items, crates, menus, messages and the sidebar. Names of your own are written as you write them there, also inside a sentence (`Earn 1 Star per minute`, where BagelSMP has `Earn one shard per minute`). Items that players already have change when they are next seen. Ids in commands and files stay (`/smp keys give Steve amethyst 1`).
 
-**Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
+**Shards and AFK.** Set the AFK area in `/smp setup` by standing in it. `/afk` takes players there after the teleport countdown, with BagelSMP's title, and every minute each player within `afk.radius` (25 blocks) earns `afk.shards-per-minute` (1) shard.
 
-**Random teleport.** `/rtp` picks a random spot within `rtp.radius` blocks of the center, loads that chunk without freezing the server, and checks it. It moves the player only to solid, dry ground with room to stand, and never to an ocean, lava, fire, magma, cactus or powder snow. Otherwise it tries another spot, up to 100 times. Nether trips land under the roof and above the lava sea, and End trips land on an island. The search starts after the teleport countdown and usually takes under a second. Players wait `rtp.cooldown-seconds` between trips.
+**Random teleport.** `/rtp` picks a random spot within `rtp.radius` blocks of the center, loads that chunk without freezing the server, and checks it. It moves the player only to solid, dry ground with room to stand, and never to an ocean, lava, fire, magma, cactus or powder snow. The spot isn't at the bottom of a ravine or hole, and there is room to walk around it. Otherwise it tries another spot, up to 100 times. Nether trips land under the roof and above the lava sea, with at least 6 blocks of air overhead, and End trips land on an island. The search starts after the teleport countdown and usually takes under a second. Players wait `rtp.cooldown-seconds` between trips.
 
-**Teleport requests.** `/tpa` and `/tpahere` open BagelSMP's Confirm Request menu (the other player's location, head, and your region and ping), then send the request with a `[CLICK]` link. Accepting opens the same menu. A request lasts 60 seconds; the sender is told when it expires. Once accepted, the player who moves gets BagelSMP's countdown above the hotbar (`Teleporting in 5s`, then 4s...), which moving cancels. `/home` and `/rtp` use the same countdown, `teleport-delay-seconds` long. Each player can turn off TPA Requests or TPA Here Requests, skip the menus (TPA Confirm Menus), or accept everything (TP Auto, `/tpauto`). Chat messages are clickable to `/tpa` their writer; hovering shows the writer's money, kills, playtime, deaths and shards.
+**Teleport requests.** `/tpa` and `/tpahere` open BagelSMP's Confirm Request menu (the other player's location, head, and your region and ping), then send the request with a `[CLICK]` link. Accepting opens the same menu. A request lasts 60 seconds; the sender is told when it expires. Once accepted, the player who moves gets BagelSMP's countdown above the hotbar (`Teleporting in 5s`, then 4s...), which moving cancels. `/home`, `/rtp` and `/afk` use the same countdown, `teleport-delay-seconds` long. Each player can turn off TPA Requests or TPA Here Requests, skip the menus (TPA Confirm Menus), or accept everything (TP Auto, `/tpauto`). Chat messages are clickable to `/tpa` their writer; hovering shows the writer's money, kills, playtime, deaths and shards.
 
-**Homes.** `/sethome` gives you a Home Bed in place of the item you're holding. Place it and that bed is your home; scroll away, drop it or move it and you get your item back. A home bed can't be slept in. Right-clicking it opens its settings for the owner: Rename (on a sign), Bed Color (cycles the bed through the 16 colors) and Set Respawn Point. Anyone else sees the owner's head. Anyone can break a home bed after a confirmation: it deletes the home and drops nothing, and the owner is told who did it. Explosions and pistons can't break one. `/sethome` on a used number moves that home and removes its old bed. Players get `homes.limit` (2) homes; + players get `homes.plus-limit` (5).
+**Homes.** `/sethome` gives you a Home Bed in place of the item you're holding. Place it and that bed is your home; scroll away, drop it or move it and you get your item back. A home bed can't be slept in. Right-clicking it opens its settings for the owner: Rename (on a sign), Bed Color (cycles the bed through the 16 colors) and Set Respawn Point. Anyone else sees the owner's head. Anyone can break a home bed after a confirmation: it deletes the home and drops nothing, and the owner is told who did it. Explosions and pistons can't break one. `/sethome` on a used number moves that home and removes its old bed. Players get `homes.limit` (2) homes; + players get `homes.plus-limit` (5). In the worlds listed in `homes.blocked-worlds`, such as a spawn or an arena, `/sethome` and `/team sethome` answer "You can't set a home here." Homes that are already there stay.
 
 **Fast hoppers.** Hoppers move up to `hoppers.items-per-transfer` (12) items each cycle instead of 1, like the faster-hoppers mod: 30 items a second instead of 2.5. The cooldown stays vanilla's, and each extra item is the server's own one-item move, so furnaces, sided containers, redstone locks and protection plugins work as usual. Picking items up from the ground and hopper minecarts stay vanilla. Set it to 1 for vanilla hoppers, in `/smp setup` or the config. It relies on Paper's hopper events, so leave `hopper.disable-move-event` off in Paper's world config.
 
@@ -144,7 +144,7 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 | Order Notifications | Messages when your order completes or expires. |
 | Sound Notifications | Sound with alerts and messages. |
 | Quick Auction Buy, Auction Quick Sell (+) | Skip the confirmation menus. |
-| Chainmail on Respawn | Equips chainmail armor in empty armor slots after you respawn. |
+| Chainmail on Respawn | Equips chainmail armor in empty armor slots after you respawn. These pieces can't be sold. |
 | Mob Spawning | Off stops hostile mobs spawning on their own (in the dark, and patrols) wherever every player within 128 blocks has it off. Animals, spawners, spawn eggs and raids are unaffected; phantoms have their own setting. |
 | Phantom Spawning | Off (the default) stops phantoms spawning for you. |
 | Night Vision | Permanent night vision. |
@@ -159,7 +159,7 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 
 Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, Voice Chat, Hide Name, Random Coords, After Duel Songs and Quiet Spawn are unavailable. They are hidden by default. `settings.show-preference-only: true` displays them as “Unavailable”, without an ON/OFF control. Stored preferences remain readable by other plugins, but SMPCore does not claim to implement those features. Worth Display is also hidden or unavailable without PacketEvents.
 
-**Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join or leave, and before a leaderboard opens. Team totals are the sums of their members' totals.
+**Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join, leave or die, when they kill a player, and before a leaderboard opens. Team totals are the sums of their members' totals.
 
 ## Prices
 
@@ -199,8 +199,8 @@ rtp: { world: "", radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10,
 afk: { world: "", x: 0, y: 0, z: 0, radius: 25, shards-per-minute: 1 }   # set by /smp setup
 spawners: { seconds-per-cycle: 25, mobs-per-cycle: 2, capacity-per-spawner: 2304, player-range: 16, loot-rolls-per-tick: 1024, loot-profile: bagel }
 hoppers: { items-per-transfer: 12 }   # 1 is vanilla
-teleport-delay-seconds: 5   # the countdown before /tpa, /home and /rtp teleports (0 skips it)
-homes: { limit: 2, plus-limit: 5 }   # at most 8; homes above a player's limit stay, but need the + rank again
+teleport-delay-seconds: 5   # the countdown before /tpa, /home, /rtp and /afk teleports (0 skips it)
+homes: { limit: 2, plus-limit: 5, blocked-worlds: [] }   # at most 8; homes above a player's limit stay, but need the + rank again; worlds where no home can be set
 names: { amethyst: Amethyst, amethyst-color: "#6E3AAD", shard: Shard, shards: Shards, shard-color: "#A303F9", shard-icon: amethyst_shard }
 amethyst: { self-destruct-hours: 72, shard-booster-hours: 24, shard-booster-multiplier: 4, gift-box-item: amethyst_cluster }
 crates: { keyall-interval-minutes: 60, keyall-crate: common, keyall-amount: 1 }   # 0 minutes turns Key-All off
@@ -265,7 +265,8 @@ JAVA_HOME=/opt/homebrew/opt/openjdk@21 ./gradlew build   # unit tests + build/li
 - that leaving mid-menu loses nothing
 - /shop with money and shards; shop spawners placing, stacking, mining one at a time, storing drops instead of spawning, taking and Sell All
 - /smp setup, setworth and plus, and that `smpcore:` commands are hidden
-- /afk earning, and /rtp in all three dimensions
+- the /afk countdown and earning, and /rtp in all three dimensions
+- a death: both sidebars, and the chainmail afterwards
 - /tpa, /tpahere, deny, cancel, TP Auto and click-to-/tpa in chat
 - the teleport countdown, and moving to cancel it
 - hoppers moving 12 items a cycle, without losing or copying any

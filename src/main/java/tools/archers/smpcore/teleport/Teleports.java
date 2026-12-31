@@ -11,7 +11,7 @@ import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 
 /**
- * BagelSMP's teleport countdown for /tpa, /home and /rtp: "Teleporting in 5s" above the hotbar,
+ * BagelSMP's teleport countdown for /tpa, /home, /rtp and /afk: "Teleporting in 5s" above the hotbar,
  * counting down each second. Moving cancels it ("Teleport cancelled because you moved.").
  */
 public final class Teleports {

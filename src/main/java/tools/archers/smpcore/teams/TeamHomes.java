@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 import tools.archers.smpcore.Database;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.homes.Homes;
 import tools.archers.smpcore.teleport.Teleports;
 
 /** One persistent shared home per team. Only the leader can move or delete it. */
@@ -24,6 +25,7 @@ public final class TeamHomes {
     public void set(Player player) {
         Team team = leading(player);
         Location at = player.getLocation();
+        if (Homes.isBlocked(at.getWorld())) throw new IllegalArgumentException(Homes.NOT_HERE);
         db.update("INSERT INTO team_homes (team, world, x, y, z, yaw, pitch) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT (team) DO UPDATE SET world = excluded.world, x = excluded.x, y = excluded.y, z = excluded.z, yaw = excluded.yaw, pitch = excluded.pitch",
             team.id(), at.getWorld().getName(), at.getX(), at.getY(), at.getZ(), at.getYaw(), at.getPitch());
         player.sendMessage(Text.of("Team home set.", Text.GRAY));

@@ -3,6 +3,7 @@ package tools.archers.smpcore.settings;
 import com.destroystokyo.paper.event.entity.PhantomPreSpawnEvent;
 import io.papermc.paper.chat.ChatRenderer;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -21,11 +22,14 @@ import org.bukkit.event.entity.CreatureSpawnEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.potion.PotionEffect;
 import org.bukkit.potion.PotionEffectType;
+import tools.archers.smpcore.Items;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.teams.Team;
@@ -35,6 +39,8 @@ public final class SettingEffects implements Listener {
     private static final int MOB_SPAWN_RADIUS = 128;
     private static final Set<CreatureSpawnEvent.SpawnReason> WORLD_SPAWNS = Set.of(CreatureSpawnEvent.SpawnReason.NATURAL,
         CreatureSpawnEvent.SpawnReason.PATROL, CreatureSpawnEvent.SpawnReason.JOCKEY, CreatureSpawnEvent.SpawnReason.MOUNT);
+    private static final Map<EquipmentSlot, Material> CHAINMAIL = Map.of(EquipmentSlot.HEAD, Material.CHAINMAIL_HELMET,
+        EquipmentSlot.CHEST, Material.CHAINMAIL_CHESTPLATE, EquipmentSlot.LEGS, Material.CHAINMAIL_LEGGINGS, EquipmentSlot.FEET, Material.CHAINMAIL_BOOTS);
 
     private final Plugin plugin;
     private final Settings settings;
@@ -115,10 +121,13 @@ public final class SettingEffects implements Listener {
     }
 
     private static void equipChainmail(PlayerInventory inventory) {
-        if (inventory.getHelmet() == null) inventory.setHelmet(new ItemStack(Material.CHAINMAIL_HELMET));
-        if (inventory.getChestplate() == null) inventory.setChestplate(new ItemStack(Material.CHAINMAIL_CHESTPLATE));
-        if (inventory.getLeggings() == null) inventory.setLeggings(new ItemStack(Material.CHAINMAIL_LEGGINGS));
-        if (inventory.getBoots() == null) inventory.setBoots(new ItemStack(Material.CHAINMAIL_BOOTS));
+        CHAINMAIL.forEach((slot, material) -> {
+            if (!inventory.getItem(slot).isEmpty()) return; // an empty slot holds an empty item, not null
+            ItemStack piece = new ItemStack(material);
+            // Free armor for every death must not be worth money
+            piece.editMeta(meta -> meta.getPersistentDataContainer().set(Items.KEEP, PersistentDataType.BOOLEAN, true));
+            inventory.setItem(slot, piece);
+        });
     }
 
     /**

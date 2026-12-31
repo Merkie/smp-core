@@ -30,4 +30,11 @@ class ConfigOptionsTest {
         assertEquals(List.of(25000L,150000L), ConfigOptions.find("sell-multiplier.thresholds").orElseThrow().parse("25k,150k"));
         assertEquals(-1200L, ConfigOptions.find("rtp.center-x").orElseThrow().parse("-1.2k"));
     }
+
+    @Test
+    void readsAListOfWorlds() {
+        var blocked = ConfigOptions.find("homes.blocked-worlds").orElseThrow();
+        assertEquals(List.of("world", "my arena"), blocked.parse("world, my arena,,world"));
+        assertEquals(List.of(), blocked.parse("none"));
+    }
 }
