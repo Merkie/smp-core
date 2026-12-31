@@ -41,12 +41,6 @@ public final class ConfigOptions {
         bool("sidebar.enabled", "Sidebar", "Server"),
         text("sidebar.title", "Sidebar Title", "Server"),
         text("sidebar.footer", "Sidebar Text", "Server"),
-        text("names.amethyst", "Name of Amethyst", "Names", ConfigOptions::name),
-        text("names.amethyst-color", "Color of Amethyst", "Names", ConfigOptions::hex),
-        text("names.shard", "Name of One Shard", "Names", ConfigOptions::name),
-        text("names.shards", "Name of Shards", "Names", ConfigOptions::name),
-        text("names.shard-color", "Color of Shards", "Names", ConfigOptions::hex),
-        text("names.shard-icon", "Item for Shards", "Names", ConfigOptions::item),
         money("starting-balance", "Starting Balance", "Economy", 0),
         money("pay.minimum", "Minimum Payment", "Economy", 1),
         decimal("sell-multiplier.step", "Multiplier Step", "Economy", 0, Double.MAX_VALUE),
@@ -117,7 +111,13 @@ public final class ConfigOptions {
         decimal("crates.warp-y", "Crates Warp Y", "Crates", -30_000_000, 30_000_000),
         decimal("crates.warp-z", "Crates Warp Z", "Crates", -30_000_000, 30_000_000),
         decimal("crates.warp-yaw", "Crates Warp Yaw", "Crates", -360, 360),
-        decimal("crates.warp-pitch", "Crates Warp Pitch", "Crates", -90, 90)
+        decimal("crates.warp-pitch", "Crates Warp Pitch", "Crates", -90, 90),
+        text("names.amethyst", "Name of Amethyst", "Names", ConfigOptions::name),
+        text("names.amethyst-color", "Color of Amethyst", "Names", ConfigOptions::hex),
+        text("names.shard", "Name of One Shard", "Names", ConfigOptions::name),
+        text("names.shards", "Name of Shards", "Names", ConfigOptions::name),
+        text("names.shard-color", "Color of Shards", "Names", ConfigOptions::hex),
+        text("names.shard-icon", "Item for Shards", "Names", ConfigOptions::item)
     );
 
     private ConfigOptions() {}
