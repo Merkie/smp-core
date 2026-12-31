@@ -7,9 +7,11 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryCreativeEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.ItemStack;
+import tools.archers.smpcore.SMPCore;
 
 public final class MenuListener implements Listener {
     @EventHandler(priority = EventPriority.HIGH)
@@ -67,6 +69,19 @@ public final class MenuListener implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder(false) instanceof Menu menu && event.getPlayer() instanceof Player player) {
             menu.closed(player);
+            // Somebody who shift-clicks a button and closes the menu before our answer arrives keeps
+            // seeing the button in their inventory, so show them what they really have
+            SMPCore.later(() -> {
+                if (player.isOnline()) player.updateInventory();
+            });
         }
+    }
+
+    /** In creative the game tells the server what is in a slot, so a button seen there would become a real item. */
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onCreative(InventoryCreativeEvent event) {
+        if (!Menu.isMarked(event.getCursor())) return;
+        event.setCancelled(true);
+        if (event.getWhoClicked() instanceof Player player) SMPCore.later(player::updateInventory);
     }
 }

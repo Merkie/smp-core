@@ -7,12 +7,14 @@ import java.util.Map;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.persistence.PersistentDataType;
 import org.jetbrains.annotations.NotNull;
 import tools.archers.smpcore.SMPCore;
 
@@ -22,6 +24,8 @@ import tools.archers.smpcore.SMPCore;
  * reopened to change their title, which is how BagelSMP pages through lists.
  */
 public abstract class Menu implements InventoryHolder {
+    /** On every button and picture of a menu, so that one that got out is known: see MenuListener.onCreative. */
+    private static final NamespacedKey MARK = new NamespacedKey("smpcore", "menu_item");
     /** Menus that open next tick. */
     private static final Map<Menu, Player> OPENING = new HashMap<>();
 
@@ -42,13 +46,24 @@ public abstract class Menu implements InventoryHolder {
     }
 
     protected void set(int slot, ItemStack item) {
-        inventory.setItem(slot, item);
+        inventory.setItem(slot, marked(item));
         buttons.remove(slot);
     }
 
     protected void button(int slot, ItemStack item, Consumer<InventoryClickEvent> action) {
-        inventory.setItem(slot, item);
+        inventory.setItem(slot, marked(item));
         buttons.put(slot, action);
+    }
+
+    private static ItemStack marked(ItemStack item) {
+        if (item == null || item.isEmpty()) return item;
+        ItemStack marked = item.clone();
+        marked.editPersistentDataContainer(data -> data.set(MARK, PersistentDataType.BOOLEAN, true));
+        return marked;
+    }
+
+    static boolean isMarked(ItemStack item) {
+        return item != null && !item.isEmpty() && item.getPersistentDataContainer().has(MARK);
     }
 
     protected void fill(ItemStack filler, int... slots) {
