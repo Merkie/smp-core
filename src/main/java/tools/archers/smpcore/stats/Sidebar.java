@@ -18,6 +18,7 @@ import org.bukkit.scoreboard.DisplaySlot;
 import org.bukkit.scoreboard.Objective;
 import org.bukkit.scoreboard.Scoreboard;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.settings.Setting;
@@ -28,7 +29,8 @@ import tools.archers.smpcore.settings.Setting;
  * own text (its address, by default) with the player's ping at the bottom.
  */
 public final class Sidebar {
-    static final TextColor SHARDS = TextColor.color(0xA503FC);
+    /** BagelSMP's sidebar has a slightly different purple from its chat and menus. */
+    private static final TextColor SHARDS = TextColor.color(0xA503FC);
     static final TextColor KILLS = TextColor.color(0xFF0000);
     static final TextColor DEATHS = TextColor.color(0xFC7703);
     static final TextColor KEYALL = TextColor.color(0x00A6FF);
@@ -61,12 +63,14 @@ public final class Sidebar {
         java.util.ArrayList<Component> lines = new java.util.ArrayList<>(List.of(
             Component.empty(),
             money(SMPCore.get().accounts().balance(player.getUniqueId())),
-            line("★", SHARDS, "Shards", Money.number(SMPCore.get().shards().balance(player.getUniqueId()))),
+            shards(SMPCore.get().shards().balance(player.getUniqueId())),
             line("🗡", KILLS, "Kills", Money.number(stats.kills())),
             line("☠", DEATHS, "Deaths", Money.number(stats.deaths()))));
         Duration untilKeyAll = SMPCore.get().crates().timeUntilKeyAll();
         if (untilKeyAll != null) lines.add(line("⌛", KEYALL, "Keyall", formatKeyAll(untilKeyAll)));
         lines.add(line("⌚", PLAYTIME, "Playtime", Text.duration(Duration.ofSeconds(stats.playtime()))));
+        // Only for a + rank that ends, such as one for a day
+        SMPCore.get().plus().left(player).ifPresent(left -> lines.add(Text.of("✦ ", Text.NAME).append(SMPCore.get().brand().plus()).append(Text.of(" " + Text.duration(left), Text.NAME))));
         lines.add(Text.of(" ".repeat(24), Text.WHITE)); // sets the sidebar's width, as on BagelSMP
         lines.add(footer().append(Text.of(" (", Text.GRAY, player.getPing() + "ms", Text.NAME, ")", Text.GRAY)));
         for (int i = 0; i < lines.size(); i++) {
@@ -96,6 +100,12 @@ public final class Sidebar {
     static Component money(long cents) {
         return Component.empty().append(Component.text("$ ", Text.MONEY, TextDecoration.BOLD))
             .append(Text.of("Money ", Text.WHITE, Money.number(cents / 100), Text.MONEY));
+    }
+
+    static Component shards(long amount) {
+        Names names = Names.get();
+        TextColor color = names.shardColor().equals(Names.DEFAULT.shardColor()) ? SHARDS : names.shardColor();
+        return line("★", color, names.shards(), Money.number(amount));
     }
 
     static Component line(String icon, TextColor color, String label, String value) {

@@ -37,7 +37,7 @@ public final class RequestMenu extends Menu {
         Material icon;
         String where;
         if (SMPCore.get().afk().contains(other)) {
-            icon = Material.AMETHYST_BLOCK;
+            icon = tools.archers.smpcore.Names.get().afkIcon();
             where = "AFK Area";
         } else if (other.getWorld().getEnvironment() == World.Environment.NETHER) {
             icon = Material.NETHERRACK;

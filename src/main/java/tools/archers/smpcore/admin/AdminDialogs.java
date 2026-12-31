@@ -21,6 +21,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Brand;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.amethyst.AmethystItems;
@@ -54,11 +55,11 @@ public final class AdminDialogs {
                 (p, v) -> openConfigGroups(p)),
             Dialogs.adminButton(Text.of("Spawner Workbench", Text.accent()), Text.of("Inspect, boost rates, spawn & benchmark vs BagelSMP", Text.GRAY), 150,
                 (p, v) -> openSpawners(p)),
-            Dialogs.adminButton(Text.of("Amethyst Items", AmethystItems.COLOR), Text.of("Give Tree Chopper, Sell Wand, Drill, Shovel, Elytra, Booster, Gift Box, Buckets", Text.GRAY), 150,
+            Dialogs.adminButton(Text.of(Names.get().amethyst() + " Items", AmethystItems.color()), Text.of("Give Tree Chopper, Sell Wand, Drill, Shovel, Elytra, Booster, Gift Box, Buckets", Text.GRAY), 150,
                 (p, v) -> openAmethyst(p, p.getName())),
             Dialogs.adminButton(Text.of("Crates & Keys", Text.accent()), Text.of("Bind crate chests, set /crates warp, give keys, run Key-All", Text.GRAY), 150,
                 (p, v) -> openCrates(p)),
-            Dialogs.adminButton(Text.of("Manage Player", Text.accent()), Text.of("Balances, shards, + rank, spawners, progress", Text.GRAY), 150,
+            Dialogs.adminButton(Text.of("Manage Player", Text.accent()), Text.of("Balances, " + Names.get().lower() + ", + rank, spawners, progress", Text.GRAY), 150,
                 (p, v) -> openPlayerPicker(p)),
             Dialogs.adminButton(Text.of("Set Held Item Worth", Text.accent()), Text.of("Price the item in your main hand", Text.GRAY), 150,
                 (p, v) -> openSetWorth(p)),
@@ -66,7 +67,7 @@ public final class AdminDialogs {
                 (p, v) -> new MarketAdminMenu(p, false, 0).open(p)),
             Dialogs.adminButton(Text.of("Manage Teams", Text.accent()), Text.of("Inspect, transfer or disband teams", Text.GRAY), 150,
                 (p, v) -> new TeamAdminMenu(p, 0).open(p)),
-            Dialogs.adminButton(Text.of("Reload Files", Text.ON), Text.of("Reload config.yml, prices.yml, shop.yml, spawners.yml", Text.GRAY), 150, (p, v) -> {
+            Dialogs.adminButton(Text.of("Reload Files", Text.ON), Text.of("Reload config.yml, prices.yml, crates.yml, shop.yml, spawners.yml", Text.GRAY), 150, (p, v) -> {
                 try {
                     SMPCore.get().reload();
                     p.sendMessage(Text.of("SMPCore reloaded: " + SMPCore.get().catalog().entries().size() + " prices.", Text.MONEY));
@@ -208,6 +209,8 @@ public final class AdminDialogs {
                     Dialogs.Choice.of("donut", "donut (classic drops)"),
                     Dialogs.Choice.of("vanilla", "vanilla (mob loot tables)")
                 ), config.getString(opt.path(), "bagel"), 260));
+            } else if (opt.path().equals("crates.keyall-crate") && !CrateType.all().isEmpty()) {
+                inputs.add(Dialogs.selectInput(key, opt.label(), crateChoices(), config.getString(opt.path()), 260));
             } else if (opt.path().equals("amethyst.sound")) {
                 inputs.add(Dialogs.selectInput(key, opt.label(), List.of(
                     Dialogs.Choice.of("block_amethyst_block_resonate", "Amethyst Resonate (clean ring)"),
@@ -634,15 +637,17 @@ public final class AdminDialogs {
         long bal = plugin.accounts().balance(target.uuid());
         long shards = plugin.shards().balance(target.uuid());
         boolean plus = plugin.plus().granted(target.uuid());
+        long until = plugin.plus().until(target.uuid());
 
         List<DialogInput> inputs = List.of(
             Dialogs.textInput("balance", "Balance (e.g. 10k, 2.5m)", Money.plainDollars(bal), 24, 240),
-            Dialogs.textInput("shards", "Shards (e.g. 500, 10k)", String.valueOf(shards), 24, 240),
-            Dialogs.boolInput("plus", "Grant " + plugin.brand().plainPlus() + " Rank", plus)
+            Dialogs.textInput("shards", Names.get().shards() + " (e.g. 500, 10k)", String.valueOf(shards), 24, 240),
+            Dialogs.boolInput("plus", "Grant " + plugin.brand().plainPlus() + " Rank", plus),
+            Dialogs.textInput("days", plugin.brand().plainPlus() + " Days (blank = for good)", "", 8, 240)
         );
 
         List<ActionButton> buttons = List.of(
-            Dialogs.adminButton(Text.of("Save Player", Text.ON), Text.of("Apply balance, shards, and + rank", Text.GRAY), 150, (p, view) -> {
+            Dialogs.adminButton(Text.of("Save Player", Text.ON), Text.of("Apply balance, " + Names.get().lower() + ", and + rank", Text.GRAY), 150, (p, view) -> {
                 String newBal = Dialogs.textValue(view, "balance", "");
                 if (!newBal.isEmpty() && !newBal.equals(Money.plainDollars(bal))) {
                     plugin.getCommand("eco").execute(p, "eco", new String[] {"set", target.name(), newBal});
@@ -652,7 +657,10 @@ public final class AdminDialogs {
                     runAdminCommand(p, "shards", "set", target.name(), newShards);
                 }
                 boolean wantPlus = Dialogs.boolValue(view, "plus", plus);
-                if (wantPlus != plus) runAdminCommand(p, "plus", wantPlus ? "give" : "remove", target.name());
+                String days = Dialogs.textValue(view, "days", "");
+                if (!wantPlus && plus) runAdminCommand(p, "plus", "remove", target.name());
+                else if (wantPlus && !days.isEmpty()) runAdminCommand(p, "plus", "give", target.name(), days);
+                else if (wantPlus && !plus) runAdminCommand(p, "plus", "give", target.name());
                 openPlayer(p, target);
             }),
             Dialogs.adminButton(Text.of("Give Spawner", Text.accent()), Text.of("Give normal or boosted spawners", Text.GRAY), 150,
@@ -666,7 +674,8 @@ public final class AdminDialogs {
         ActionButton back = Dialogs.adminButton(Text.of("Back", Text.OFF), null, 150, (p, v) -> openPlayerPicker(p));
         Dialogs.show(admin, Dialogs.multiAction(
             Component.text("Player: " + target.name()),
-            List.of(Dialogs.text(Text.of("Balance: ", Text.GRAY, Money.full(bal), Text.MONEY, " | Shards: ", Text.GRAY, String.valueOf(shards), Text.SHARDS))),
+            List.of(Dialogs.text(Text.of("Balance: ", Text.GRAY, Money.full(bal), Text.MONEY, " | " + Names.get().shards() + ": ", Text.GRAY, String.valueOf(shards), Names.get().shardColor(),
+                !plus ? "" : " | " + plugin.brand().plainPlus() + ": " + (until == Plus.FOREVER ? "for good" : Text.duration(java.time.Duration.ofMillis(until - System.currentTimeMillis())) + " left"), Text.GRAY))),
             inputs,
             buttons,
             back,
@@ -745,28 +754,28 @@ public final class AdminDialogs {
 
     // --- Helpers
 
-    /** Dialog to give any of the 9 Amethyst items with optional custom self-destruct duration. */
+    /** Dialog to give any of the Amethyst items with optional custom self-destruct duration. */
     public static void openAmethyst(Player admin, String defaultPlayer) {
-        long defaultHours = SMPCore.get().getConfig().getLong("amethyst.self-destruct-hours", 72);
         List<DialogInput> inputs = List.of(
             Dialogs.textInput("player", "Online Player", defaultPlayer, 24, 240),
             Dialogs.textInput("amount", "Amount", "1", 8, 240),
-            Dialogs.textInput("hours", "Self Destruct Hours (0 = permanent)", String.valueOf(defaultHours), 12, 240)
+            Dialogs.textInput("hours", "Self Destruct Hours (blank = as usual, 0 = never)", "", 12, 240)
         );
         List<ActionButton> buttons = new ArrayList<>();
         for (AmethystItems.Type type : AmethystItems.Type.values()) {
-            String desc = type.description.isEmpty() ? "Timed Amethyst item" : type.description.getFirst();
-            buttons.add(Dialogs.adminButton(Text.of(type.label, AmethystItems.COLOR), Text.of(desc, Text.GRAY), 160, (p, view) -> {
+            String desc = type.description().isEmpty() ? "" : type.description().getFirst();
+            buttons.add(Dialogs.adminButton(Text.of(type.label(), AmethystItems.color()), Text.of(desc, Text.GRAY), 160, (p, view) -> {
                 String target = Dialogs.textValue(view, "player", p.getName());
                 String amt = Dialogs.textValue(view, "amount", "1");
-                String hrs = Dialogs.textValue(view, "hours", String.valueOf(defaultHours));
-                runAdminCommand(p, "amethyst", target, type.id, amt, hrs);
+                String hrs = Dialogs.textValue(view, "hours", "");
+                if (hrs.isEmpty()) runAdminCommand(p, "amethyst", target, type.id, amt);
+                else runAdminCommand(p, "amethyst", target, type.id, amt, hrs);
                 openAmethyst(p, target);
             }));
         }
         ActionButton back = Dialogs.adminButton(Text.of("Back", Text.OFF), null, 150, (p, v) -> openHub(p));
         Dialogs.show(admin, Dialogs.multiAction(
-            Component.text("Amethyst Items"),
+            Component.text(Names.get().amethyst() + " Items"),
             List.of(Dialogs.text(Text.of("Click an item to give it with the player, amount, and timer above:", Text.GRAY))),
             inputs,
             buttons,
@@ -777,7 +786,12 @@ public final class AdminDialogs {
 
     /** Dialog to bind physical crate chests, set /crates warp, trigger Key-All, and grant keys. */
     public static void openCrates(Player admin) {
+        if (CrateType.all().isEmpty()) {
+            admin.sendMessage(Text.error("crates.yml has no crates."));
+            return;
+        }
         var crates = SMPCore.get().crates();
+        String last = CrateType.all().getLast().id;
         Block target = admin.getTargetBlockExact(6);
         var bound = crates.crateAt(target);
         String targetLine = target == null || target.getType().isAir()
@@ -789,12 +803,7 @@ public final class AdminDialogs {
 
         List<DialogInput> inputs = List.of(
             Dialogs.textInput("player", "Player for Keys", admin.getName(), 24, 240),
-            Dialogs.selectInput("crate", "Crate Type", List.of(
-                Dialogs.Choice.of("common", "Common"),
-                Dialogs.Choice.of("prime", "Prime"),
-                Dialogs.Choice.of("gold", "Gold (Spawners)"),
-                Dialogs.Choice.of("amethyst", "Amethyst (Tools)")
-            ), "amethyst", 240),
+            Dialogs.selectInput("crate", "Crate Type", crateChoices(), last, 240),
             Dialogs.textInput("amount", "Key Amount", "1", 12, 240)
         );
 
@@ -802,12 +811,12 @@ public final class AdminDialogs {
             Dialogs.adminButton(Text.of("Give Keys", Text.ON), Text.of("Add keys to the player's balance", Text.GRAY), 150, (p, view) -> {
                 runAdminCommand(p, "keys", "give",
                     Dialogs.textValue(view, "player", p.getName()),
-                    Dialogs.textValue(view, "crate", "amethyst"),
+                    Dialogs.textValue(view, "crate", last),
                     Dialogs.textValue(view, "amount", "1"));
                 openCrates(p);
             }),
             Dialogs.adminButton(Text.of("Bind Looked-At Block", Text.accent()), Text.of("Make the block you're looking at open the selected crate", Text.GRAY), 150, (p, view) -> {
-                runAdminCommand(p, "crates", "set", Dialogs.textValue(view, "crate", "amethyst"));
+                runAdminCommand(p, "crates", "set", Dialogs.textValue(view, "crate", last));
                 openCrates(p);
             }),
             Dialogs.adminButton(Text.of("Unbind Looked-At Block", Text.OFF), Text.of("Remove crate binding from looked-at block", Text.GRAY), 150, (p, v) -> {
@@ -835,6 +844,10 @@ public final class AdminDialogs {
             back,
             2
         ));
+    }
+
+    private static List<Dialogs.Choice> crateChoices() {
+        return CrateType.all().stream().map(crate -> new Dialogs.Choice(crate.id, Component.text(crate.label, crate.color))).toList();
     }
 
     private static void applyConfig(Player admin, String path, String raw, List<String> errors) {

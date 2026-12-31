@@ -1,42 +1,82 @@
 package tools.archers.smpcore.crates;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 import net.kyori.adventure.text.format.TextColor;
 import org.bukkit.Color;
 import org.bukkit.Material;
-import org.bukkit.enchantments.Enchantment;
-import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
-import tools.archers.smpcore.SMPCore;
-import tools.archers.smpcore.Text;
-import tools.archers.smpcore.amethyst.AmethystItems;
-import tools.archers.smpcore.spawners.SpawnerType;
 
-/** BagelSMP's four Choice Crates: players pick the exact item they want instead of rolling randomly. */
-public enum CrateType {
-    COMMON("common", "Common", TextColor.color(0x3CA720), Color.fromRGB(0x3C, 0xA7, 0x20), Material.CHEST),
-    PRIME("prime", "Prime", TextColor.color(0x2386D3), Color.fromRGB(0x23, 0x86, 0xD3), Material.CHEST),
-    GOLD("gold", "Gold", TextColor.color(0xE3B900), Color.fromRGB(0xE3, 0xB9, 0x00), Material.CHEST),
-    AMETHYST("amethyst", "Amethyst", TextColor.color(0x6E3AAD), Color.fromRGB(0x6E, 0x3A, 0xAD), Material.ENDER_CHEST);
+/**
+ * A crate from crates.yml. Look it up when you need it (all, parse) rather than keeping it: a reload
+ * makes new ones. Two with the same id are equal.
+ */
+public final class CrateType {
+    /** Players pick the reward (BagelSMP's Choice Crates), or get a random one. */
+    public enum Mode { CHOOSE, RANDOM }
 
-    public record Choice(int slot, String label, ItemStack preview, Supplier<ItemStack> create) {}
+    private static final Map<String, Supplier<ItemStack>> CUSTOM = new ConcurrentHashMap<>();
+    private static volatile List<CrateType> all = List.of();
 
     public final String id;
     public final String label;
     public final TextColor color;
     public final Color particleColor;
     public final Material displayBlock;
+    public final Mode mode;
+    private final List<Reward> rewards;
 
-    CrateType(String id, String label, TextColor color, Color particleColor, Material displayBlock) {
+    CrateType(String id, String label, TextColor color, Material displayBlock, Mode mode, List<Reward> rewards) {
         this.id = id;
         this.label = label;
         this.color = color;
-        this.particleColor = particleColor;
+        this.particleColor = Color.fromRGB(color.value());
         this.displayBlock = displayBlock;
+        this.mode = mode;
+        this.rewards = List.copyOf(rewards);
+    }
+
+    /** Every crate, in the file's order. */
+    public static List<CrateType> all() {
+        return all;
+    }
+
+    public static void use(List<CrateType> crates) {
+        all = List.copyOf(crates);
+    }
+
+    /** The crate with this id or name. */
+    public static Optional<CrateType> parse(String text) {
+        if (text == null) return Optional.empty();
+        String typed = text.trim();
+        return all.stream().filter(c -> c.id.equalsIgnoreCase(typed) || c.label.equalsIgnoreCase(typed)).findFirst();
+    }
+
+    /** As parse, for commands. */
+    public static CrateType named(String text) {
+        return parse(text).orElseThrow(() -> new IllegalArgumentException("There is no crate called " + text + ". Use " + String.join(", ", ids()) + "."));
+    }
+
+    public static List<String> ids() {
+        return all.stream().map(c -> c.id).toList();
+    }
+
+    /**
+     * Lets another plugin provide the items that crates.yml calls "custom: eternity:2027_helmet". Call
+     * it when that plugin starts; until then the crate leaves the reward out.
+     */
+    public static void custom(String id, Supplier<ItemStack> item) {
+        CUSTOM.put(id.toLowerCase(Locale.ROOT), item);
+    }
+
+    static Supplier<ItemStack> custom(String id) {
+        return CUSTOM.get(id.toLowerCase(Locale.ROOT));
     }
 
     public String keyName() {
@@ -47,85 +87,45 @@ public enum CrateType {
         return label + " Crate";
     }
 
-    public static Optional<CrateType> parse(String raw) {
-        if (raw == null) return Optional.empty();
-        String s = raw.trim().toLowerCase(Locale.ROOT);
-        for (CrateType c : values()) {
-            if (c.id.equals(s) || c.label.equalsIgnoreCase(s)) return Optional.of(c);
-        }
-        return Optional.empty();
+    /** What the crate can give right now. */
+    public List<Reward> rewards() {
+        return rewards.stream().filter(Reward::available).toList();
     }
 
-    /** Choices shown in the 3-row "Choose 1 Item" crate menu. */
-    public List<Choice> choices() {
-        return switch (this) {
-            case COMMON -> List.of(
-                gear(10, Material.DIAMOND_HELMET, "Common Helmet", false),
-                gear(11, Material.DIAMOND_CHESTPLATE, "Common Chestplate", false),
-                gear(12, Material.DIAMOND_LEGGINGS, "Common Leggings", false),
-                gear(13, Material.DIAMOND_BOOTS, "Common Boots", false),
-                gear(14, Material.DIAMOND_SWORD, "Common Sword", false),
-                gear(15, Material.DIAMOND_PICKAXE, "Common Pickaxe", false),
-                gear(16, Material.DIAMOND_SHOVEL, "Common Shovel", false)
-            );
-            case PRIME -> List.of(
-                gear(10, Material.NETHERITE_HELMET, "Prime Helmet", true),
-                gear(11, Material.NETHERITE_CHESTPLATE, "Prime Chestplate", true),
-                gear(12, Material.NETHERITE_LEGGINGS, "Prime Leggings", true),
-                gear(13, Material.NETHERITE_BOOTS, "Prime Boots", true),
-                gear(14, Material.NETHERITE_SWORD, "Prime Sword", true),
-                gear(15, Material.NETHERITE_AXE, "Prime Axe", true),
-                gear(16, Material.NETHERITE_PICKAXE, "Prime Pickaxe", true)
-            );
-            case GOLD -> {
-                EntityType[] mobs = {
-                    EntityType.PIG, EntityType.COW, EntityType.ZOMBIE, EntityType.SPIDER,
-                    EntityType.SKELETON, EntityType.CREEPER, EntityType.ZOMBIFIED_PIGLIN,
-                    EntityType.BLAZE, EntityType.IRON_GOLEM
-                };
-                List<Choice> list = new ArrayList<>(mobs.length);
-                for (int i = 0; i < mobs.length; i++) {
-                    EntityType mob = mobs[i];
-                    String name = Text.titleCase(mob.getKey().getKey()) + " Spawner";
-                    ItemStack preview = SMPCore.get().shop().spawner(SpawnerType.of(mob));
-                    list.add(new Choice(9 + i, name, preview, () -> SMPCore.get().shop().spawner(SpawnerType.of(mob))));
-                }
-                yield list;
-            }
-            case AMETHYST -> {
-                AmethystItems.Type[] types = AmethystItems.Type.values();
-                List<Choice> list = new ArrayList<>(types.length);
-                for (int i = 0; i < types.length; i++) {
-                    AmethystItems.Type type = types[i];
-                    list.add(new Choice(9 + i, type.label, AmethystItems.preview(type), () -> AmethystItems.create(type)));
-                }
-                yield list;
-            }
-        };
+    /** A random reward, by weight. */
+    public Reward roll() {
+        return roll(ThreadLocalRandom.current());
     }
 
-    private Choice gear(int slot, Material material, String name, boolean prime) {
-        Supplier<ItemStack> make = () -> {
-            ItemStack item = new ItemStack(material);
-            item.editMeta(meta -> {
-                meta.customName(Text.of(Text.smallCaps(name), color));
-                String mat = material.name();
-                if (mat.endsWith("_HELMET") || mat.endsWith("_CHESTPLATE") || mat.endsWith("_LEGGINGS") || mat.endsWith("_BOOTS")) {
-                    meta.addEnchant(Enchantment.PROTECTION, prime ? 4 : 2, true);
-                    meta.addEnchant(Enchantment.UNBREAKING, prime ? 3 : 2, true);
-                    if (prime) meta.addEnchant(Enchantment.MENDING, 1, true);
-                } else if (mat.endsWith("_SWORD")) {
-                    meta.addEnchant(Enchantment.SHARPNESS, prime ? 5 : 2, true);
-                    meta.addEnchant(Enchantment.UNBREAKING, prime ? 3 : 2, true);
-                    if (prime) meta.addEnchant(Enchantment.MENDING, 1, true);
-                } else {
-                    meta.addEnchant(Enchantment.EFFICIENCY, prime ? 5 : 3, true);
-                    meta.addEnchant(Enchantment.UNBREAKING, prime ? 3 : 2, true);
-                    if (prime) meta.addEnchant(Enchantment.MENDING, 1, true);
-                }
-            });
-            return item;
-        };
-        return new Choice(slot, name, make.get(), make);
+    Reward roll(RandomGenerator random) {
+        List<Reward> pool = rewards();
+        if (pool.isEmpty()) throw new IllegalStateException("The " + crateName() + " is empty.");
+        long at = random.nextLong(totalWeight());
+        for (Reward reward : pool) if ((at -= reward.weight()) < 0) return reward;
+        throw new IllegalStateException();
+    }
+
+    /** Items that crates.yml takes from another plugin, which no plugin has offered. */
+    List<String> missing() {
+        return rewards.stream().filter(r -> !r.available()).map(r -> r.custom).toList();
+    }
+
+    long totalWeight() {
+        return rewards().stream().mapToLong(Reward::weight).sum();
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        return other instanceof CrateType crate && crate.id.equals(id);
+    }
+
+    @Override
+    public int hashCode() {
+        return id.hashCode();
+    }
+
+    @Override
+    public String toString() {
+        return id;
     }
 }

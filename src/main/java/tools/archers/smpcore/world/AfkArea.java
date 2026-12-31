@@ -9,6 +9,7 @@ import org.bukkit.Location;
 import org.bukkit.World;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 
@@ -47,10 +48,10 @@ public final class AfkArea {
         }
         SMPCore.get().cupid().teleport(player, spot).thenAccept(done -> {
             if (!done) return;
-            player.sendMessage(Text.of("You teleported to ", Text.GRAY, Text.smallCaps("AFK"), Text.SHARDS, ".", Text.GRAY));
+            player.sendMessage(Text.of("You teleported to ", Text.GRAY, Text.smallCaps("AFK"), Names.get().shardColor(), ".", Text.GRAY));
             long perMinute = perMinute();
-            player.showTitle(Title.title(Text.of(Text.smallCaps("AFK"), Text.SHARDS),
-                Text.of("Earn " + (perMinute == 1 ? "one shard" : perMinute + " shards") + " per minute", Text.WHITE),
+            player.showTitle(Title.title(Text.of(Text.smallCaps("AFK"), Names.get().shardColor()),
+                Text.of("Earn " + Names.get().amount(perMinute) + " per minute", Text.WHITE),
                 Title.Times.times(Duration.ofMillis(250), Duration.ofSeconds(3), Duration.ofMillis(500))));
         });
     }

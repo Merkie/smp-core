@@ -3,8 +3,11 @@ package tools.archers.smpcore;
 import java.io.File;
 import java.math.BigDecimal;
 import java.sql.SQLException;
+import java.util.ArrayList;
 import java.util.List;
 import org.bukkit.Bukkit;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -14,6 +17,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandSendEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.plugin.java.JavaPlugin;
 import tools.archers.smpcore.admin.AdminCommand;
 import tools.archers.smpcore.admin.ConfigOptions;
@@ -23,6 +27,8 @@ import tools.archers.smpcore.amethyst.ShardBoosters;
 import tools.archers.smpcore.auction.AuctionHouse;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.crates.CrateAnimation;
+import tools.archers.smpcore.crates.CrateFile;
+import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.crates.Crates;
 import tools.archers.smpcore.cupid.CupidModel;
 import tools.archers.smpcore.economy.Accounts;
@@ -53,6 +59,9 @@ public final class SMPCore extends JavaPlugin implements Listener {
         "leaderboard", "baltop", "balance", "pay", "eco", "msg", "reply", "nightvision", "shop", "rtp", "shards", "afk",
         "tpa", "tpahere", "tpaccept", "tpadeny", "tpacancel", "tpauto", "home", "homes", "sethome", "crates", "keys");
 
+    /** Files that come with the plugin and that the server's owner may change. */
+    private static final List<String> FILES = List.of("prices.yml", "crates.yml", "shop.yml", "spawners.yml");
+
     private static SMPCore instance;
 
     private Database database;
@@ -82,6 +91,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Crates crates;
     private CupidModel cupid;
     private org.bukkit.scheduler.BukkitTask spawnerCycle;
+    /** /stars, when that's what this server calls shards. */
+    private Command shardsAlias;
 
     public static SMPCore get() {
         return instance;
@@ -102,9 +113,10 @@ public final class SMPCore extends JavaPlugin implements Listener {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        for (String file : List.of("prices.yml", "shop.yml", "spawners.yml")) if (!new File(getDataFolder(), file).exists()) saveResource(file, false);
+        for (String file : FILES) if (!new File(getDataFolder(), file).exists()) saveResource(file, false);
         brand = Brand.load(getConfig());
         brand.apply();
+        Names.load(getConfig()).apply();
         try {
             database = new Database(new File(getDataFolder(), "data.db"));
         } catch (SQLException e) {
@@ -134,6 +146,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         crates = new Crates(database);
         cupid = new CupidModel(this);
         loadPrices();
+        loadCrates();
         loadShop();
         loadSpawnerRates();
 
@@ -154,6 +167,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
             admin.setExecutor(adminCommand);
             admin.setTabCompleter(adminCommand);
         }
+        nameCommands();
         if (events.getPlugin("packetevents") != null) {
             WorthDisplay.register(this);
             getLogger().info("Showing item worth in tooltips through PacketEvents.");
@@ -177,6 +191,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> amethystListener.tickTimers(), 20L * 30, 20L * 30);
         scheduler.runTaskTimer(this, () -> amethystListener.tickElytraTrails(), 10L, 10L);
         scheduler.runTaskTimer(this, () -> crates.tickKeyAll(), 20L, 20L);
+        scheduler.runTaskTimer(this, () -> plus.expire(), 20L, 20L);
         scheduler.runTaskTimer(this, () -> cupid.tick(), 1L, 1L);
         crates.spawnHolograms();
 
@@ -188,14 +203,24 @@ public final class SMPCore extends JavaPlugin implements Listener {
         plus.attachOnline();
     }
 
-    /** Re-reads config.yml, prices.yml, shop.yml and spawners.yml. */
+    /** Re-reads config.yml and the other files. If something is wrong with one, nothing changes and this throws. */
     public void reload() {
-        var candidate = readYaml("config.yml");
-        candidate.setDefaults(getConfig().getDefaults());
-        ConfigOptions.validate(candidate);
-        readYaml("prices.yml");
-        readYaml("shop.yml");
-        readYaml("spawners.yml");
+        for (String file : FILES) {
+            if (!new File(getDataFolder(), file).exists()) saveResource(file, false);
+            readYaml(file);
+        }
+        List<String> problems = new ArrayList<>();
+        List<CrateType> before = CrateType.all(), crates = CrateFile.read(readYaml("crates.yml"), problems);
+        if (!problems.isEmpty()) throw new IllegalArgumentException("crates.yml has mistakes, so nothing was reloaded:\n" + String.join("\n", problems));
+        CrateType.use(crates); // crates.keyall-crate may be a new one
+        try {
+            var candidate = readYaml("config.yml");
+            candidate.setDefaults(getConfig().getDefaults());
+            ConfigOptions.validate(candidate);
+        } catch (IllegalArgumentException e) {
+            CrateType.use(before);
+            throw e;
+        }
         reloadConfig();
         ConfigOptions.validate(getConfig());
         applyConfiguration();
@@ -204,9 +229,14 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public void applyConfiguration() {
         brand = Brand.load(getConfig());
         brand.apply();
+        Names.load(getConfig()).apply();
+        nameCommands();
         loadPrices();
+        loadCrates();
         loadShop();
         loadSpawnerRates();
+        crates.spawnHolograms();
+        amethystListener.tickTimers();
         spawners.resetPending();
         scheduleSpawners();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -231,13 +261,50 @@ public final class SMPCore extends JavaPlugin implements Listener {
         brand.apply();
     }
 
+    /** Says what's wrong with crates.yml and goes on with the rest of it. */
+    private void loadCrates() {
+        List<String> problems = new ArrayList<>();
+        CrateType.use(CrateFile.read(readYaml("crates.yml"), problems));
+        problems.forEach(problem -> getLogger().severe("crates.yml: " + problem));
+        String keyAll = getConfig().getString("crates.keyall-crate");
+        if (getConfig().getLong("crates.keyall-interval-minutes") > 0 && CrateType.parse(keyAll).isEmpty()) {
+            getLogger().warning("Key-All gives nothing: there is no crate called " + keyAll + " (crates.keyall-crate).");
+        }
+    }
+
+    /** Makes /stars work like /shards when the server calls them Stars. */
+    private void nameCommands() {
+        PluginCommand shards = getCommand("shards"), afk = getCommand("afk");
+        if (shards == null || afk == null) return;
+        shards.setDescription("Check " + Names.get().lower());
+        afk.setDescription("Go to the AFK area to earn " + Names.get().lower());
+        String word = Names.get().command();
+        if (word.equals(shardsAlias == null ? "shards" : shardsAlias.getName())) return;
+        var known = getServer().getCommandMap().getKnownCommands();
+        if (shardsAlias != null) {
+            known.remove(shardsAlias.getName(), shardsAlias);
+            known.remove("smpcore:" + shardsAlias.getName(), shardsAlias);
+        }
+        shardsAlias = word.equals("shards") ? null : new Command(word, shards.getDescription(), "/" + word + " [player]", List.of()) {
+            @Override
+            public boolean execute(CommandSender sender, String label, String[] args) {
+                return shards.execute(sender, label, args);
+            }
+
+            @Override
+            public List<String> tabComplete(CommandSender sender, String label, String[] args) {
+                return shards.tabComplete(sender, label, args);
+            }
+        };
+        if (shardsAlias != null) getServer().getCommandMap().register("smpcore", shardsAlias);
+        Bukkit.getOnlinePlayers().forEach(Player::updateCommands);
+    }
+
     private void loadShop() {
         shop = new Shop(readYaml("shop.yml"), getLogger());
     }
 
     private void loadSpawnerRates() {
-        File file = new File(getDataFolder(), "spawners.yml");
-        if (!file.exists()) saveResource("spawners.yml", false);
         SpawnerLoot.load(readYaml("spawners.yml"), getLogger());
     }
 
@@ -268,9 +335,12 @@ public final class SMPCore extends JavaPlugin implements Listener {
     @Override
     public void onDisable() {
         tools.archers.smpcore.teleport.Teleports.stopAll();
-        CrateAnimation.stopAll();
         if (cupid != null) cupid.removeAll();
-        if (crates != null) crates.removeAllHolograms();
+        if (crates != null) {
+            CrateAnimation.stopAll();
+            crates.finishAll();
+            crates.removeAllHolograms();
+        }
         if (database == null) return;
         // A disabling plugin gets no events, so run open menus' close handlers here: /sell chests
         // sell, delivery chests deliver, items waiting in a menu go back to the player
@@ -301,6 +371,13 @@ public final class SMPCore extends JavaPlugin implements Listener {
     @EventHandler
     public void onCommandList(PlayerCommandSendEvent event) {
         event.getCommands().removeIf(command -> command.startsWith("smpcore:"));
+        if (shardsAlias != null) event.getCommands().remove("shards");
+    }
+
+    /** Every plugin has started, so whoever provides items for crates.yml has said so. */
+    @EventHandler
+    public void onLoaded(ServerLoadEvent event) {
+        crates.warnMissing(getLogger());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

@@ -7,6 +7,7 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Items;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Buttons;
@@ -68,7 +69,7 @@ public final class BuyMenu extends Menu {
             paid = plugin.shards().take(player.getUniqueId(), total);
         }
         if (!paid) {
-            player.sendMessage(Text.error(product.currency() == Shop.Currency.MONEY ? "You don't have enough funds to do this." : "You don't have enough shards."));
+            player.sendMessage(Text.error(product.currency() == Shop.Currency.MONEY ? "You don't have enough funds to do this." : "You don't have enough " + Names.get().lower() + "."));
             return;
         }
         ItemStack stack = product.stack(amount);
@@ -77,6 +78,6 @@ public final class BuyMenu extends Menu {
             Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command.replace("{player}", player.getName()).replace("{amount}", String.valueOf(amount)));
         }
         player.sendMessage(Text.of("You bought ", Text.GRAY, amount + " " + product.name(), Text.NAME, " for ", Text.GRAY,
-            product.costText(amount), product.currency() == Shop.Currency.MONEY ? Text.MONEY : Text.SHARDS, ".", Text.GRAY));
+            product.costText(amount), product.currency() == Shop.Currency.MONEY ? Text.MONEY : Names.get().shardColor(), ".", Text.GRAY));
     }
 }

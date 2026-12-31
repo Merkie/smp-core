@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
@@ -27,7 +28,6 @@ import tools.archers.smpcore.crates.CrateMenu;
 import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
-import tools.archers.smpcore.homes.Homes;
 import tools.archers.smpcore.homes.HomesMenu;
 import tools.archers.smpcore.menu.ConfirmMenu;
 import tools.archers.smpcore.menu.Icon;
@@ -157,7 +157,7 @@ public final class Commands implements TabExecutor {
                     try {
                         slot = Integer.parseInt(args[0]);
                     } catch (NumberFormatException e) {
-                        player.sendMessage(Text.error("Usage: /sethome [1-" + Homes.SLOTS + "]"));
+                        player.sendMessage(Text.error("Usage: /sethome [1-" + plugin.homes().slots() + "]"));
                         return;
                     }
                 }
@@ -180,8 +180,8 @@ public final class Commands implements TabExecutor {
         }
         if (args.length > 0) {
             CrateType.parse(args[0]).ifPresentOrElse(
-                crate -> new CrateMenu.ChooseMenu(player, crate, null).open(player),
-                () -> player.sendMessage(Text.error("Usage: /crates [menu|common|prime|gold|amethyst]")));
+                crate -> plugin.crates().menu(player, crate, null),
+                () -> player.sendMessage(Text.error("Usage: /crates [menu|" + String.join("|", CrateType.ids()) + "]")));
             return;
         }
         var warp = plugin.crates().warpSpot();
@@ -211,11 +211,11 @@ public final class Commands implements TabExecutor {
         }
         var map = plugin.crates().allKeys(target.uuid());
         Component line = Text.of(target.name() + "'s keys: ", Text.GRAY);
-        CrateType[] types = CrateType.values();
-        for (int i = 0; i < types.length; i++) {
-            CrateType c = types[i];
-            if (i > 0) line = line.append(Text.of(" | ", Text.GRAY));
-            line = line.append(Text.of(c.label + " ", c.color, String.valueOf(map.get(c)), Text.WHITE));
+        boolean first = true;
+        for (var held : map.entrySet()) {
+            if (!first) line = line.append(Text.of(" | ", Text.GRAY));
+            line = line.append(Text.of(held.getKey().label + " ", held.getKey().color, String.valueOf(held.getValue()), Text.WHITE));
+            first = false;
         }
         sender.sendMessage(line);
     }
@@ -264,15 +264,15 @@ public final class Commands implements TabExecutor {
 
     private void shards(CommandSender sender, String[] args) {
         if (args.length == 0 && sender instanceof Player player) {
-            sender.sendMessage(Text.of("You have ", Text.GRAY, Shards.format(plugin.shards().balance(player.getUniqueId())), Text.SHARDS, ".", Text.GRAY));
+            sender.sendMessage(Text.of("You have ", Text.GRAY, Shards.format(plugin.shards().balance(player.getUniqueId())), Names.get().shardColor(), ".", Text.GRAY));
             return;
         }
         if (args.length == 0) {
-            sender.sendMessage(Text.error("Usage: /shards (player)"));
+            sender.sendMessage(Text.error("Usage: /" + Names.get().command() + " (player)"));
             return;
         }
         plugin.accounts().find(args[0]).ifPresentOrElse(account -> sender.sendMessage(Text.of(account.name(), Text.NAME, " has ", Text.GRAY,
-            Shards.format(plugin.shards().balance(account.uuid())), Text.SHARDS, ".", Text.GRAY)), () -> sender.sendMessage(Text.error("This user does not exist.")));
+            Shards.format(plugin.shards().balance(account.uuid())), Names.get().shardColor(), ".", Text.GRAY)), () -> sender.sendMessage(Text.error("This user does not exist.")));
     }
 
     private void pay(CommandSender sender, String[] args) {
@@ -480,7 +480,7 @@ public final class Commands implements TabExecutor {
             }
             case "eco" -> args.length == 1 ? List.of("give", "take", "set") : args.length == 2 ? null : List.of();
             case "pay", "balance", "shards", "keys", "tpa", "tpahere" -> args.length == 1 ? null : List.of();
-            case "crates" -> args.length == 1 ? List.of("menu", "common", "prime", "gold", "amethyst") : List.of();
+            case "crates" -> args.length == 1 ? Stream.concat(Stream.of("menu"), CrateType.ids().stream()).toList() : List.of();
             case "tpaccept", "tpadeny" -> args.length == 1 && sender instanceof Player p ? plugin.requests().requesters(p) : List.of();
             case "tpacancel" -> args.length == 1 && sender instanceof Player p ? plugin.requests().asked(p) : List.of();
             case "home" -> args.length == 1 && sender instanceof Player p
@@ -491,7 +491,7 @@ public final class Commands implements TabExecutor {
                 for (int i = 1; i <= plugin.homes().limit(p); i++) slots.add(String.valueOf(i));
                 yield slots;
             }
-            case "shop" -> args.length == 1 ? plugin.shop().categories().stream().map(Shop.Category::id).toList() : List.of();
+            case "shop" -> args.length == 1 ? plugin.shop().categories().stream().map(Shop.Category::command).toList() : List.of();
             case "rtp" -> args.length == 1
                 ? Arrays.stream(RandomTeleport.Dimension.values()).filter(d -> plugin.rtp().world(d).isPresent()).map(RandomTeleport.Dimension::id).toList()
                 : List.of();

@@ -55,8 +55,8 @@ import tools.archers.smpcore.teleport.Teleports;
  * deletes the home without dropping the bed.
  */
 public final class Homes implements Listener {
-    /** Home slots in the menu. homes.limit of them are free; + players get homes.plus-limit. */
-    public static final int SLOTS = 5;
+    /** The most homes.limit and homes.plus-limit can be: what fits in a row of the menu beside a team home. */
+    public static final int MAX_SLOTS = 8;
     /** Marks a Home Bed item, holding the home slot it sets. */
     public static final NamespacedKey BED_KEY = new NamespacedKey("smpcore", "home_bed");
 
@@ -93,7 +93,13 @@ public final class Homes implements Listener {
 
     public int limit(Player player) {
         int limit = SMPCore.get().getConfig().getInt(player.hasPermission("smpcore.plus") ? "homes.plus-limit" : "homes.limit");
-        return Math.max(0, Math.min(SLOTS, limit));
+        return Math.max(0, Math.min(MAX_SLOTS, limit));
+    }
+
+    /** Home slots in the menu: homes.limit of them are free, and + players get homes.plus-limit. */
+    public int slots() {
+        var config = SMPCore.get().getConfig();
+        return Math.min(MAX_SLOTS, Math.max(config.getInt("homes.limit"), config.getInt("homes.plus-limit")));
     }
 
     // --- /sethome
@@ -111,8 +117,8 @@ public final class Homes implements Listener {
                 return;
             }
         }
-        if (slot < 1 || slot > SLOTS) {
-            player.sendMessage(Text.error("Usage: /sethome [1-" + SLOTS + "]"));
+        if (slot < 1 || slot > slots()) {
+            player.sendMessage(Text.error("Usage: /sethome [1-" + slots() + "]"));
             return;
         }
         if (slot > limit(player)) {
@@ -365,6 +371,11 @@ public final class Homes implements Listener {
 
     /** Teleports the player to their home after the countdown. BagelSMP says nothing on arrival. */
     public void teleport(Player player, Home home) {
+        // Homes set with a + rank that has ended stay, but need it again
+        if (home.slot() > limit(player)) {
+            player.sendMessage(needPlus());
+            return;
+        }
         Teleports.countdown(player, () -> {
             Home now = get(home.owner(), home.slot()).orElse(null);
             if (now == null) return;

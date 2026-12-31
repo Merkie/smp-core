@@ -5,13 +5,21 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
 import org.bukkit.configuration.ConfigurationSection;
 import tools.archers.smpcore.Brand;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Names;
+import tools.archers.smpcore.crates.CrateType;
+import tools.archers.smpcore.homes.Homes;
 
 /** The editable config contract, shared by commands, signs and file validation. */
 public final class ConfigOptions {
     public record Option(String path, String label, String group, Function<String, Object> parser, boolean toggle) {
+        /** What the screens call it, with this server's names for Amethyst and shards. */
+        @Override public String label() { return Names.get().fill(label); }
+        @Override public String group() { return Names.get().fill(group); }
         public Object parse(String text) { return parser.apply(text.trim()); }
         public String value(ConfigurationSection config) {
             Object value = config.get(path);
@@ -33,6 +41,12 @@ public final class ConfigOptions {
         bool("sidebar.enabled", "Sidebar", "Server"),
         text("sidebar.title", "Sidebar Title", "Server"),
         text("sidebar.footer", "Sidebar Text", "Server"),
+        text("names.amethyst", "Name of Amethyst", "Names", ConfigOptions::name),
+        text("names.amethyst-color", "Color of Amethyst", "Names", ConfigOptions::hex),
+        text("names.shard", "Name of One Shard", "Names", ConfigOptions::name),
+        text("names.shards", "Name of Shards", "Names", ConfigOptions::name),
+        text("names.shard-color", "Color of Shards", "Names", ConfigOptions::hex),
+        text("names.shard-icon", "Item for Shards", "Names", ConfigOptions::item),
         money("starting-balance", "Starting Balance", "Economy", 0),
         money("pay.minimum", "Minimum Payment", "Economy", 1),
         decimal("sell-multiplier.step", "Multiplier Step", "Economy", 0, Double.MAX_VALUE),
@@ -47,8 +61,8 @@ public final class ConfigOptions {
         count("orders.plus-order-limit", "Plus Order Limit", "Orders", 1, Integer.MAX_VALUE),
         count("teams.max-members", "Team Member Limit", "Teams", 1, Integer.MAX_VALUE),
         bool("teams.friendly-fire", "Friendly Fire", "Teams"),
-        count("homes.limit", "Home Slots", "Players", 1, 5),
-        count("homes.plus-limit", "Plus Home Slots", "Players", 1, 5),
+        count("homes.limit", "Home Slots", "Players", 1, Homes.MAX_SLOTS),
+        count("homes.plus-limit", "Plus Home Slots", "Players", 1, Homes.MAX_SLOTS),
         bool("settings.show-preference-only", "Show Unavailable Settings", "Players"),
         count("teleport-delay-seconds", "Teleport Countdown", "Teleports", 0, Integer.MAX_VALUE / 20),
         text("rtp.world", "RTP Overworld", "Teleports"),
@@ -65,7 +79,7 @@ public final class ConfigOptions {
         decimal("afk.yaw", "AFK Yaw", "AFK", -360, 360),
         decimal("afk.pitch", "AFK Pitch", "AFK", -90, 90),
         count("afk.radius", "AFK Radius", "AFK", 1, 30_000_000),
-        count("afk.shards-per-minute", "Shards Per Minute", "AFK", 0, Long.MAX_VALUE),
+        count("afk.shards-per-minute", "{shards} Per Minute", "AFK", 0, Long.MAX_VALUE),
         count("spawners.seconds-per-cycle", "Spawner Cycle (seconds)", "Spawners", 1, Long.MAX_VALUE / 20),
         count("spawners.mobs-per-cycle", "Mobs Per Cycle", "Spawners", 0, Integer.MAX_VALUE),
         count("spawners.capacity-per-spawner", "Storage Per Spawner", "Spawners", 1, Long.MAX_VALUE / Integer.MAX_VALUE),
@@ -79,10 +93,11 @@ public final class ConfigOptions {
         bool("spawners.require-silk-touch", "Require Silk Touch", "Spawners"),
         bool("spawners.sneak-mines-stack", "Sneak Mines Whole Stack", "Spawners"),
         count("hoppers.items-per-transfer", "Hopper Speed", "Hoppers", 1, Integer.MAX_VALUE),
-        count("amethyst.self-destruct-hours", "Amethyst Self Destruct (hours)", "Amethyst", 0, 8760),
-        count("amethyst.shard-booster-hours", "Shard Booster Duration (hours)", "Amethyst", 1, 720),
-        count("amethyst.shard-booster-multiplier", "Shard Booster Multiplier", "Amethyst", 1, 100),
-        text("amethyst.sound", "Amethyst Tool Sound", "Amethyst", typed -> {
+        count("amethyst.self-destruct-hours", "{amethyst} Self Destruct (hours)", "{amethyst}", 0, 8760),
+        count("amethyst.shard-booster-hours", "{shard} Booster Duration (hours)", "{amethyst}", 1, 720),
+        count("amethyst.shard-booster-multiplier", "{shard} Booster Multiplier", "{amethyst}", 1, 100),
+        text("amethyst.gift-box-item", "Gift Box Item", "{amethyst}", ConfigOptions::item),
+        text("amethyst.sound", "{amethyst} Tool Sound", "{amethyst}", typed -> {
             String id = typed.toLowerCase(java.util.Locale.ROOT);
             if (!List.of("block_amethyst_block_resonate", "block_amethyst_block_break", "block_amethyst_block_chime",
                 "block_amethyst_block_hit", "block_amethyst_cluster_place", "none").contains(id)) {
@@ -93,8 +108,8 @@ public final class ConfigOptions {
         count("crates.keyall-interval-minutes", "Key-All Interval (minutes)", "Crates", 0, 1440),
         text("crates.keyall-crate", "Key-All Crate Type", "Crates", typed -> {
             String id = typed.toLowerCase(java.util.Locale.ROOT);
-            if (!List.of("common", "prime", "gold", "amethyst").contains(id)) throw invalid("Use common, prime, gold or amethyst.");
-            return id;
+            // When the server starts, config.yml is read before crates.yml; SMPCore.loadCrates checks this then
+            return CrateType.all().isEmpty() ? id : CrateType.named(id).id;
         }),
         count("crates.keyall-amount", "Key-All Amount", "Crates", 1, 100),
         text("crates.warp-world", "Crates Warp World", "Crates"),
@@ -173,6 +188,23 @@ public final class ConfigOptions {
 
     private static Object color(String typed) {
         return Brand.Color.parse(typed).orElseThrow(() -> invalid("Use a color from /smp setup.")).id();
+    }
+
+    private static Object name(String typed) {
+        if (!typed.matches("[\\p{L}\\p{N}' -]{1,24}")) throw invalid("Use up to 24 letters, numbers or spaces.");
+        return typed;
+    }
+
+    private static Object hex(String typed) {
+        if (!typed.matches("#[0-9A-Fa-f]{6}")) throw invalid("Use a color like #8FD8FF.");
+        return typed;
+    }
+
+    private static Object item(String typed) {
+        Material material = Material.matchMaterial(typed);
+        // Unit tests have no item registry
+        if (material == null || Bukkit.getServer() != null && (!material.isItem() || material.isAir())) throw invalid("There is no item called " + typed + ".");
+        return material.getKey().getKey();
     }
 
     private static Object thresholds(String typed) {

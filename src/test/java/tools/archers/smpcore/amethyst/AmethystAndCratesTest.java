@@ -8,6 +8,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import tools.archers.smpcore.Database;
+import tools.archers.smpcore.crates.CrateFileTest;
 import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.crates.Crates;
 
@@ -73,21 +74,23 @@ class AmethystAndCratesTest {
     void crateKeyBalancesPersistAndRejectOverdraft(@TempDir Path tempDir) throws Exception {
         File dbFile = tempDir.resolve("crates.db").toFile();
         UUID id = UUID.randomUUID();
+        CrateType.use(CrateFileTest.shipped());
+        CrateType AMETHYST = CrateType.named("amethyst");
         try (var db = new Database(dbFile)) {
             var crates = new Crates(db);
-            assertEquals(0L, crates.keys(id, CrateType.AMETHYST));
-            assertFalse(crates.takeKeys(id, CrateType.AMETHYST, 1));
-            crates.addKeys(id, CrateType.AMETHYST, 3);
-            assertEquals(3L, crates.keys(id, CrateType.AMETHYST));
-            assertTrue(crates.takeKeys(id, CrateType.AMETHYST, 2));
-            assertEquals(1L, crates.keys(id, CrateType.AMETHYST));
-            assertFalse(crates.takeKeys(id, CrateType.AMETHYST, 2));
-            assertEquals(1L, crates.keys(id, CrateType.AMETHYST));
+            assertEquals(0L, crates.keys(id, AMETHYST));
+            assertFalse(crates.takeKeys(id, AMETHYST, 1));
+            crates.addKeys(id, AMETHYST, 3);
+            assertEquals(3L, crates.keys(id, AMETHYST));
+            assertTrue(crates.takeKeys(id, AMETHYST, 2));
+            assertEquals(1L, crates.keys(id, AMETHYST));
+            assertFalse(crates.takeKeys(id, AMETHYST, 2));
+            assertEquals(1L, crates.keys(id, AMETHYST));
         }
         try (var db = new Database(dbFile)) {
             var reloaded = new Crates(db);
-            assertEquals(1L, reloaded.keys(id, CrateType.AMETHYST));
-            assertEquals(0L, reloaded.keys(id, CrateType.GOLD));
+            assertEquals(1L, reloaded.keys(id, AMETHYST));
+            assertEquals(0L, reloaded.keys(id, CrateType.named("gold")));
         }
     }
 }

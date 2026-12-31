@@ -1,0 +1,82 @@
+# The crates, in the order they show in /crates. Run /smp reload after editing: it says what is wrong
+# with the file, and changes nothing then.
+#
+# Each crate has an id (common), which commands and the players' keys use, and:
+#   name     "Common" gives Common Crate and Common Key
+#   color    a hex color in quotes, or amethyst or shards for the colors in config.yml
+#   block    what it looks like in menus and in the opening animation
+#   mode     choose: the player picks a reward. random: they see what is inside and get one of them
+#   rewards  what it gives (at most 36). A random crate gives one with weight 10 ten times as often as
+#            one with weight 1, which is the weight of a reward that has none
+#
+# A reward is one of:
+#   {item: diamond_sword, name: Fire Sword, amount: 1, enchants: {sharpness: 5, fire_aspect: 2}}
+#                               only item is needed. Without a name it keeps the game's own
+#   {amethyst: drill, hours: 72, amount: 1}
+#                               tree_chopper, sell_wand, drill, shovel, elytra, shard_booster, gift_box,
+#                               water_bucket or lava_bucket. With hours it is gone after that time, whatever
+#                               it is. 0 is never. Without hours it lasts as long as config.yml says
+#   {spawners: [pig, cow]}      shop spawners, all of them together. Mobs, or blocks that the shop sells
+#   {money: 5000}
+#   {shards: 25}
+#   {experience: 500}           in experience points
+#   {custom: "plugin:item"}     an item that another plugin provides
+#
+# Names can contain {amethyst}, {shard} and {shards}: the names in config.yml.
+crates:
+  common:
+    name: Common
+    color: "#3CA720"
+    block: chest
+    mode: choose
+    rewards:
+      - {item: diamond_helmet, name: Common Helmet, enchants: {protection: 2, unbreaking: 2}}
+      - {item: diamond_chestplate, name: Common Chestplate, enchants: {protection: 2, unbreaking: 2}}
+      - {item: diamond_leggings, name: Common Leggings, enchants: {protection: 2, unbreaking: 2}}
+      - {item: diamond_boots, name: Common Boots, enchants: {protection: 2, unbreaking: 2}}
+      - {item: diamond_sword, name: Common Sword, enchants: {sharpness: 2, unbreaking: 2}}
+      - {item: diamond_pickaxe, name: Common Pickaxe, enchants: {efficiency: 3, unbreaking: 2}}
+      - {item: diamond_shovel, name: Common Shovel, enchants: {efficiency: 3, unbreaking: 2}}
+  prime:
+    name: Prime
+    color: "#2386D3"
+    block: chest
+    mode: choose
+    rewards:
+      - {item: netherite_helmet, name: Prime Helmet, enchants: {protection: 4, unbreaking: 3, mending: 1}}
+      - {item: netherite_chestplate, name: Prime Chestplate, enchants: {protection: 4, unbreaking: 3, mending: 1}}
+      - {item: netherite_leggings, name: Prime Leggings, enchants: {protection: 4, unbreaking: 3, mending: 1}}
+      - {item: netherite_boots, name: Prime Boots, enchants: {protection: 4, unbreaking: 3, mending: 1}}
+      - {item: netherite_sword, name: Prime Sword, enchants: {sharpness: 5, unbreaking: 3, mending: 1}}
+      - {item: netherite_axe, name: Prime Axe, enchants: {efficiency: 5, unbreaking: 3, mending: 1}}
+      - {item: netherite_pickaxe, name: Prime Pickaxe, enchants: {efficiency: 5, unbreaking: 3, mending: 1}}
+  gold:
+    name: Gold
+    color: "#E3B900"
+    block: chest
+    mode: choose
+    rewards:
+      - {spawners: [pig]}
+      - {spawners: [cow]}
+      - {spawners: [zombie]}
+      - {spawners: [spider]}
+      - {spawners: [skeleton]}
+      - {spawners: [creeper]}
+      - {spawners: [zombified_piglin]}
+      - {spawners: [blaze]}
+      - {spawners: [iron_golem]}
+  amethyst:
+    name: "{amethyst}"
+    color: amethyst
+    block: ender_chest
+    mode: choose
+    rewards:
+      - {amethyst: tree_chopper}
+      - {amethyst: sell_wand}
+      - {amethyst: drill}
+      - {amethyst: shovel}
+      - {amethyst: elytra}
+      - {amethyst: shard_booster}
+      - {amethyst: gift_box}
+      - {amethyst: water_bucket}
+      - {amethyst: lava_bucket}

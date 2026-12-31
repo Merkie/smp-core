@@ -1,5 +1,7 @@
 package tools.archers.smpcore.crates;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import org.bukkit.Location;
@@ -18,23 +20,23 @@ import org.bukkit.util.Transformation;
 import org.joml.AxisAngle4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
-import tools.archers.smpcore.Items;
 import tools.archers.smpcore.SMPCore;
-import tools.archers.smpcore.Text;
 
 /**
  * 3D BagelSMP-style crate opening animation using vanilla BlockDisplay & ItemDisplay entities:
  *   Phase 1 (0..32t): Miniature crate chest rises and spins faster and faster with sparkles & rising chimes.
  *   Phase 2 (32..44t): Crate lid opens, display chest jiggles/pops with a particle burst.
- *   Phase 3 (44..62t): Chosen reward emerges as a glowing ItemDisplay and arcs smoothly to the player.
- * Crash- and disconnect-safe: if interrupted or plugin disables, displays are removed and the reward is delivered.
+ *   Phase 3 (44..62t): The reward's items emerge as ItemDisplays and arc smoothly to the player.
+ * This is only what the player sees; {@link Crates} makes sure that they get the reward.
  */
 public final class CrateAnimation {
     private static final Set<Active> ACTIVE = ConcurrentHashMap.newKeySet();
 
     private CrateAnimation() {}
 
-    public static void play(Player player, CrateType crate, Location crateBlockLoc, String rewardName, ItemStack reward) {
+    static void play(Opening opening) {
+        Player player = opening.player();
+        Location crateBlockLoc = opening.at();
         Location origin;
         Block physicalBlock = null;
         if (crateBlockLoc != null && crateBlockLoc.getWorld() != null) {
@@ -44,44 +46,40 @@ public final class CrateAnimation {
             Location eye = player.getLocation().add(0, 1.1, 0);
             origin = eye.add(eye.getDirection().setY(0).normalize().multiply(2.1));
         }
-        Active active = new Active(player, crate, origin, physicalBlock, rewardName, reward);
+        Active active = new Active(opening, origin, physicalBlock);
         ACTIVE.add(active);
         active.start();
     }
 
-    /** Cleans up every active animation on shutdown, delivering pending items cleanly. */
+    /** Removes every animation's displays. */
     public static void stopAll() {
-        for (Active active : Set.copyOf(ACTIVE)) active.finish(true);
+        for (Active active : Set.copyOf(ACTIVE)) active.clear();
     }
 
     private static final class Active {
+        private final Opening opening;
         private final Player player;
         private final CrateType crate;
         private final Location origin;
         private final Block physicalBlock;
-        private final String rewardName;
-        private final ItemStack reward;
 
         private BukkitTask task;
         private BlockDisplay chestDisplay;
-        private ItemDisplay itemDisplay;
+        private final List<ItemDisplay> itemDisplays = new ArrayList<>();
         private boolean lidOpened;
-        private boolean finished;
         private int tick;
         private float angle;
 
-        Active(Player player, CrateType crate, Location origin, Block physicalBlock, String rewardName, ItemStack reward) {
-            this.player = player;
-            this.crate = crate;
+        Active(Opening opening, Location origin, Block physicalBlock) {
+            this.opening = opening;
+            this.player = opening.player();
+            this.crate = opening.crate();
             this.origin = origin;
             this.physicalBlock = physicalBlock;
-            this.rewardName = rewardName;
-            this.reward = reward;
         }
 
         void start() {
             World world = origin.getWorld();
-            if (world == null) { finish(false); return; }
 
             chestDisplay = world.spawn(origin, BlockDisplay.class, d -> {
                 d.setBlock(crate.displayBlock.createBlockData());
@@ -96,16 +94,11 @@ public final class CrateAnimation {
         }
 
         private void step() {
-            if (finished) return;
-            if (!player.isOnline()) {
-                finish(false);
+            if (opening.over()) {
+                clear();
                 return;
             }
             World world = origin.getWorld();
-            if (world == null) {
-                finish(false);
-                return;
-            }
 
             if (tick < 32) {
                 // Phase 1: Rise and accelerate spin
@@ -162,8 +155,8 @@ public final class CrateAnimation {
                     world.playSound(popAt, Sound.BLOCK_AMETHYST_BLOCK_CHIME, 1.0f, 1.9f);
                     world.playSound(popAt, Sound.ENTITY_PLAYER_LEVELUP, 0.6f, 1.4f);
 
-                    itemDisplay = world.spawn(popAt, ItemDisplay.class, d -> {
-                        d.setItemStack(reward.clone());
+                    for (ItemStack item : opening.items()) itemDisplays.add(world.spawn(popAt, ItemDisplay.class, d -> {
+                        d.setItemStack(item);
                         d.setPersistent(false);
                         d.setBrightness(new Display.Brightness(15, 15));
                         d.setInterpolationDuration(2);
@@ -174,7 +167,7 @@ public final class CrateAnimation {
                             new Vector3f(0.75f, 0.75f, 0.75f),
                             new AxisAngle4f(0f, 0f, 1f, 0f)
                         ));
-                    });
+                    }));
                 }
                 float t = (tick - 44) / 18f;
                 float ease = t * t * (3f - 2f * t);
@@ -184,7 +177,9 @@ public final class CrateAnimation {
                 double iy = start.getY() + (target.getY() - start.getY()) * ease + Math.sin(t * Math.PI) * 0.55;
                 double iz = start.getZ() + (target.getZ() - start.getZ()) * ease;
                 Location pos = new Location(world, ix, iy, iz);
-                if (itemDisplay != null && itemDisplay.isValid()) {
+                for (int i = 0; i < itemDisplays.size(); i++) {
+                    ItemDisplay itemDisplay = itemDisplays.get(i);
+                    if (!itemDisplay.isValid()) continue;
                     itemDisplay.setInterpolationDelay(0);
                     itemDisplay.setTransformation(new Transformation(
                         new Vector3f(0f, 0f, 0f),
@@ -192,11 +187,15 @@ public final class CrateAnimation {
                         new Vector3f(0.75f - ease * 0.25f, 0.75f - ease * 0.25f, 0.75f - ease * 0.25f),
                         new AxisAngle4f(0f, 0f, 1f, 0f)
                     ));
-                    itemDisplay.teleport(pos);
+                    // Several side by side, seen from the player
+                    double aside = (i - (itemDisplays.size() - 1) / 2.0) * 0.6 * (1 - ease);
+                    double yaw = Math.toRadians(player.getLocation().getYaw());
+                    itemDisplay.teleport(pos.clone().add(-Math.cos(yaw) * aside, 0, -Math.sin(yaw) * aside));
                 }
                 world.spawnParticle(Particle.WITCH, pos, 2, 0.08, 0.08, 0.08, 0.01);
             } else {
-                finish(false);
+                clear();
+                opening.finish();
                 return;
             }
             tick++;
@@ -216,23 +215,12 @@ public final class CrateAnimation {
             }
         }
 
-        void finish(boolean shutdown) {
-            if (finished) return;
-            finished = true;
+        void clear() {
             ACTIVE.remove(this);
-            if (task != null) task.cancel();
-            if (chestDisplay != null && chestDisplay.isValid()) chestDisplay.remove();
-            if (itemDisplay != null && itemDisplay.isValid()) itemDisplay.remove();
+            task.cancel();
+            if (chestDisplay != null) chestDisplay.remove();
+            itemDisplays.forEach(ItemDisplay::remove);
             closeLid();
-            if (player.isOnline()) {
-                Items.give(player, reward);
-                if (!shutdown) {
-                    player.playSound(player.getLocation(), Sound.ENTITY_EXPERIENCE_ORB_PICKUP, 0.9f, 1.25f);
-                    player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_BLOCK_CHIME, 0.8f, 1.5f);
-                    player.sendMessage(Text.of("You opened a ", Text.GRAY, crate.crateName(), crate.color,
-                        " and chose ", Text.GRAY, rewardName, crate.color, "!", Text.GRAY));
-                }
-            }
         }
 
         private static Transformation chestTransform(float yaw, float roll, float sx, float sy) {

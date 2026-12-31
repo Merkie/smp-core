@@ -16,16 +16,18 @@ import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.BlockStateMeta;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.spawners.SpawnerType;
 import tools.archers.smpcore.spawners.Spawners;
 import tools.archers.smpcore.catalog.Catalog;
+import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.economy.Shards;
 
 /**
  * /shop's categories from shop.yml. Each product is bought with money, or with shards in a category
- * whose currency is shards. A product is an item, a spawner, or console commands (for crate keys from
- * another plugin).
+ * whose currency is shards. A product is an item, a spawner, a crate's key, or console commands (for
+ * another plugin's things).
  */
 public final class Shop {
     public enum Currency { MONEY, SHARDS }
@@ -34,6 +36,11 @@ public final class Shop {
         /** The name in the category's color, or the accent. */
         public TextColor nameColor() {
             return color == null ? Text.accent() : color;
+        }
+
+        /** The word for /shop: the id, or "stars" for the "shards" category when that's what they're called. */
+        public String command() {
+            return id.equals("shards") ? Names.get().command() : id;
         }
     }
 
@@ -58,7 +65,8 @@ public final class Shop {
         public Component cost(int amount) {
             long total = price * amount;
             if (currency == Currency.MONEY) return Text.of(Money.brief(total), Text.MONEY);
-            return Text.of(total + "x ", Text.SHARDS).append(Component.text("Shards", Text.SHARDS).decorate(TextDecoration.BOLD));
+            TextColor color = Names.get().shardColor();
+            return Text.of(total + "x ", color).append(Component.text(Names.get().shards(), color).decorate(TextDecoration.BOLD));
         }
 
         /** "$850" or "★750", for chat. */
@@ -76,25 +84,32 @@ public final class Shop {
         for (String id : section.getKeys(false)) {
             ConfigurationSection c = section.getConfigurationSection(id);
             if (c == null) continue;
-            String name = c.getString("name", Text.titleCase(id));
             Currency currency = c.getString("currency", "money").equalsIgnoreCase("shards") ? Currency.SHARDS : Currency.MONEY;
+            boolean shards = currency == Currency.SHARDS;
+            String name = Names.get().fill(c.getString("name", shards ? "{shard} Shop" : Text.titleCase(id)));
+            String title = Names.get().fill(c.getString("title", shards ? "{shards}" : name));
             List<Product> products = new ArrayList<>();
             List<Map<?, ?>> items = c.getMapList("items");
             for (int i = 0; i < items.size(); i++) {
+                Object key = items.get(i).get("key");
+                if (key != null && CrateType.parse(String.valueOf(key)).isEmpty()) {
+                    log.info("shop.yml: " + id + " leaves out the " + key + " key, because crates.yml has no such crate.");
+                    continue;
+                }
                 try {
                     products.add(product(items.get(i), 9 + i, currency));
                 } catch (RuntimeException e) {
                     log.warning("shop.yml: skipped " + id + " item " + (i + 1) + ": " + e.getMessage());
                 }
             }
-            Material icon = Material.matchMaterial(c.getString("icon", "chest"));
+            Material icon = !c.contains("icon") && shards ? Names.get().shardIcon() : Material.matchMaterial(c.getString("icon", "chest"));
             int slot = c.getInt("slot", 11 + categories.size());
             if (slot < 0 || slot > 26) {
                 log.warning("shop.yml: skipped " + id + ": slot must be 0-26");
                 continue;
             }
-            categories.add(new Category(id, name, c.getString("title", name), icon == null ? Material.CHEST : icon,
-                slot, color(c.getString("color")), currency, List.copyOf(products)));
+            categories.add(new Category(id, name, title, icon == null ? Material.CHEST : icon,
+                slot, color(c.getString("color", shards ? "shards" : null)), currency, List.copyOf(products)));
         }
     }
 
@@ -103,7 +118,7 @@ public final class Shop {
     }
 
     public Optional<Category> category(String id) {
-        return categories.stream().filter(c -> c.id().equalsIgnoreCase(id)).findFirst();
+        return categories.stream().filter(c -> c.id().equalsIgnoreCase(id) || c.command().equalsIgnoreCase(id)).findFirst();
     }
 
     private static Product product(Map<?, ?> map, int defaultSlot, Currency currency) {
@@ -112,7 +127,13 @@ public final class Shop {
         TextColor color = color(string(map, "color"));
         ItemStack item;
         String name = string(map, "name");
-        if (spawner != null) {
+        if (name != null) name = Names.get().fill(name);
+        CrateType crate = CrateType.parse(string(map, "key")).orElse(null);
+        if (crate != null) {
+            item = new ItemStack(Material.TRIPWIRE_HOOK);
+            if (name == null) name = crate.keyName();
+            if (color == null) color = crate.color;
+        } else if (spawner != null) {
             SpawnerType type = SpawnerType.parse(spawner);
             if (type == null) throw new IllegalArgumentException("no mob or block " + spawner);
             if (name == null) name = type.displayName() + " Spawner";
@@ -133,6 +154,7 @@ public final class Shop {
         int slot = map.get("slot") instanceof Number n ? n.intValue() : defaultSlot;
         if (slot < 0 || slot > 44) throw new IllegalArgumentException("slot must be 0-44");
         List<String> commands = new ArrayList<>();
+        if (crate != null) commands.add("smp keys give {player} " + crate.id + " {amount}");
         if (map.get("commands") instanceof List<?> list) for (Object command : list) commands.add(String.valueOf(command));
         return new Product(slot, item, name, color, cost, Math.max(1, Math.min(amount, item.getMaxStackSize())), List.copyOf(commands), currency);
     }
@@ -186,6 +208,6 @@ public final class Shop {
     }
 
     private static TextColor color(String hex) {
-        return hex == null ? null : TextColor.fromHexString(hex.trim());
+        return hex == null ? null : Names.get().color(hex);
     }
 }

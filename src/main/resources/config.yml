@@ -11,6 +11,17 @@ server:
   # Shown where BagelSMP shows its region, with the player's ping: "NA East (41ms)". Blank shows "Ping".
   region: ""
 
+names:
+  # What players see for BagelSMP's Amethyst items and for shards. Items that players already have are
+  # renamed when they are next seen. /shards also works under the new name: /stars for Stars.
+  # What you type stays: item ids, crate ids and the keys in these files.
+  amethyst: Amethyst
+  amethyst-color: "#6E3AAD"
+  shard: Shard
+  shards: Shards
+  shard-color: "#A303F9"
+  shard-icon: amethyst_shard
+
 ui:
   # Use vanilla Minecraft Dialog screens (1.21.6+) for /smp admin menus and New Order item selection.
   # Turn off to fall back to classic chest menus and virtual signs.
@@ -72,7 +83,8 @@ rtp:
 teleport-delay-seconds: 5
 
 homes:
-  # Home slots everyone gets, and + players get (at most 5).
+  # Home slots everyone gets, and + players get (at most 8). Homes above the limit of a player whose +
+  # rank ended stay where they are, but need the rank again.
   limit: 2
   plus-limit: 5
 
@@ -123,11 +135,14 @@ amethyst:
   # Hours an Amethyst Shard Booster multiplies shard production by 4x.
   shard-booster-hours: 24
   shard-booster-multiplier: 4
+  # What a Gift Box looks like.
+  gift-box-item: amethyst_cluster
   # Sound played when breaking with Amethyst tools (block_amethyst_block_resonate, block_amethyst_block_break,
   # block_amethyst_block_chime, block_amethyst_block_hit, block_amethyst_cluster_place, or none).
   sound: block_amethyst_block_resonate
 
 crates:
+  # The crates and their rewards are in crates.yml.
   # Every N minutes online players receive keyall-amount keys for keyall-crate. 0 disables Key-All.
   keyall-interval-minutes: 60
   keyall-crate: common

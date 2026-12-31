@@ -9,6 +9,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.format.TextDecoration;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
 /** Colors and text helpers matching BagelSMP's menus and chat. */
 public final class Text {
@@ -17,7 +18,6 @@ public final class Text {
     public static final TextColor ON = TextColor.color(0x7AFC00);
     public static final TextColor OFF = TextColor.color(0xFC0000);
     public static final TextColor WORKING = TextColor.color(0xFCE300);
-    public static final TextColor SHARDS = TextColor.color(0xA303F9);
     public static final NamedTextColor GRAY = NamedTextColor.GRAY;
     public static final NamedTextColor WHITE = NamedTextColor.WHITE;
     public static final NamedTextColor DARK_GRAY = NamedTextColor.DARK_GRAY;
@@ -76,6 +76,11 @@ public final class Text {
 
     private static int mix(int from, int to, double t) {
         return (int) Math.round(from + (to - from) * t);
+    }
+
+    /** The text without its colors. */
+    public static String plain(Component text) {
+        return PlainTextComponentSerializer.plainText().serialize(text);
     }
 
     public static Component error(String text) {

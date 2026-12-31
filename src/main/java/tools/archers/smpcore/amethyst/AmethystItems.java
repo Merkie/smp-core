@@ -21,52 +21,73 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.PotionMeta;
 import org.bukkit.persistence.PersistentDataType;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 
 /**
  * BagelSMP's seven Amethyst items (Tree Chopper, Sell Wand, Drill, Shovel, Elytra, Shard Booster,
- * Gift Box) plus our Water and Lava Buckets. Timed items carry a live "Self Destruct:" countdown in
- * lore + PDC and vanish when expired. Buckets carry a "Uses:" count instead and turn into a plain
- * bucket after the last one. None of them can be sold via /sell, but all can be traded on /ah.
+ * Gift Box) plus our Water and Lava Buckets. Tools and the Elytra carry a live "Self Destruct:"
+ * countdown in lore + PDC and vanish when it ends; the others do too when hours are given for them.
+ * Buckets also carry a "Uses:" count and turn into a plain bucket after the last one. None of them
+ * can be sold via /sell, but all can be traded on /ah. Their names and color come from {@link Names}.
  */
 public final class AmethystItems {
-    public static final TextColor COLOR = TextColor.color(0x6E3AAD);
     public static final TextColor SELF_DESTRUCT_COLOR = TextColor.color(0xFF6B6B);
-    public static final Color BUKKIT_COLOR = Color.fromRGB(0x6E, 0x3A, 0xAD);
     public static final NamespacedKey TYPE_KEY = new NamespacedKey("smpcore", "amethyst_type");
     public static final NamespacedKey EXPIRES_KEY = new NamespacedKey("smpcore", "amethyst_expires");
     public static final NamespacedKey USES_KEY = new NamespacedKey("smpcore", "amethyst_uses");
+    /** On a gift box given with its own hours: its contents get the same. */
+    private static final NamespacedKey HOURS_KEY = new NamespacedKey("smpcore", "amethyst_hours");
     public static final int BUCKET_USES = 100;
 
     public enum Type {
-        TREE_CHOPPER("tree_chopper", "Amethyst Tree Chopper", Material.NETHERITE_AXE, true, List.of("Breaks Trees Instantly")),
-        SELL_WAND("sell_wand", "Amethyst Sell Wand", Material.NETHERITE_AXE, true, List.of("Instantly Sells All Items in A Chest")),
-        DRILL("drill", "Amethyst Drill", Material.NETHERITE_PICKAXE, true, List.of("9 Blocks Per Break")),
-        SHOVEL("shovel", "Amethyst Shovel", Material.NETHERITE_SHOVEL, true, List.of("9 Blocks Per Break")),
-        ELYTRA("elytra", "Amethyst Elytra", Material.ELYTRA, true, List.of()),
-        SHARD_BOOSTER("shard_booster", "Amethyst Shard Booster", Material.POTION, false, List.of("4x Shard Production for 24 hours")),
-        GIFT_BOX("gift_box", "Amethyst Gift Box", Material.AMETHYST_CLUSTER, false, List.of(
-            "Unwrap for Random Amethyst Crate Items",
+        TREE_CHOPPER("tree_chopper", "Tree Chopper", Material.NETHERITE_AXE, true, List.of("Breaks Trees Instantly")),
+        SELL_WAND("sell_wand", "Sell Wand", Material.NETHERITE_AXE, true, List.of("Instantly Sells All Items in A Chest")),
+        DRILL("drill", "Drill", Material.NETHERITE_PICKAXE, true, List.of("9 Blocks Per Break")),
+        SHOVEL("shovel", "Shovel", Material.NETHERITE_SHOVEL, true, List.of("9 Blocks Per Break")),
+        ELYTRA("elytra", "Elytra", Material.ELYTRA, true, List.of()),
+        SHARD_BOOSTER("shard_booster", "{shard} Booster", Material.POTION, false, List.of("{multiplier}x {shard} Production for {hours} hours")),
+        GIFT_BOX("gift_box", "Gift Box", Material.AMETHYST_CLUSTER, false, List.of(
+            "Unwrap for Random {amethyst} Crate Items",
             "",
             "● 100% Chance of 1 Item",
             "● 50% Chance of 2 Items",
             "● 25% Chance of 3 Items")),
-        WATER_BUCKET("water_bucket", "Amethyst Water Bucket", Material.WATER_BUCKET, false, List.of("Places Water " + BUCKET_USES + " Times")),
-        LAVA_BUCKET("lava_bucket", "Amethyst Lava Bucket", Material.LAVA_BUCKET, false, List.of("Places Lava " + BUCKET_USES + " Times"));
+        WATER_BUCKET("water_bucket", "Water Bucket", Material.WATER_BUCKET, false, List.of("Places Water " + BUCKET_USES + " Times")),
+        LAVA_BUCKET("lava_bucket", "Lava Bucket", Material.LAVA_BUCKET, false, List.of("Places Lava " + BUCKET_USES + " Times"));
 
         public final String id;
-        public final String label;
-        public final Material material;
+        private final String name;
+        private final Material material;
+        /** Whether it self-destructs after amethyst.self-destruct-hours when no hours are given for it. */
         public final boolean timed;
-        public final List<String> description;
+        private final List<String> description;
 
-        Type(String id, String label, Material material, boolean timed, List<String> description) {
+        Type(String id, String name, Material material, boolean timed, List<String> description) {
             this.id = id;
-            this.label = label;
+            this.name = name;
             this.material = material;
             this.timed = timed;
             this.description = description;
+        }
+
+        /** "Amethyst Drill", with this server's word for Amethyst. */
+        public String label() {
+            return Names.get().amethyst() + " " + Names.get().fill(name);
+        }
+
+        /** The gray lines under the name. */
+        public List<String> description() {
+            return description.stream().map(line -> Names.get().fill(line)
+                .replace("{multiplier}", String.valueOf(setting("amethyst.shard-booster-multiplier", 4)))
+                .replace("{hours}", String.valueOf(setting("amethyst.shard-booster-hours", 24)))).toList();
+        }
+
+        public Material material() {
+            if (this != GIFT_BOX || SMPCore.get() == null) return material;
+            Material chosen = Material.matchMaterial(SMPCore.get().getConfig().getString("amethyst.gift-box-item", ""));
+            return chosen == null ? material : chosen;
         }
 
         public boolean bucket() {
@@ -85,31 +106,56 @@ public final class AmethystItems {
 
     private AmethystItems() {}
 
-    /** Creates an Amethyst item using the configured self-destruct duration (default 72h). */
+    /** The name and lore color. */
+    public static TextColor color() {
+        return Names.get().amethystColor();
+    }
+
+    private static Color dust() {
+        return Color.fromRGB(color().value());
+    }
+
+    private static long setting(String path, long otherwise) {
+        return SMPCore.get() == null ? otherwise : SMPCore.get().getConfig().getLong(path, otherwise);
+    }
+
+    /** Hours until a type self-destructs when none are given: the configured ones (72) for the timed ones, never for the rest. */
+    private static long defaultHours(Type type) {
+        return type.timed ? setting("amethyst.self-destruct-hours", 72) : 0;
+    }
+
+    /** Creates an Amethyst item with its usual self-destruct time. */
     public static ItemStack create(Type type) {
-        long hours = SMPCore.get() == null ? 72 : SMPCore.get().getConfig().getLong("amethyst.self-destruct-hours", 72);
-        return create(type, hours);
+        return create(type, null);
     }
 
-    /** Creates an Amethyst item with an explicit self-destruct duration in hours (0 = no expiration). */
-    public static ItemStack create(Type type, long selfDestructHours) {
-        long expires = (type.timed && selfDestructHours > 0)
-            ? System.currentTimeMillis() + Duration.ofHours(selfDestructHours).toMillis()
-            : 0L;
-        return buildItem(type, expires, null);
+    /** Creates an Amethyst item that self-destructs after this many hours, whatever its type (0 = never, null = as usual). */
+    public static ItemStack create(Type type, Long hours) {
+        long chosen = hours == null ? defaultHours(type) : hours;
+        // Rounded up to a minute, so that several given together still stack
+        long expires = chosen <= 0 ? 0 : (System.currentTimeMillis() / 60_000 + 1) * 60_000 + Duration.ofHours(chosen).toMillis();
+        ItemStack stack = buildItem(type, expires, null);
+        if (type == Type.GIFT_BOX && hours != null) {
+            stack.editMeta(meta -> meta.getPersistentDataContainer().set(HOURS_KEY, PersistentDataType.LONG, hours));
+        }
+        return stack;
     }
 
-    /** Display-only preview for the Amethyst Crate choice menu (shows "3d 0m 0s" without ticking). */
-    public static ItemStack preview(Type type) {
-        long hours = SMPCore.get() == null ? 72 : SMPCore.get().getConfig().getLong("amethyst.self-destruct-hours", 72);
-        String previewTimer = (type.timed && hours > 0) ? formatTimer(Duration.ofHours(hours).toMillis()) : null;
-        return buildItem(type, 0L, previewTimer);
+    /** What a gift box's contents are created with: the hours it was given with, or null for each item's usual ones. */
+    public static Long contentHours(ItemStack giftBox) {
+        return giftBox.getItemMeta().getPersistentDataContainer().get(HOURS_KEY, PersistentDataType.LONG);
+    }
+
+    /** Display-only, for crate menus: the timer shows the whole time ("3d 0h 0m") and doesn't tick. Hours as in create. */
+    public static ItemStack preview(Type type, Long hours) {
+        long chosen = hours == null ? defaultHours(type) : hours;
+        return buildItem(type, 0L, chosen > 0 ? formatTimer(Duration.ofHours(chosen).toMillis()) : null);
     }
 
     private static ItemStack buildItem(Type type, long expires, String staticTimerLabel) {
-        ItemStack stack = new ItemStack(type.material);
+        ItemStack stack = new ItemStack(type.material());
         stack.editMeta(meta -> {
-            meta.customName(Text.of(Text.smallCaps(type.label), COLOR));
+            meta.customName(name(type));
             meta.getPersistentDataContainer().set(TYPE_KEY, PersistentDataType.STRING, type.id);
             if (expires > 0) meta.getPersistentDataContainer().set(EXPIRES_KEY, PersistentDataType.LONG, expires);
             if (type.bucket()) meta.getPersistentDataContainer().set(USES_KEY, PersistentDataType.INTEGER, BUCKET_USES);
@@ -117,6 +163,10 @@ public final class AmethystItems {
             meta.lore(buildLore(type, expires, staticTimerLabel, System.currentTimeMillis(), type.bucket() ? BUCKET_USES : 0));
         });
         return stack;
+    }
+
+    private static Component name(Type type) {
+        return Text.of(Text.smallCaps(type.label()), color());
     }
 
     private static void applyEnchantsAndStyle(Type type, ItemMeta meta) {
@@ -147,7 +197,7 @@ public final class AmethystItems {
             }
             case SHARD_BOOSTER -> {
                 if (meta instanceof PotionMeta pm) {
-                    pm.setColor(BUKKIT_COLOR);
+                    pm.setColor(dust());
                     pm.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
                 }
             }
@@ -163,9 +213,9 @@ public final class AmethystItems {
 
     private static List<Component> buildLore(Type type, long expires, String staticTimerLabel, long now, int uses) {
         List<Component> lore = new ArrayList<>();
-        for (String line : type.description) {
+        for (String line : type.description()) {
             if (line.isEmpty()) lore.add(Component.empty());
-            else if (line.startsWith("●")) lore.add(Text.of(line, COLOR));
+            else if (line.startsWith("●")) lore.add(Text.of(line, color()));
             else lore.add(Text.of(line, Text.GRAY));
         }
         String timer = staticTimerLabel != null ? staticTimerLabel : (expires > 0 ? formatTimer(Math.max(0, expires - now)) : null);
@@ -176,7 +226,7 @@ public final class AmethystItems {
         }
         if (type.bucket()) {
             if (!lore.isEmpty()) lore.add(Component.empty());
-            lore.add(Text.of("Uses: ", Text.GRAY, usesLabel(uses), COLOR));
+            lore.add(Text.of("Uses: ", Text.GRAY, usesLabel(uses), color()));
         }
         return lore;
     }
@@ -202,14 +252,33 @@ public final class AmethystItems {
         return exp > 0 && now >= exp;
     }
 
-    /** Updates the visible Self Destruct countdown lore on a timed Amethyst item. */
-    public static boolean refreshLore(ItemStack stack, long now) {
-        Optional<Type> type = typeOf(stack);
-        if (type.isEmpty()) return false;
-        long exp = expiresAt(stack);
-        if (exp <= 0) return false;
-        stack.editMeta(meta -> meta.lore(buildLore(type.get(), exp, null, now, 0)));
+    /**
+     * Brings an Amethyst item up to date: its countdown, and its name, lore and color if the server
+     * calls them something else now. Returns whether anything changed. Other items stay as they are.
+     */
+    public static boolean refresh(ItemStack stack, long now) {
+        Type type = typeOf(stack).orElse(null);
+        if (type == null) return false;
+        ItemMeta meta = stack.getItemMeta();
+        List<Component> lore = buildLore(type, expiresAt(stack), null, now, usesLeft(stack));
+        // A name typed on an anvil has no color of its own; leave that one alone
+        boolean rename = meta.customName() != null && meta.customName().color() != null && !meta.customName().equals(name(type));
+        if (!rename && lore.equals(meta.hasLore() ? meta.lore() : List.of())) return false;
+        if (rename) {
+            meta.customName(name(type));
+            if (meta instanceof PotionMeta potion) potion.setColor(dust());
+        }
+        meta.lore(lore);
+        stack.setItemMeta(meta);
         return true;
+    }
+
+    /** Moves an item's self-destruct time later, for one that waited somewhere before the player got it. */
+    public static void postpone(ItemStack stack, long millis) {
+        long expires = expiresAt(stack);
+        if (expires <= 0 || millis < 60_000) return;
+        stack.editMeta(meta -> meta.getPersistentDataContainer().set(EXPIRES_KEY, PersistentDataType.LONG, expires + millis / 60_000 * 60_000));
+        refresh(stack, System.currentTimeMillis());
     }
 
     /** Uses left on an Amethyst Bucket, or 0 if the stack isn't one. */
@@ -231,7 +300,7 @@ public final class AmethystItems {
         next.setAmount(1);
         next.editMeta(meta -> {
             meta.getPersistentDataContainer().set(USES_KEY, PersistentDataType.INTEGER, left);
-            meta.lore(buildLore(type, 0L, null, 0L, left));
+            meta.lore(buildLore(type, expiresAt(bucket), null, System.currentTimeMillis(), left));
         });
         return next;
     }
@@ -263,7 +332,7 @@ public final class AmethystItems {
         return rolled;
     }
 
-    /** Darker purple amethyst dust burst + configured amethyst sound. */
+    /** A burst of dust in the Amethyst color, and the configured sound. */
     public static void playEffects(Location at, int intensity) {
         World world = at.getWorld();
         if (world == null) return;
@@ -290,20 +359,20 @@ public final class AmethystItems {
         world.playSound(at, sound, 0.75f, pitch);
     }
 
-    /** Darker purple amethyst dust burst without sound. */
+    /** A burst of dust in the Amethyst color, without sound. */
     public static void spawnBurst(Location at, int intensity) {
         World world = at.getWorld();
         if (world == null) return;
         double x = at.getX(), y = at.getY(), z = at.getZ();
         world.spawnParticle(Particle.DUST, x, y, z, Math.max(6, intensity), 0.4, 0.4, 0.4, 0.0,
-            new Particle.DustOptions(BUKKIT_COLOR, 1.0f));
+            new Particle.DustOptions(dust(), 1.0f));
     }
 
-    /** Darker purple amethyst dust puff on an individual broken block (no extra sound, no pink X particles). */
+    /** A puff of dust in the Amethyst color on one broken block (no extra sound, no pink X particles). */
     public static void spawnSparkle(Location at) {
         World world = at.getWorld();
         if (world == null) return;
         world.spawnParticle(Particle.DUST, at.getX(), at.getY(), at.getZ(), 5, 0.4, 0.4, 0.4, 0.0,
-            new Particle.DustOptions(BUKKIT_COLOR, 1.0f));
+            new Particle.DustOptions(dust(), 1.0f));
     }
 }

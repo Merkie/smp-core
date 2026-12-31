@@ -35,7 +35,7 @@ public final class PlayerCards {
             .append(Sidebar.line("🗡", Sidebar.KILLS, "Kills", Money.number(stats.kills()))).append(newline)
             .append(Sidebar.line("⌚", Sidebar.PLAYTIME, "Playtime", Text.duration(Duration.ofSeconds(stats.playtime())))).append(newline)
             .append(Sidebar.line("☠", Sidebar.DEATHS, "Deaths", Money.number(stats.deaths()))).append(newline)
-            .append(Sidebar.line("★", Sidebar.SHARDS, "Shards", Money.number(SMPCore.get().shards().balance(player.getUniqueId())))).append(newline)
+            .append(Sidebar.shards(SMPCore.get().shards().balance(player.getUniqueId()))).append(newline)
             .append(rule).append(newline)
             .append(Component.text(Text.smallCaps("Click to teleport"), Text.GRAY)));
     }

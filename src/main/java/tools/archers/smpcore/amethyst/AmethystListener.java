@@ -31,10 +31,12 @@ import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockDispenseEvent;
 import org.bukkit.event.inventory.FurnaceBurnEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
@@ -44,8 +46,10 @@ import org.bukkit.inventory.meta.BlockStateMeta;
 import org.bukkit.util.RayTraceResult;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.menu.Menu;
 import tools.archers.smpcore.sell.SellService;
 
 /**
@@ -109,7 +113,7 @@ public final class AmethystListener implements Listener {
     public void onConsume(PlayerItemConsumeEvent event) {
         if (AmethystItems.typeOf(event.getItem()).orElse(null) != AmethystItems.Type.SHARD_BOOSTER) return;
         event.setCancelled(true);
-        activateBooster(event.getPlayer(), event.getItem(), event.getHand());
+        if (!checkExpired(event.getPlayer(), event.getItem(), event.getHand())) activateBooster(event.getPlayer(), event.getItem(), event.getHand());
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
@@ -259,7 +263,7 @@ public final class AmethystListener implements Listener {
         return true;
     }
 
-    // --- Tree Chopper: breaks entire connected tree (logs + non-persistent leaves of this tree) with amethyst particles + chime
+    // --- Tree Chopper: breaks entire connected tree (logs + non-persistent leaves of this tree) with particles + chime
 
     private void handleTreeChopper(Player player, ItemStack tool, Block origin) {
         if (!Tag.LOGS.isTagged(origin.getType())) return;
@@ -322,7 +326,7 @@ public final class AmethystListener implements Listener {
             breaking.remove(player.getUniqueId());
         }
 
-        // Emit purple poof particles across the outer shell of the whole tree
+        // Emit poof particles across the outer shell of the whole tree
         List<Block> shell = new ArrayList<>();
         for (Block b : allBroken) {
             boolean outer = false;
@@ -412,20 +416,21 @@ public final class AmethystListener implements Listener {
         SMPCore.get().shardBoosters().activate(player.getUniqueId(), Duration.ofHours(hours).toMillis());
         AmethystItems.playEffects(player.getLocation().add(0, 1.0, 0), 22);
         Duration left = SMPCore.get().shardBoosters().remaining(player.getUniqueId());
-        player.sendMessage(Text.of("Activated ", Text.GRAY, mult + "x Shard Production", AmethystItems.COLOR,
+        player.sendMessage(Text.of("Activated ", Text.GRAY, mult + "x " + Names.get().shard() + " Production", AmethystItems.color(),
             " (" + Text.countdown(left) + " remaining).", Text.GRAY));
     }
 
     private void unwrapGiftBox(Player player, ItemStack item, EquipmentSlot hand) {
+        Long hours = AmethystItems.contentHours(item);
         consumeOne(player, item, hand);
         List<AmethystItems.Type> prizes = AmethystItems.rollGiftBox(ThreadLocalRandom.current());
         List<String> names = new ArrayList<>();
         for (AmethystItems.Type prize : prizes) {
-            Items.give(player, AmethystItems.create(prize));
-            names.add(prize.label);
+            Items.give(player, AmethystItems.create(prize, hours));
+            names.add(prize.label());
         }
         AmethystItems.playEffects(player.getLocation().add(0, 1.1, 0), 28);
-        player.sendMessage(Text.of("Unwrapped ", Text.GRAY, String.join(", ", names), AmethystItems.COLOR, "!", Text.GRAY));
+        player.sendMessage(Text.of("Unwrapped ", Text.GRAY, String.join(", ", names), AmethystItems.color(), "!", Text.GRAY));
     }
 
     private static void consumeOne(Player player, ItemStack item, EquipmentSlot hand) {
@@ -442,33 +447,52 @@ public final class AmethystListener implements Listener {
     private boolean checkExpired(Player player, ItemStack item, EquipmentSlot hand) {
         long now = System.currentTimeMillis();
         if (!AmethystItems.isExpired(item, now)) return false;
-        String name = AmethystItems.typeOf(item).map(t -> t.label).orElse("Amethyst Item");
+        String name = AmethystItems.typeOf(item).orElseThrow().label();
         if (hand == EquipmentSlot.OFF_HAND) player.getInventory().setItemInOffHand(null);
         else player.getInventory().setItemInMainHand(null);
         notifyDestruct(player, name);
         return true;
     }
 
-    /** Periodic task (every 30s): updates Self Destruct timers and removes expired items. */
+    /** Periodic task (every 30s), and after a change of names: updates timers and names, and removes expired items. */
     public void tickTimers() {
+        Bukkit.getOnlinePlayers().forEach(this::update);
+    }
+
+    private void update(Player player) {
         long now = System.currentTimeMillis();
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            PlayerInventory inv = player.getInventory();
-            for (int i = 0; i < inv.getSize(); i++) {
-                ItemStack stack = inv.getItem(i);
-                if (stack == null || !AmethystItems.isAmethyst(stack)) continue;
-                if (AmethystItems.isExpired(stack, now)) {
-                    String name = AmethystItems.typeOf(stack).map(t -> t.label).orElse("Amethyst Item");
-                    inv.setItem(i, null);
-                    notifyDestruct(player, name);
-                } else {
-                    AmethystItems.refreshLore(stack, now);
-                }
+        PlayerInventory inv = player.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            ItemStack stack = inv.getItem(i);
+            Optional<AmethystItems.Type> type = AmethystItems.typeOf(stack);
+            if (type.isEmpty()) continue;
+            if (AmethystItems.isExpired(stack, now)) {
+                inv.setItem(i, null);
+                notifyDestruct(player, type.get().label());
+            } else if (AmethystItems.refresh(stack, now)) {
+                inv.setItem(i, stack);
             }
         }
     }
 
-    /** Periodic task (every 10 ticks): subtle purple fairy trail for players gliding with an Amethyst Elytra. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        update(event.getPlayer());
+    }
+
+    /** Items kept in chests since before a change of names, or with an old countdown. */
+    @EventHandler(ignoreCancelled = true)
+    public void onOpen(InventoryOpenEvent event) {
+        Inventory opened = event.getInventory();
+        if (opened.getHolder(false) instanceof Menu) return;
+        long now = System.currentTimeMillis();
+        for (int i = 0; i < opened.getSize(); i++) {
+            ItemStack stack = opened.getItem(i);
+            if (AmethystItems.refresh(stack, now)) opened.setItem(i, stack);
+        }
+    }
+
+    /** Periodic task (every 10 ticks): subtle fairy trail for players gliding with an Amethyst Elytra. */
     public void tickElytraTrails() {
         long now = System.currentTimeMillis();
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -477,7 +501,7 @@ public final class AmethystListener implements Listener {
             if (AmethystItems.typeOf(chest).orElse(null) != AmethystItems.Type.ELYTRA) continue;
             if (AmethystItems.isExpired(chest, now)) {
                 player.getInventory().setChestplate(null);
-                notifyDestruct(player, AmethystItems.Type.ELYTRA.label);
+                notifyDestruct(player, AmethystItems.Type.ELYTRA.label());
                 continue;
             }
             AmethystItems.spawnSparkle(player.getLocation().add(0, 0.4, 0));
@@ -486,6 +510,6 @@ public final class AmethystListener implements Listener {
 
     private static void notifyDestruct(Player player, String name) {
         player.playSound(player.getLocation(), Sound.BLOCK_AMETHYST_CLUSTER_BREAK, 1.0f, 0.8f);
-        player.sendMessage(Text.of("Your ", Text.GRAY, name, AmethystItems.COLOR, " self-destructed.", Text.OFF));
+        player.sendMessage(Text.of("Your ", Text.GRAY, name, AmethystItems.color(), " self-destructed.", Text.OFF));
     }
 }

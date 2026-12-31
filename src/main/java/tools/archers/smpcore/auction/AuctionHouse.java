@@ -14,6 +14,7 @@ import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.amethyst.AmethystItems;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.settings.Setting;
@@ -29,7 +30,9 @@ public final class AuctionHouse {
         }
 
         public ItemStack item() {
-            return item.clone();
+            ItemStack copy = item.clone();
+            AmethystItems.refresh(copy, System.currentTimeMillis());
+            return copy;
         }
     }
 

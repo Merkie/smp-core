@@ -10,6 +10,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Brand;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Icon;
@@ -86,7 +87,7 @@ public final class SetupMenu extends AdminMenu {
             e -> askNumber(player, "Seconds", "rtp.cooldown-seconds"));
 
         boolean sidebar = config.getBoolean("sidebar.enabled");
-        button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, shards, kills, deaths", "and playtime on the right"), e -> {
+        button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, " + Names.get().lower() + ", kills, deaths", "and playtime on the right"), e -> {
             config.set("sidebar.enabled", !sidebar);
             save(player);
         });
@@ -129,11 +130,11 @@ public final class SetupMenu extends AdminMenu {
             save(player);
         });
         AfkArea afk = plugin.afk();
-        Icon afkIcon = Icon.of(Material.AMETHYST_BLOCK).name("AFK Area");
+        Icon afkIcon = Icon.of(Names.get().afkIcon()).name("AFK Area");
         afkIcon.lore(afk.spot().map(spot -> Text.of("Currently: ", Text.WHITE).append(AfkArea.describe(spot))).orElse(current("Not set")));
         long perMinute = config.getLong("afk.shards-per-minute");
         afkIcon.lore(Text.of("Players within " + config.getInt("afk.radius") + " blocks earn", Text.GRAY),
-            Text.of(perMinute + (perMinute == 1 ? " shard" : " shards") + " a minute (/afk)", Text.GRAY), Component.empty());
+            Text.of(Names.get().amount(perMinute) + " a minute (/afk)", Text.GRAY), Component.empty());
         afkIcon.lore("Click to set it where you stand", "Right-click to remove it");
         button(25, afkIcon.build(), e -> {
             afk.set(e.isRightClick() ? null : player.getLocation());
@@ -146,7 +147,7 @@ public final class SetupMenu extends AdminMenu {
         button(32, Icon.of(Material.CHEST).name("Manage Market").lore("Close listings and orders safely").build(), e -> new MarketAdminMenu(player, false, 0).open(player));
         button(33, Icon.of(Material.SPAWNER).name("Spawner Controls").lore("Inspect the spawner you are looking at").build(), e -> new SpawnerAdminMenu(player).open(player));
         button(31, Icon.of(Material.ANVIL).name("Reload")
-            .lore(Text.of("Re-reads config.yml, prices.yml", Text.GRAY), Text.of("and shop.yml", Text.GRAY), Component.empty())
+            .lore(Text.of("Re-reads config.yml, prices.yml,", Text.GRAY), Text.of("crates.yml, shop.yml and spawners.yml", Text.GRAY), Component.empty())
             .lore("Click to reload").build(), e -> {
             plugin.reload();
             player.sendMessage(Text.of("SMPCore reloaded: " + plugin.catalog().entries().size() + " prices.", Text.MONEY));

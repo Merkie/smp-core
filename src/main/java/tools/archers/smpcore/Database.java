@@ -55,7 +55,7 @@ public final class Database implements AutoCloseable {
         "CREATE TABLE IF NOT EXISTS teams (id INTEGER PRIMARY KEY, name TEXT NOT NULL UNIQUE COLLATE NOCASE, owner TEXT NOT NULL, created INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS team_members (uuid TEXT PRIMARY KEY, team INTEGER NOT NULL REFERENCES teams (id) ON DELETE CASCADE, joined INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS team_homes (team INTEGER PRIMARY KEY REFERENCES teams (id) ON DELETE CASCADE, world TEXT NOT NULL, x REAL NOT NULL, y REAL NOT NULL, z REAL NOT NULL, yaw REAL NOT NULL, pitch REAL NOT NULL)",
-        "CREATE TABLE IF NOT EXISTS plus (uuid TEXT PRIMARY KEY, granted INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS plus (uuid TEXT PRIMARY KEY, granted INTEGER NOT NULL, expires INTEGER NOT NULL DEFAULT 0)", // 0 is never
         "CREATE TABLE IF NOT EXISTS shards (uuid TEXT PRIMARY KEY, amount INTEGER NOT NULL)",
         """
         CREATE TABLE IF NOT EXISTS homes (
@@ -71,6 +71,9 @@ public final class Database implements AutoCloseable {
         "CREATE TABLE IF NOT EXISTS shard_boosters (uuid TEXT PRIMARY KEY, expires INTEGER NOT NULL)",
         "CREATE TABLE IF NOT EXISTS crate_keys (uuid TEXT NOT NULL, crate TEXT NOT NULL, amount INTEGER NOT NULL, PRIMARY KEY (uuid, crate))",
         "CREATE TABLE IF NOT EXISTS crate_blocks (world TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, crate TEXT NOT NULL, PRIMARY KEY (world, x, y, z))",
+        // Rewards of opened crates, until the player has them
+        "CREATE TABLE IF NOT EXISTS crate_rewards (id INTEGER PRIMARY KEY, uuid TEXT NOT NULL, crate TEXT NOT NULL, label TEXT NOT NULL, items BLOB NOT NULL, money INTEGER NOT NULL, shards INTEGER NOT NULL, experience INTEGER NOT NULL, created INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS crate_rewards_owner ON crate_rewards (uuid)",
     };
 
     private final Connection connection;
@@ -87,13 +90,15 @@ public final class Database implements AutoCloseable {
     }
 
     private static void migrate(Statement statement) throws SQLException {
-        boolean hasRate = false;
-        try (ResultSet cols = statement.executeQuery("PRAGMA table_info(spawners)")) {
-            while (cols.next()) {
-                if ("rate".equalsIgnoreCase(cols.getString("name"))) { hasRate = true; break; }
-            }
+        addColumn(statement, "spawners", "rate", "REAL NOT NULL DEFAULT 1.0");
+        addColumn(statement, "plus", "expires", "INTEGER NOT NULL DEFAULT 0");
+    }
+
+    private static void addColumn(Statement statement, String table, String column, String type) throws SQLException {
+        try (ResultSet columns = statement.executeQuery("PRAGMA table_info(" + table + ")")) {
+            while (columns.next()) if (column.equalsIgnoreCase(columns.getString("name"))) return;
         }
-        if (!hasRate) statement.execute("ALTER TABLE spawners ADD COLUMN rate REAL NOT NULL DEFAULT 1.0");
+        statement.execute("ALTER TABLE " + table + " ADD COLUMN " + column + " " + type);
     }
 
     @FunctionalInterface

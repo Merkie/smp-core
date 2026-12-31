@@ -31,11 +31,13 @@ public final class SettingsMenu extends Menu {
             .lore(Text.of("Currently: ", Text.WHITE).append(Component.text(on ? "ON" : "OFF", on ? Text.ON : Text.OFF).decorate(TextDecoration.BOLD)));
         for (String line : setting.description) icon.lore(Text.of(line, Text.GRAY));
         if (!settings.available(setting)) {
-            icon = Icon.of(setting.icon).name(setting.label).lore(Text.of("Unavailable", Text.GRAY));
-            set(slot, icon.build());
+            set(slot, Icon.of(setting.icon).name(setting.label).lore(Text.of("Unavailable", Text.GRAY)).build());
             return;
         }
-        if (setting.plusOnly) icon.lore(Component.empty(), SMPCore.get().brand().plusOnly());
+        if (setting.plusOnly) {
+            icon.lore(Component.empty(), SMPCore.get().brand().plusOnly());
+            SMPCore.get().plus().left(player).ifPresent(left -> icon.lore(Text.of("Yours ends in ", Text.GRAY, Text.duration(left), Text.WHITE)));
+        }
         button(slot, icon.build(), event -> {
             if (setting == Setting.TEAM_CHAT && SMPCore.get().teams().teamOf(player.getUniqueId()) == null) {
                 player.sendMessage(Text.error("Join a team first."));

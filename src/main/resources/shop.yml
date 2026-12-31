@@ -1,7 +1,8 @@
 # /shop, as on BagelSMP (2026-10-12). Each category is a button on the main menu (slot 0-26).
 # Items: price is for one item (cents allowed: 0.5). amount is where the buy screen starts.
 # slot is where the item shows in its category (0-44; default 9, 10, 11... in order). name and color
-# (hex) change how it's shown. A category with currency: shards is paid in shards from /afk.
+# (hex) change how it's shown. A category with currency: shards is paid in shards from /afk; without a
+# name, title, icon and color it takes those in config.yml. key: common sells a crate's key.
 # Spawners take a mob (spawner: pig) or the block they make (spawner: oak_log). Run /smp reload after editing.
 categories:
   end:
@@ -61,18 +62,14 @@ categories:
       - {item: golden_carrot, price: 100}
       - {item: golden_apple, price: 250}
   shards:
-    name: Shard Shop
-    title: Shards
-    icon: amethyst_shard
-    color: "#A303F9"
     slot: 15
     currency: shards
     items:
-      # Crate keys stored as player key balances (matching BagelSMP's Shard Shop).
-      - {slot: 2, item: tripwire_hook, name: Common Key, color: "#3CA720", price: 300, commands: ["smp keys give {player} common {amount}"]}
-      - {slot: 3, item: tripwire_hook, name: Prime Key, color: "#2386D3", price: 2250, commands: ["smp keys give {player} prime {amount}"]}
-      - {slot: 4, item: tripwire_hook, name: Gold Key, color: "#E3B900", price: 1750, commands: ["smp keys give {player} gold {amount}"]}
-      - {slot: 5, item: tripwire_hook, name: Amethyst Key, color: "#6E3AAD", price: 6000, commands: ["smp keys give {player} amethyst {amount}"]}
+      # Named and colored like their crates. One for a crate that crates.yml doesn't have is left out
+      - {slot: 2, key: common, price: 300}
+      - {slot: 3, key: prime, price: 2250}
+      - {slot: 4, key: gold, price: 1750}
+      - {slot: 5, key: amethyst, price: 6000}
       - {spawner: pig, price: 750, color: "#FFDD00"}
       - {spawner: cow, price: 1050, color: "#C8A165"}
       - {spawner: zombie, price: 1200, color: "#4C9656"}

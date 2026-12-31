@@ -3,6 +3,7 @@ package tools.archers.smpcore.admin;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.catalog.SellCategory;
@@ -26,7 +27,7 @@ public final class PlayerAdminMenu extends AdminMenu {
                 if (admin.hasPermission("smpcore.admin")) plugin.getCommand("eco").execute(admin, "eco", new String[] {"set", target.name(), typed});
                 new PlayerAdminMenu(admin, target).open(admin);
             }, () -> new PlayerAdminMenu(admin, target).open(admin)));
-        button(11, Icon.of(Material.AMETHYST_SHARD).name("Shards").lore(String.valueOf(plugin.shards().balance(target.uuid()))).lore("Click to set shards").build(), e ->
+        button(11, Icon.of(Names.get().shardIcon()).name(Names.get().shards()).lore(String.valueOf(plugin.shards().balance(target.uuid()))).lore("Click to set " + Names.get().lower()).build(), e ->
             plugin.prompt().ask(admin, "Amount", typed -> {
                 run(admin, "shards", "set", target.name(), typed);
                 new PlayerAdminMenu(admin, target).open(admin);

@@ -21,7 +21,10 @@ class ConfigOptionsTest {
     @Test
     void rejectsValuesThatBreakEconomyTimersOrMenuLayouts() {
         assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("auction.tax-percent").orElseThrow().parse("101"));
-        assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("homes.limit").orElseThrow().parse("6"));
+        assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("homes.limit").orElseThrow().parse("9"));
+        assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("names.shard-color").orElseThrow().parse("8FD8FF"));
+        assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("names.shards").orElseThrow().parse(""));
+        assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("names.shard-icon").orElseThrow().parse("star"));
         assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("teleport-delay-seconds").orElseThrow().parse("2147483647"));
         assertThrows(IllegalArgumentException.class, () -> ConfigOptions.find("sell-multiplier.thresholds").orElseThrow().parse("25k,10k"));
         assertEquals(List.of(25000L,150000L), ConfigOptions.find("sell-multiplier.thresholds").orElseThrow().parse("25k,150k"));

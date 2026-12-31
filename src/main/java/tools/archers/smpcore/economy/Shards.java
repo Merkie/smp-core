@@ -38,7 +38,7 @@ public final class Shards {
         if (amount < 0) throw new IllegalArgumentException("Amount cannot be negative.");
     }
 
-    /** "★1.2K", as /shards shows it. */
+    /** "★1.2K", as /shards shows it. Its color is {@link tools.archers.smpcore.Names#shardColor}. */
     public static String format(long shards) {
         return "★" + Money.number(shards);
     }
