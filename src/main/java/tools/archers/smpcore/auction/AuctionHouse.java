@@ -2,11 +2,13 @@ package tools.archers.smpcore.auction;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -58,15 +60,23 @@ public final class AuctionHouse {
     private final Accounts accounts;
     private final Map<Long, Listing> listings = new LinkedHashMap<>();
     private long lastNpc;
+    /** Listings from before there was a limit, or from before it was lowered. */
+    private final Set<Long> tooLarge = new HashSet<>();
 
     public AuctionHouse(Database db, Accounts accounts) {
         this.db = db;
         this.accounts = accounts;
-        for (Listing listing : db.query("SELECT id, seller, seller_name, item, price, created, expires FROM listings ORDER BY id",
+        for (Listing listing : db.load("listing", "SELECT id, seller, seller_name, item, price, created, expires FROM listings ORDER BY id",
             r -> new Listing(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), ItemStack.deserializeBytes(r.getBytes(4)),
                 r.getLong(5), r.getLong(6), r.getLong(7)))) {
             listings.put(listing.id(), listing);
+            if (Items.isTooLarge(listing.item())) tooLarge.add(listing.id());
         }
+    }
+
+    /** What menus show of a listing: a plain one of its kind if the real one is too large to send. */
+    public ItemStack shown(Listing listing) {
+        return tooLarge.contains(listing.id()) ? new ItemStack(listing.item().getType(), listing.item().getAmount()) : listing.item();
     }
 
     public List<Listing> active() {

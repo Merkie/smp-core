@@ -31,18 +31,22 @@ Amounts and prices in commands and signs accept `1500`, `1.5k`, `10k`, `33m`, `1
 | `/sell` | 36-slot chest. Put items in, close it to sell. The bottom row shows your multiplier progress per category. Unsellable items come back. A shulker box's sellable contents are sold and the rest stay inside it. |
 | `/sellmulti [category]`, `/sell multi` | The nine categories. Click one for its 20-tier path: lime = done, yellow = working, white = not reached. Click its icon for the items that count. |
 | `/sellhistory`, `/sell history` | Amount, money and last sale per item. Sortable and filterable. |
+| `/sellall`, `/sellhand` | The same sale without the chest: everything in your inventory that can be sold, or the stack in your hand. Worn armor and the off hand stay. |
 | `/worth` | Every price, 45 a page. Sort: highest, lowest or name. Filter: blocks, tools, food, combat, potions, books, ingredients, utilities. |
 | `/worth <item>`, `/worth hand` | `1 Diamond is worth $120.` |
 | `/ah [search]` | Auction house. Filter, sort (recently listed, oldest, most expensive, cheapest), search, and Your Items. |
 | `/ah sell <price>` | List the held stack. Prices accept `1500`, `1.5k`, `2m`, `1b`. |
-| `/orders [search]` | Buy orders. Click one to open a delivery chest. Matching items are paid for at the order's price. Your Orders creates, collects and cancels orders. |
+| `/orders [search]` | Buy orders. Click one to open a delivery chest. Matching items are paid for at the order's price; worn ones come back. Your Orders creates, collects and cancels orders. |
 | `/settings` | Working player settings. A click flips one in place. Unavailable preferences are hidden by default. |
 | `/team`, `/team manage` | Team info and management menus. Create teams and invite players using signs; manage membership, leadership and a shared home. Rosters are paginated. |
 | `/team create\|info\|invite\|join\|leave\|kick\|transfer\|disband\|chat\|leaderboard` | Teams of up to 50 by default. `/team chat` with no message toggles team chat. Friendly-fire protection covers direct attacks and projectiles unless `friendly-fire` is on. |
 | `/team sethome\|home\|delhome` | The leader sets or deletes the shared home. Every member can teleport there. `/homes` shows it beside the personal homes. |
 | `/leaderboard [board\|teams]` (`/lb`) | Money, deaths, playtime, blocks placed or broken, mobs killed, kills, and team totals. Click a player for their stats page. |
 | `/bal [player]`, `/pay <player> <amount>`, `/baltop` | Money. `/pay` refuses amounts under `pay.minimum` and players with Payments off. |
-| `/msg`, `/r` | Private messages, shown as `YOU -> name: hi`. They honor the Private Messages setting. |
+| `/msg`, `/r` | Private messages, shown as `YOU -> name: hi`. They honor the Private Messages setting. `/minecraft:msg` does the same. |
+| `/ignore [player]`, `/unignore <player>` | Hides a player's chat and messages, and refuses their teleport and team requests. Without a name it lists who you ignore. |
+| `/bounty`, `/bounty add <player> <amount>` | The highest bounties, and putting one on a player. |
+| `/stats [player]`, `/playtime [player]`, `/ping [player]` | The stats page, the time played, and the ping, yours or a player's. |
 | `/shop [category]` | BagelSMP's shop: End, Nether, Gear, Food and the Shard Shop. Pick an amount with the red and green panes, then Confirm. |
 | `/rtp [overworld\|nether\|end]` (`/wild`) | Random teleport to safe ground, up to 10,000 blocks out by default. Without a dimension it opens BagelSMP's menu. |
 | `/shards [player]`, `/afk` | Shards, spent in the Shard Shop. `/afk` goes to the AFK area, where players earn one shard a minute (4× with an active Amethyst Shard Booster). A server that calls them Stars has `/stars` too. |
@@ -52,6 +56,7 @@ Amounts and prices in commands and signs accept `1500`, `1.5k`, `10k`, `33m`, `1
 | `/tpaccept [player]`, `/tpadeny [player]`, `/tpacancel [player]`, `/tpauto` | Answer the newest request (or that player's), cancel yours, or accept every request automatically. |
 | `/sethome [number]` | Swaps what you're holding for a Home Bed; place it to set the home there. Scrolling away cancels and gives your item back. |
 | `/home [number\|name]`, `/homes` | Your homes: click a bed to go there, or a dye for that home's settings. `/home 1` or `/home Base` goes straight there. |
+| `/delhome <number\|name>`, `/renamehome <number\|name> <new name>` | The same as Break Home and Rename in the home's menu. |
 | `/nightvision` (`/nv`) | Toggles the Night Vision setting. |
 | `/eco give\|take\|set <player> <amount>` | Admin balance changes (`smpcore.admin`). |
 | `/smp ...` | Admin tools (`smpcore.admin`); see below. |
@@ -91,6 +96,7 @@ The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Mar
 ### Permissions
 
 - `smpcore.admin` (ops by default) unlocks `/smp` and `/eco`, and skips the `/rtp` cooldown.
+- `smpcore.unignorable` (ops by default): `/ignore` doesn't work on them. Give it to staff who may mute.
 - `smpcore.plus` is BagelSMP's + rank, named after your server (Archer+). Give it with `/smp plus give` or a permissions plugin. It raises the listing and order limits from 18 to 45 and unlocks Quick Auction Buy (no purchase confirmation), Auction Quick Sell (no listing confirmation) and Display Rank (a `+` before your name in chat). Hide Name is unavailable.
 
 ## How it works
@@ -99,7 +105,9 @@ The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Mar
 
 **Auction house.** A listing holds the real item until it's bought or taken back. Listings last `auction.duration-hours`; BagelSMP's last 90 days. Expired listings leave the auction and wait in the seller's Your Items. Optional `tax-percent` is taken from the seller's share.
 
-**Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can collect items or cancel. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type.
+**Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can collect items or cancel. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type. Worn items can't be delivered.
+
+**Large items.** An item with more than `max-item-kilobytes` (32) of data, such as a shulker box full of written books, can't be listed or delivered: a menu with a few of those is more than the game can send, and everybody who opens it is disconnected. A shulker box full of enchanted gear has about 5. Listings from before that are over the limit show as a plain item of their kind.
 
 **Shop.** `shop.yml` holds BagelSMP's shop: what each category sells, the price of one item, and where the buy screen starts (End Stone starts at 16). The buy screen shows only the amount buttons that fit: none for unstackable items, and 16 instead of 64 for ender pearls. Edit the file and run `/smp reload`; its comments explain the fields. The Shard Shop sells spawners for shards (see Spawners). It also sells crate keys (`{key: common, price: 300}`). Products can run commands instead, to sell things of other plugins.
 
@@ -113,7 +121,11 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 
 **Crates.** `crates.yml` holds the crates: their names, colors and rewards. It comes with BagelSMP's four, where the player chooses one reward. A crate with `mode: random` shows what is inside (of spawners that come together, each kind once), and gives one reward by weight. A reward is an item (with a name, an amount and enchantments), an Amethyst item (with hours, after which it is gone), money, shards, experience, several shop spawners together, or an item from another plugin. The file's comments explain every field. `/smp reload` lists what is wrong with the file and then changes nothing. When the server starts with mistakes in it, the log lists them and the rest is used. A key and its reward are saved together, so a player who leaves during the opening, or a server that stops, loses nothing: the reward comes when they are back.
 
-**Crashes.** Money, listings and orders are kept at once, but the game writes players to disk only every few minutes. So SMPCore writes a player itself after a trade: at once for a crate's prize, `/ah` and collecting an order, and within about ten seconds for `/sell`, `/shop`, deliveries and spawners, one player a second at most.
+**Crashes.** Money, listings and orders are kept at once, but the game writes players to disk only every few minutes. So SMPCore writes a player itself after a trade: at once for a crate's prize, `/ah`, orders and stacking spawners, and about a second later for `/sell`, `/shop` and spawner loot, four players a second at most. Writing one takes about a millisecond. The Sell Wand empties a chest, which the game saves with its chunk, also only every few minutes: each sale is written down with the money, and if the chunk comes back from before it after a crash, what was sold is taken out again. What a player takes out of an ordinary chest and then sells isn't covered. The item that a Home Bed replaced is kept with the player. A row in `data.db` that can't be read is skipped with a line in the log, and stays there.
+
+**Combat.** Players who hurt each other, also with arrows, potions, crystals, anchors, TNT or pets, are in combat for `combat.tag-seconds` (15) after the last hit, with the seconds left above the hotbar. Until it ends nothing that teleports works, from a command or a menu: `/home`, `/tpa` and accepting one, `/rtp`, `/afk`, `/crates`, and whatever `combat.blocked-commands` names of other plugins. They can't fly either. Any hit by a player ends a teleport countdown. Leaving the server in combat kills: the items drop there and the other player gets the kill. A kick or ban by staff and a server that stops don't. Teammates who can't hurt each other aren't tagged.
+
+**Bounties.** `/bounty add` takes the money at once (at least `bounty.minimum`, $1,000), tells everybody who has Bounty Alerts on, and adds to what is there. Whoever kills that player gets all of it, also when they leave in combat. There is none for yourself or your team, and killing a teammate or somebody who plays from the same connection pays nothing; the bounty stays. The amount shows on the player's card in chat.
 
 **Names.** `names` in `config.yml` says what Amethyst items and shards are called, with their colors and the item that stands for shards. Everything players see follows: items, crates, menus, messages and the sidebar. Names of your own are written as you write them there, also inside a sentence (`Earn 1 Star per minute`, where BagelSMP has `Earn one shard per minute`). Items that players already have change when they are next seen. Ids in commands and files stay (`/smp keys give Steve amethyst 1`).
 
@@ -121,7 +133,7 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 
 **Random teleport.** `/rtp` picks a random spot within `rtp.radius` blocks of the center, loads that chunk without freezing the server, and checks it. It moves the player only to solid, dry ground with room to stand, and never to an ocean, lava, fire, magma, cactus or powder snow. The spot isn't at the bottom of a ravine or hole, and there is room to walk around it. Otherwise it tries another spot, up to 100 times. Nether trips land under the roof and above the lava sea, with at least 6 blocks of air overhead, and End trips land on an island. The search starts after the teleport countdown and usually takes under a second. Players wait `rtp.cooldown-seconds` between trips.
 
-**Teleport requests.** `/tpa` and `/tpahere` open BagelSMP's Confirm Request menu (the other player's location, head, and your region and ping), then send the request with a `[CLICK]` link. Accepting opens the same menu. A request lasts 60 seconds; the sender is told when it expires. Once accepted, the player who moves gets BagelSMP's countdown above the hotbar (`Teleporting in 5s`, then 4s...), which moving cancels. `/home`, `/rtp` and `/afk` use the same countdown, `teleport-delay-seconds` long. Each player can turn off TPA Requests or TPA Here Requests, skip the menus (TPA Confirm Menus), or accept everything (TP Auto, `/tpauto`). Chat messages are clickable to `/tpa` their writer; hovering shows the writer's money, kills, playtime, deaths and shards.
+**Teleport requests.** `/tpa` and `/tpahere` open BagelSMP's Confirm Request menu (the other player's location, head, and your region and ping), then send the request with a `[CLICK]` link. Accepting opens the same menu. A request lasts 60 seconds; the sender is told when it expires. Once accepted, the player who moves gets BagelSMP's countdown above the hotbar (`Teleporting in 5s`, then 4s...), which moving cancels. `/home`, `/rtp` and `/afk` use the same countdown, `teleport-delay-seconds` long. Each player can turn off TPA Requests or TPA Here Requests, skip the menus (TPA Confirm Menus), or accept everything (TP Auto, `/tpauto`). Chat messages are clickable to `/tpa` their writer; hovering shows the writer's money, kills, playtime, deaths and shards, and the bounty on them.
 
 **Homes.** `/sethome` gives you a Home Bed in place of the item you're holding. Place it and that bed is your home; scroll away, drop it or move it and you get your item back. A home bed can't be slept in. Right-clicking it opens its settings for the owner: Rename (on a sign), Bed Color (cycles the bed through the 16 colors) and Set Respawn Point. Anyone else sees the owner's head. Anyone can break a home bed after a confirmation: it deletes the home and drops nothing, and the owner is told who did it. Explosions and pistons can't break one. `/sethome` on a used number moves that home and removes its old bed. Players get `homes.limit` (2) homes; + players get `homes.plus-limit` (5). In the worlds listed in `homes.blocked-worlds`, such as a spawn or an arena, `/sethome` and `/team sethome` answer "You can't set a home here." Homes that are already there stay.
 
@@ -138,6 +150,7 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 | Private Messages | Off blocks `/msg` to and from you. |
 | Hotbar Server Messages | Sale and delivery summaries, and BagelSMP's home and teleport messages, above the hotbar too. |
 | Pay Alerts | Messages when someone pays you. |
+| Bounty Alerts | Messages when a bounty is set or paid. |
 | Payments | Off refuses `/pay` to you. |
 | Auction Alerts | Messages when your listing sells. |
 | Order Alerts | Messages when someone delivers to your order. |
@@ -157,9 +170,9 @@ Sell All follows `prices.yml`. Unpriced drops remain stored. The captured Bagel 
 | TPA Confirm Menus | Off sends and accepts requests without the confirmation menu. |
 | TP Auto | Accepts teleport requests as they arrive (`/tpauto` toggles it). |
 
-Bounty Alerts, Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, Voice Chat, Hide Name, Random Coords, After Duel Songs and Quiet Spawn are unavailable. They are hidden by default. `settings.show-preference-only: true` displays them as “Unavailable”, without an ON/OFF control. Stored preferences remain readable by other plugins, but SMPCore does not claim to implement those features. Worth Display is also hidden or unavailable without PacketEvents.
+Duel Alerts, Fast Crystals, Totem Particles, Explosion Particles, Voice Chat, Hide Name, Random Coords, After Duel Songs and Quiet Spawn are unavailable. They are hidden by default. `settings.show-preference-only: true` displays them as “Unavailable”, without an ON/OFF control. Stored preferences remain readable by other plugins, but SMPCore does not claim to implement those features. Worth Display is also hidden or unavailable without PacketEvents.
 
-**Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join, leave or die, when they kill a player, and before a leaderboard opens. Team totals are the sums of their members' totals.
+**Leaderboards.** Kills, deaths, mobs killed, blocks placed and broken, and playtime come from vanilla statistics, so play from before SMPCore was installed counts. They're copied to the database every 5 minutes, when players join, leave or die, when they kill a player, and before a leaderboard opens, but not while they are vanished. Team totals are the sums of their members' totals.
 
 ## Prices
 
@@ -193,6 +206,9 @@ auction: { duration-hours: 2160, tax-percent: 0, min-price: 1, listing-limit: 18
 orders: { duration-hours: 168, order-limit: 18, plus-order-limit: 45 }
 teams: { max-members: 50, friendly-fire: false }
 pay: { minimum: 1 }
+combat: { tag-seconds: 15, kill-on-quit: true, blocked-commands: [spawn, warp, back, fly, ...] }   # 0 seconds turns it off; commands of other plugins
+bounty: { minimum: 1000 }
+max-item-kilobytes: 32   # the largest item for /ah and orders
 settings: { show-preference-only: false }
 sidebar: { enabled: true, title: "", footer: play.example.net }   # title: MiniMessage text, blank for the server's name; footer: any text (& color codes work), shown with the player's ping
 rtp: { world: "", radius: 10000, center-x: 0, center-z: 0, cooldown-seconds: 10, nether: true, end: true }
@@ -208,7 +224,7 @@ crates: { keyall-interval-minutes: 60, keyall-crate: common, keyall-amount: 1 } 
 
 ## Data
 
-Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, personal and shared team homes, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, teams, crate keys, and rewards that wait for their player. Money is stored in cents. Back up this file with the world. Balances reject overflow instead of becoming floating-point values; cumulative stats saturate at the integer limit.
+Everything is stored in `plugins/SMPCore/data.db` (SQLite): balances, shards, personal and shared team homes, the + ranks given with `/smp plus`, stats, settings, sell progress and history, listings with their items, orders with delivered items, teams, crate keys, bounties, ignore lists, and rewards that wait for their player. Money is stored in cents. Back up this file with the world. Balances reject overflow instead of becoming floating-point values; cumulative stats saturate at the integer limit.
 
 When the server stops, open `/sell` and delivery chests are processed, and items waiting in a menu or a price prompt go back to their owner.
 
@@ -219,7 +235,7 @@ When the server stops, open `/sell` and delivery chests are processed, and items
 - **Treats.** BagelSMP's Halloween currency (and its sidebar line) isn't included.
 - **Staff `/tphere`.** Use Paper's `/tp <player> <admin>`; SMPCore does not add a separate alias.
 - **Respawning.** BagelSMP sends players to a random spot when they die without a respawn bed. SMPCore leaves respawning to the server unless a home is set as the respawn point.
-- **Other systems.** Duels and bounties aren't included, along with their leaderboards and stats.
+- **Duels.** They aren't included, along with their leaderboards and stats.
 
 [The dated feature audit](docs/audit-2026-10-12.md) separates classic features, current DonutSMP changes, known omissions and research uncertainty.
 
@@ -258,6 +274,17 @@ SMPCore.get().orders().deliverAs("SneakyFox", playersOrder, 64);             // 
 NPCs' rows in `players` have `npc = 1`, and their listings and orders have ids below 0 and are only in memory: show them again after a restart. Their money is yours to keep: when a player buys from an NPC or delivers to one, `ListingSoldEvent` and `OrderDeliveredEvent` say so. `npcs().clear()` removes them all. Anything that is for real people, such as a prize, has to ask for `npc = 0`.
 
 `opening.finish()` hands over the reward. SMPCore calls it after 30 seconds if you don't. If the player leaves first, `opening.over()` is true and they get the reward when they are back. Register items and the opener in `onEnable`. A custom item that no plugin provides is left out of the crate, with a line in the log.
+
+```java
+// Who is hidden from ordinary players. /msg, /tpa, /team invite and the rest then answer as if they were offline.
+Online.vanished(player -> myVanish.has(player));
+Online.find(viewer, "Steve");                                   // null if they are offline or hidden from viewer
+
+// Fights that are yours, such as duels: nobody is tagged and no bounty is paid.
+SMPCore.get().combat().except((a, b) -> duels.isIn(a) || duels.isIn(b));
+if (SMPCore.get().combat().stops(player)) return;                // in combat; it has told them to wait
+if (SMPCore.get().ignores().refuses(target, player)) return;     // target ignores player; it has told them
+```
 
 ## Development
 

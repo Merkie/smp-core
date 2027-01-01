@@ -56,9 +56,14 @@ public final class ConfigOptions {
         count("orders.plus-order-limit", "Plus Order Limit", "Orders", 1, Integer.MAX_VALUE),
         count("teams.max-members", "Team Member Limit", "Teams", 1, Integer.MAX_VALUE),
         bool("teams.friendly-fire", "Friendly Fire", "Teams"),
+        count("combat.tag-seconds", "Combat Tag (seconds)", "Players", 0, 3600),
+        bool("combat.kill-on-quit", "Leaving Combat Kills", "Players"),
+        text("combat.blocked-commands", "Commands Blocked In Combat", "Players", ConfigOptions::words),
+        money("bounty.minimum", "Minimum Bounty", "Economy", 1),
+        count("max-item-kilobytes", "Largest Item To Sell (KB)", "Auctions", 1, 1024),
         count("homes.limit", "Home Slots", "Players", 1, Homes.MAX_SLOTS),
         count("homes.plus-limit", "Plus Home Slots", "Players", 1, Homes.MAX_SLOTS),
-        text("homes.blocked-worlds", "Worlds Without Homes", "Players", ConfigOptions::worlds),
+        text("homes.blocked-worlds", "Worlds Without Homes", "Players", ConfigOptions::words),
         bool("settings.show-preference-only", "Show Unavailable Settings", "Players"),
         count("teleport-delay-seconds", "Teleport Countdown", "Teleports", 0, Integer.MAX_VALUE / 20),
         text("rtp.world", "RTP Overworld", "Teleports"),
@@ -209,8 +214,8 @@ public final class ConfigOptions {
         return material.getKey().getKey();
     }
 
-    /** World names, separated by commas. */
-    private static Object worlds(String typed) {
+    /** Names of worlds or commands, separated by commas. */
+    private static Object words(String typed) {
         if (typed.equalsIgnoreCase("none")) return List.of();
         return Arrays.stream(typed.split(",")).map(String::trim).filter(name -> !name.isEmpty()).distinct().toList();
     }

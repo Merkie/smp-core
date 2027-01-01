@@ -24,8 +24,11 @@ import tools.archers.smpcore.admin.ConfigOptions;
 import tools.archers.smpcore.admin.Plus;
 import tools.archers.smpcore.amethyst.AmethystListener;
 import tools.archers.smpcore.amethyst.ShardBoosters;
+import tools.archers.smpcore.amethyst.WandSales;
 import tools.archers.smpcore.auction.AuctionHouse;
 import tools.archers.smpcore.catalog.Catalog;
+import tools.archers.smpcore.combat.Bounties;
+import tools.archers.smpcore.combat.Combat;
 import tools.archers.smpcore.crates.CrateAnimation;
 import tools.archers.smpcore.crates.CrateFile;
 import tools.archers.smpcore.crates.CrateType;
@@ -41,6 +44,7 @@ import tools.archers.smpcore.orders.Orders;
 import tools.archers.smpcore.sell.SellService;
 import tools.archers.smpcore.sell.Tiers;
 import tools.archers.smpcore.sell.WorthDisplay;
+import tools.archers.smpcore.settings.Ignores;
 import tools.archers.smpcore.settings.SettingEffects;
 import tools.archers.smpcore.shop.Shop;
 import tools.archers.smpcore.spawners.SpawnerLoot;
@@ -60,7 +64,8 @@ import tools.archers.smpcore.worn.WornModels;
 public final class SMPCore extends JavaPlugin implements Listener {
     private static final List<String> COMMANDS = List.of("sell", "sellmulti", "sellhistory", "worth", "ah", "orders", "settings", "team",
         "leaderboard", "baltop", "balance", "pay", "eco", "msg", "reply", "nightvision", "shop", "rtp", "shards", "afk",
-        "tpa", "tpahere", "tpaccept", "tpadeny", "tpacancel", "tpauto", "home", "homes", "sethome", "crates", "keys");
+        "tpa", "tpahere", "tpaccept", "tpadeny", "tpacancel", "tpauto", "home", "homes", "sethome", "crates", "keys",
+        "bounty", "ignore", "unignore", "sellall", "sellhand", "delhome", "renamehome", "stats", "playtime", "ping");
 
     /** Files that come with the plugin and that the server's owner may change. */
     private static final List<String> FILES = List.of("prices.yml", "crates.yml", "shop.yml", "spawners.yml");
@@ -95,6 +100,10 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private Crates crates;
     private WornModels worn;
     private CupidModel cupid;
+    private Combat combat;
+    private Bounties bounties;
+    private Ignores ignores;
+    private WandSales wandSales;
     private org.bukkit.scheduler.BukkitTask spawnerCycle;
     /** /stars, when that's what this server calls shards. */
     private Command shardsAlias;
@@ -153,13 +162,17 @@ public final class SMPCore extends JavaPlugin implements Listener {
         worn = new WornModels(this);
         cupid = new CupidModel();
         worn.register(cupid);
+        combat = new Combat();
+        bounties = new Bounties(database, accounts);
+        ignores = new Ignores(database, accounts);
+        wandSales = new WandSales(database);
         loadPrices();
         loadCrates();
         loadShop();
         loadSpawnerRates();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, worn, cupid)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, worn, cupid, combat, ignores, wandSales)) events.registerEvents(listener, this);
         FastHoppers hoppers = FastHoppers.create();
         if (hoppers != null) events.registerEvents(hoppers, this);
         Commands commands = new Commands(this);
@@ -201,10 +214,12 @@ public final class SMPCore extends JavaPlugin implements Listener {
         scheduler.runTaskTimer(this, () -> amethystListener.tickElytraTrails(), 10L, 10L);
         scheduler.runTaskTimer(this, () -> crates.tickKeyAll(), 20L, 20L);
         scheduler.runTaskTimer(this, () -> plus.expire(), 20L, 20L);
-        scheduler.runTaskTimer(this, PlayerSaves::tick, 20L, 20L);
+        scheduler.runTaskTimer(this, PlayerSaves::tick, 5L, 5L);
+        scheduler.runTaskTimer(this, () -> combat.tick(), 20L, 20L);
         scheduler.runTaskTimer(this, () -> worn.tick(), 1L, 1L);
         scheduler.runTaskTimer(this, () -> Bukkit.getOnlinePlayers().forEach(CupidModel::giveSetBonus), 20L, 20L);
         crates.spawnHolograms();
+        wandSales.checkLoaded();
 
         // After /reload, players are already online
         for (Player player : Bukkit.getOnlinePlayers()) {
@@ -426,4 +441,8 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public Crates crates() { return crates; }
     public CupidModel cupid() { return cupid; }
     public WornModels worn() { return worn; }
+    public Combat combat() { return combat; }
+    public Bounties bounties() { return bounties; }
+    public Ignores ignores() { return ignores; }
+    public WandSales wandSales() { return wandSales; }
 }

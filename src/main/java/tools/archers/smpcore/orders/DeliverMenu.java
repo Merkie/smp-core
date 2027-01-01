@@ -1,6 +1,7 @@
 package tools.archers.smpcore.orders;
 
 import java.util.List;
+import java.util.Objects;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Items;
@@ -26,10 +27,13 @@ public final class DeliverMenu extends Menu {
     public void closed(Player player) {
         List<ItemStack> items = takeStorage();
         if (items.isEmpty()) return;
+        boolean open = order.open();
         List<ItemStack> kept = SMPCore.get().orders().deliver(player, order, items);
         Items.give(player, kept);
-        if (count(kept) == count(items)) {
-            player.sendMessage(Text.error(order.open() ? "None of those items match this order." : "That order is no longer open."));
+        List<String> refused = open ? kept.stream().map(item -> SMPCore.get().orders().refusal(order, item)).filter(Objects::nonNull).distinct().toList() : List.of();
+        for (String why : refused) player.sendMessage(Text.error(why));
+        if (refused.isEmpty() && count(kept) == count(items)) {
+            player.sendMessage(Text.error(open ? "None of those items match this order." : "That order is no longer open."));
         }
     }
 

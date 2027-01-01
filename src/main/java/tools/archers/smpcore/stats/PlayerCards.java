@@ -28,6 +28,7 @@ public final class PlayerCards {
         if (stats == null) return;
         Component rule = Component.text("----------", RULE, TextDecoration.STRIKETHROUGH);
         Component newline = Component.newline();
+        long bounty = SMPCore.get().bounties().amount(player.getUniqueId());
         cards.put(player.getUniqueId(), Component.empty()
             .append(Component.text(player.getName(), NAME_GRAY)).append(newline)
             .append(rule).append(newline)
@@ -36,6 +37,7 @@ public final class PlayerCards {
             .append(Sidebar.line("⌚", Sidebar.PLAYTIME, "Playtime", Text.duration(Duration.ofSeconds(stats.playtime())))).append(newline)
             .append(Sidebar.line("☠", Sidebar.DEATHS, "Deaths", Money.number(stats.deaths()))).append(newline)
             .append(Sidebar.shards(SMPCore.get().shards().balance(player.getUniqueId()))).append(newline)
+            .append(bounty == 0 ? Component.empty() : Sidebar.line("⚔", Sidebar.KILLS, "Bounty", Money.brief(bounty)).append(newline))
             .append(rule).append(newline)
             .append(Component.text(Text.smallCaps("Click to teleport"), Text.GRAY)));
     }

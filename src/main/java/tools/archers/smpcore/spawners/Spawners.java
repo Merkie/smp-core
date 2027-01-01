@@ -73,7 +73,7 @@ public final class Spawners implements Listener {
 
     public Spawners(Database db) {
         this.db = db;
-        for (Spawner spawner : db.query("SELECT world, x, y, z, mob, count, loot, rate FROM spawners", r -> {
+        for (Spawner spawner : db.load("spawner in", "SELECT world, x, y, z, mob, count, loot, rate FROM spawners", r -> {
             SpawnerType type = SpawnerType.parse(r.getString(5));
             return type == null ? null : new Spawner(r.getString(1), r.getInt(2), r.getInt(3), r.getInt(4), type, r.getInt(6), r.getDouble(8), Spawner.unpack(r.getBytes(7)));
         })) {
@@ -206,7 +206,7 @@ public final class Spawners implements Listener {
         save(spawner);
         cancelWork(spawner);
         if (player.getGameMode() != GameMode.CREATIVE) held.subtract(added);
-        PlayerSaves.soon(player);
+        PlayerSaves.now(player); // without them, or a crash would copy them
         player.sendMessage(Text.of("This spawner now holds ", Text.GRAY, spawner.count + " " + spawner.type.displayName() + " spawners", Text.NAME, ".", Text.GRAY));
         refresh(spawner, true);
     }

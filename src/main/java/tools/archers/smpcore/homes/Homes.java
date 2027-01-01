@@ -1,10 +1,10 @@
 package tools.archers.smpcore.homes;
 
+import java.io.ByteArrayOutputStream;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.HashMap;
+import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
@@ -35,6 +35,7 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.event.player.PlayerSwapHandItemsEvent;
@@ -58,16 +59,21 @@ import tools.archers.smpcore.teleport.Teleports;
 public final class Homes implements Listener {
     /** The most homes.limit and homes.plus-limit can be: what fits in a row of the menu beside a team home. */
     public static final int MAX_SLOTS = 8;
+    private static final int MAX_NAME = 16;
     /** Marks a Home Bed item, holding the home slot it sets. */
     public static final NamespacedKey BED_KEY = new NamespacedKey("smpcore", "home_bed");
     /** What somebody in a world of homes.blocked-worlds is told. */
     public static final String NOT_HERE = "You can't set a home here.";
 
-    /** A /sethome in progress: the hotbar slot the bed replaced and what was there. */
-    private record Pending(int slot, int hotbar, ItemStack original) {}
+    /**
+     * On a player with a /sethome in progress: the hotbar slot that the bed replaced, and then what was there. It's in the same
+     * file as their inventory, so that a crash can't lose it.
+     */
+    private static final NamespacedKey REPLACED = new NamespacedKey("smpcore", "home_bed_replaced");
+
+    private record Replaced(int hotbar, ItemStack item) {}
 
     private final Database db;
-    private final Map<UUID, Pending> pending = new HashMap<>();
 
     public Homes(Database db) {
         this.db = db;
@@ -79,6 +85,13 @@ public final class Homes implements Listener {
 
     public Optional<Home> get(UUID owner, int slot) {
         return db.first("SELECT uuid, slot, name, world, x, y, z, color, respawn FROM homes WHERE uuid = ? AND slot = ?", Homes::read, owner, slot);
+    }
+
+    /** One of the player's homes by its number or name. Tells them if there is none. */
+    public Optional<Home> find(Player player, String typed) {
+        Optional<Home> home = of(player.getUniqueId()).stream().filter(h -> h.isCalled(typed)).findFirst();
+        if (home.isEmpty()) player.sendMessage(Text.error("You don't have a home called " + typed + "."));
+        return home;
     }
 
     /** The home whose bed this block is part of. */
@@ -138,11 +151,9 @@ public final class Homes implements Listener {
             player.sendMessage(needPlus());
             return;
         }
-        Pending previous = pending.remove(player.getUniqueId());
-        if (previous != null) restore(player, previous);
+        restore(player); // an earlier one
         int hotbar = player.getInventory().getHeldItemSlot();
-        ItemStack held = player.getInventory().getItem(hotbar);
-        pending.put(player.getUniqueId(), new Pending(slot, hotbar, held == null || held.isEmpty() ? null : held.clone()));
+        remember(player, hotbar, player.getInventory().getItem(hotbar));
         DyeColor color = get(player.getUniqueId(), slot).map(Home::color).orElse(DyeColor.ORANGE);
         player.getInventory().setItem(hotbar, bedItem(slot, color));
         SMPCore.get().effects().tell(player, Text.of("Place the bed where you want your home.", Text.GRAY));
@@ -164,109 +175,135 @@ public final class Homes implements Listener {
         return Text.of("You need ", Text.RED).append(SMPCore.get().brand().plus()).append(Text.of(" for this home.", Text.RED));
     }
 
-    /** Ends a /sethome: the bed goes and the item it replaced comes back. */
-    private void cancel(Player player, boolean tell) {
-        Pending p = pending.remove(player.getUniqueId());
-        if (p == null) return;
-        // Next tick, after the event that triggered this has put the bed wherever it was going
-        SMPCore.later(() -> restore(player, p));
-        if (tell) SMPCore.get().effects().tell(player, Text.of("Home creation cancelled.", Text.GRAY));
+    private static void remember(Player player, int hotbar, ItemStack item) {
+        ByteArrayOutputStream data = new ByteArrayOutputStream();
+        data.write(hotbar);
+        if (item != null && !item.isEmpty()) data.writeBytes(item.serializeAsBytes());
+        player.getPersistentDataContainer().set(REPLACED, PersistentDataType.BYTE_ARRAY, data.toByteArray());
     }
 
-    private static void restore(Player player, Pending p) {
+    private static boolean isSettingHome(Player player) {
+        return player.getPersistentDataContainer().has(REPLACED);
+    }
+
+    /** What the bed replaced, which is forgotten with this. Null if they aren't setting a home. */
+    private static Replaced takeReplaced(Player player) {
+        byte[] data = player.getPersistentDataContainer().get(REPLACED, PersistentDataType.BYTE_ARRAY);
+        if (data == null) return null;
+        player.getPersistentDataContainer().remove(REPLACED);
+        return new Replaced(data[0], data.length == 1 ? null : ItemStack.deserializeBytes(Arrays.copyOfRange(data, 1, data.length)));
+    }
+
+    /** Ends a /sethome: the bed goes and the item it replaced comes back. */
+    private void cancel(Player player) {
+        // Next tick, after the event that triggered this has put the bed wherever it was going
+        SMPCore.later(() -> {
+            if (restore(player)) SMPCore.get().effects().tell(player, Text.of("Home creation cancelled.", Text.GRAY));
+        });
+    }
+
+    /** Whether there was something to restore. Doing it twice, or after they left, changes nothing. */
+    private static boolean restore(Player player) {
+        Replaced p = takeReplaced(player);
+        if (p == null) return false;
         var inventory = player.getInventory();
         for (int i = 0; i < inventory.getSize(); i++) if (isHomeBed(inventory.getItem(i))) inventory.setItem(i, null);
         if (isHomeBed(player.getItemOnCursor())) player.setItemOnCursor(null);
         ItemStack there = inventory.getItem(p.hotbar());
-        if (there == null || there.isEmpty()) inventory.setItem(p.hotbar(), p.original());
-        else if (p.original() != null) Items.give(player, p.original());
+        if (there == null || there.isEmpty()) inventory.setItem(p.hotbar(), p.item());
+        else if (p.item() != null) Items.give(player, p.item());
+        return true;
     }
 
     /** For a server stop: every Home Bed goes back to what it replaced. */
     public void cancelAll() {
-        for (Player player : Bukkit.getOnlinePlayers()) {
-            Pending p = pending.remove(player.getUniqueId());
-            if (p != null) restore(player, p);
-        }
+        Bukkit.getOnlinePlayers().forEach(Homes::restore);
+    }
+
+    /** After a crash they come back with the bed. */
+    @EventHandler
+    public void onJoin(PlayerJoinEvent event) {
+        restore(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlace(BlockPlaceEvent event) {
         if (!isHomeBed(event.getItemInHand())) return;
         Player player = event.getPlayer();
-        Pending p = pending.remove(player.getUniqueId());
-        if (p == null || !(event.getBlockPlaced().getBlockData() instanceof Bed)) {
+        if (!isSettingHome(player) || !(event.getBlockPlaced().getBlockData() instanceof Bed)) {
             event.setCancelled(true);
-            if (p != null) pending.put(player.getUniqueId(), p);
             return;
         }
+        int slot = event.getItemInHand().getItemMeta().getPersistentDataContainer().get(BED_KEY, PersistentDataType.INTEGER);
         if (isBlocked(event.getBlockPlaced().getWorld())) { // they came here with the bed in hand
             event.setCancelled(true);
             player.sendMessage(Text.error(NOT_HERE));
-            SMPCore.later(() -> restore(player, p));
+            SMPCore.later(() -> restore(player));
             return;
         }
         Block foot = event.getBlockPlaced();
         DyeColor color = DyeColor.valueOf(event.getItemInHand().getType().name().replace("_BED", ""));
-        Optional<Home> old = get(player.getUniqueId(), p.slot());
+        Optional<Home> old = get(player.getUniqueId(), slot);
         old.map(Home::foot).ifPresent(Homes::removeBed);
         db.update("INSERT INTO homes (uuid, slot, name, world, x, y, z, color, respawn) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) "
                 + "ON CONFLICT (uuid, slot) DO UPDATE SET world = excluded.world, x = excluded.x, y = excluded.y, z = excluded.z, color = excluded.color",
-            player.getUniqueId(), p.slot(), old.map(Home::name).orElse(null), foot.getWorld().getName(), foot.getX(), foot.getY(), foot.getZ(),
+            player.getUniqueId(), slot, old.map(Home::name).orElse(null), foot.getWorld().getName(), foot.getX(), foot.getY(), foot.getZ(),
             color.name(), 0);
-        SMPCore.get().effects().tell(player, Text.of("Home ", Text.GRAY, String.valueOf(p.slot()), Text.NAME, " set.", Text.GRAY));
-        SMPCore.later(() -> restore(player, p));
+        SMPCore.get().effects().tell(player, Text.of("Home ", Text.GRAY, String.valueOf(slot), Text.NAME, " set.", Text.GRAY));
+        SMPCore.later(() -> restore(player));
     }
 
     @EventHandler
     public void onScroll(PlayerItemHeldEvent event) {
-        if (pending.containsKey(event.getPlayer().getUniqueId())) cancel(event.getPlayer(), true);
+        if (isSettingHome(event.getPlayer())) cancel(event.getPlayer());
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onDrop(PlayerDropItemEvent event) {
         if (!isHomeBed(event.getItemDrop().getItemStack())) return;
         event.setCancelled(true);
-        cancel(event.getPlayer(), true);
+        cancel(event.getPlayer());
     }
 
     @EventHandler(ignoreCancelled = true)
     public void onSwapHands(PlayerSwapHandItemsEvent event) {
         if (!isHomeBed(event.getMainHandItem()) && !isHomeBed(event.getOffHandItem())) return;
         event.setCancelled(true);
-        cancel(event.getPlayer(), true);
+        cancel(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onClick(InventoryClickEvent event) {
-        if (!(event.getWhoClicked() instanceof Player player) || !pending.containsKey(player.getUniqueId())) return;
+        if (!(event.getWhoClicked() instanceof Player player) || !isSettingHome(player)) return;
         boolean bed = isHomeBed(event.getCurrentItem()) || isHomeBed(event.getCursor())
             || (event.getClick() == ClickType.NUMBER_KEY && isHomeBed(player.getInventory().getItem(event.getHotbarButton())));
         if (!bed) return;
         event.setCancelled(true);
-        cancel(player, true);
+        cancel(player);
     }
 
     @EventHandler(priority = EventPriority.LOWEST)
     public void onDrag(InventoryDragEvent event) {
         if (!isHomeBed(event.getOldCursor()) || !(event.getWhoClicked() instanceof Player player)) return;
         event.setCancelled(true);
-        cancel(player, true);
+        cancel(player);
     }
 
     @EventHandler
     public void onDeath(PlayerDeathEvent event) {
-        Pending p = pending.remove(event.getPlayer().getUniqueId());
-        if (p == null) return;
+        if (!isSettingHome(event.getPlayer())) return;
         event.getDrops().removeIf(Homes::isHomeBed);
-        if (event.getKeepInventory()) SMPCore.later(() -> restore(event.getPlayer(), p));
-        else if (p.original() != null) event.getDrops().add(p.original());
+        if (event.getKeepInventory()) {
+            SMPCore.later(() -> restore(event.getPlayer()));
+            return;
+        }
+        ItemStack item = takeReplaced(event.getPlayer()).item();
+        if (item != null) event.getDrops().add(item);
     }
 
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
-        Pending p = pending.remove(event.getPlayer().getUniqueId());
-        if (p != null) restore(event.getPlayer(), p);
+        restore(event.getPlayer());
     }
 
     // --- Home beds in the world
@@ -306,8 +343,7 @@ public final class Homes implements Listener {
             if (still == null) return;
             delete(still);
             if (own) {
-                SMPCore.get().effects().tell(p, Text.of("Home ", Text.GRAY, String.valueOf(home.slot()), Text.NAME).append(home.name() == null
-                    ? Text.of(" deleted.", Text.GRAY) : Text.of(" ", Text.GRAY, home.name(), Text.WHITE, " deleted.", Text.GRAY)));
+                tellDeleted(p, home);
                 return;
             }
             p.sendMessage(Text.of("You broke ", Text.GRAY, owner, Text.NAME, "'s home.", Text.GRAY));
@@ -316,6 +352,17 @@ public final class Homes implements Listener {
                 ownerOnline.sendMessage(Text.of(p.getName(), Text.NAME, " broke your home ", Text.GRAY, String.valueOf(home.slot()), Text.NAME, ".", Text.GRAY));
             }
         }).open(player);
+    }
+
+    private static void tellDeleted(Player player, Home home) {
+        SMPCore.get().effects().tell(player, Text.of("Home ", Text.GRAY, String.valueOf(home.slot()), Text.NAME).append(home.name() == null
+            ? Text.of(" deleted.", Text.GRAY) : Text.of(" ", Text.GRAY, home.name(), Text.WHITE, " deleted.", Text.GRAY)));
+    }
+
+    /** /delhome. */
+    public void delete(Player player, Home home) {
+        delete(home);
+        tellDeleted(player, home);
     }
 
     /** Removes the home and its bed, which drops nothing. */
@@ -358,6 +405,16 @@ public final class Homes implements Listener {
     }
 
     // --- Changes from the menus
+
+    /** Renames a home with a name that the player typed, if it's good, and tells them. */
+    public void rename(Player player, Home home, String name) {
+        if (name.length() > MAX_NAME) {
+            player.sendMessage(Text.error("Home names can be up to " + MAX_NAME + " characters."));
+            return;
+        }
+        rename(home, name);
+        player.sendMessage(Text.of("Home ", Text.GRAY, String.valueOf(home.slot()), Text.NAME, " renamed.", Text.GRAY));
+    }
 
     public void rename(Home home, String name) {
         db.update("UPDATE homes SET name = ? WHERE uuid = ? AND slot = ?", name, home.owner(), home.slot());

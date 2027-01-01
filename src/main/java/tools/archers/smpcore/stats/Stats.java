@@ -15,6 +15,7 @@ import org.bukkit.event.entity.PlayerDeathEvent;
 import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import tools.archers.smpcore.Database;
+import tools.archers.smpcore.Online;
 import tools.archers.smpcore.SMPCore;
 
 /**
@@ -36,8 +37,9 @@ public final class Stats implements Listener {
         this.db = db;
     }
 
-    /** Copies one player's statistics into the database. */
+    /** Copies one player's statistics into the database. Not while they are vanished: a growing playtime would show that they're here. */
     public void save(Player player) {
+        if (Online.isVanished(player)) return;
         if (mined == null) probe(player);
         long broken = 0, built = 0;
         for (Material material : mined) broken += player.getStatistic(Statistic.MINE_BLOCK, material);

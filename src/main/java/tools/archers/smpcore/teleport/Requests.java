@@ -12,6 +12,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import tools.archers.smpcore.Online;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.settings.Setting;
@@ -37,12 +38,15 @@ public final class Requests implements Listener {
 
     /** /tpa or /tpahere: checks the target, then asks the sender to confirm. */
     public void request(Player from, String targetName, boolean here) {
-        Player to = Bukkit.getPlayerExact(targetName);
+        if (SMPCore.get().combat().stops(from)) return;
+        Player to = Online.find(from, targetName);
         Settings settings = SMPCore.get().settings();
-        if (to == null || !from.canSee(to)) {
+        if (to == null) {
             from.sendMessage(Text.error("This user is offline or does not exist."));
         } else if (to.equals(from)) {
             from.sendMessage(Text.error("You can not teleport to yourself."));
+        } else if (SMPCore.get().ignores().refuses(to, from)) {
+            return;
         } else if (find(r -> r.from().equals(from.getUniqueId()) && r.to().equals(to.getUniqueId())).isPresent()) {
             from.sendMessage(Text.error("You already have a pending teleport request to this player."));
         } else if (!settings.on(to, here ? Setting.TPA_HERE_REQUESTS : Setting.TPA_REQUESTS)) {
@@ -55,7 +59,8 @@ public final class Requests implements Listener {
     }
 
     private void send(Player from, Player to, boolean here) {
-        if (!to.isOnline()) {
+        if (SMPCore.get().combat().stops(from)) return; // the confirm menu may have been open for a while
+        if (!to.isOnline() || !Online.knows(from, to)) {
             from.sendMessage(Text.error("This user is offline or does not exist."));
             return;
         }
@@ -79,23 +84,29 @@ public final class Requests implements Listener {
             .hoverEvent(HoverEvent.showText(Text.of("Click to accept.", Text.NAME)))
             .append(Text.of(" or type ", Text.GRAY, "/tpaccept " + name, Text.NAME, ".", Text.GRAY)));
         to.sendMessage(Text.of("This teleport request might be a tp trap.", Text.RED));
-        if (SMPCore.get().settings().on(to, Setting.TP_AUTO)) accept(to, request);
+        if (SMPCore.get().settings().on(to, Setting.TP_AUTO) && !SMPCore.get().combat().isTagged(to)) accept(to, request);
     }
 
     /** /tpaccept [player]: the named request, or the newest. */
     public void accept(Player player, String fromName) {
         Request request = incoming(player, fromName).orElse(null);
-        Player from = request == null ? null : Bukkit.getPlayer(request.from());
+        Player from = request == null ? null : Online.find(player, request.from());
         if (request == null || from == null) {
             player.sendMessage(Text.error("You have no pending teleport requests."));
             return;
         }
+        if (SMPCore.get().combat().stops(player)) return;
         if (SMPCore.get().settings().on(player, Setting.TPA_CONFIRM_MENUS)) new RequestMenu(player, from, p -> accept(p, request)).open(player);
         else accept(player, request);
     }
 
     private void accept(Player player, Request request) {
-        Player from = Bukkit.getPlayer(request.from());
+        if (SMPCore.get().combat().stops(player)) return; // the request stays, for after the fight
+        Player from = Online.find(player, request.from());
+        if (from != null && !request.here() && SMPCore.get().combat().isTagged(from)) {
+            player.sendMessage(Text.error(from.getName() + " is in combat. Accept it when the fight is over."));
+            return;
+        }
         if (!pending.remove(request) || from == null) {
             player.sendMessage(Text.error("You have no pending teleport requests."));
             return;
@@ -106,7 +117,7 @@ public final class Requests implements Listener {
         Player mover = request.here() ? player : from;
         Player destination = request.here() ? from : player;
         Teleports.countdown(mover, () -> {
-            if (!destination.isOnline()) return;
+            if (!destination.isOnline() || !Online.knows(mover, destination)) return;
             SMPCore.get().cupid().teleport(mover, destination.getLocation()).thenAccept(done -> {
                 if (done) effects.hotbar(mover, Text.of("You teleported.", Text.GRAY));
             });
@@ -148,6 +159,8 @@ public final class Requests implements Listener {
     /** Ends requests older than a minute. Runs every second. */
     public void expire() {
         long now = System.currentTimeMillis();
+        // As when they leave: what was asked of them or by them may not show that they are still here
+        pending.removeIf(r -> isVanished(r.from()) || isVanished(r.to()));
         for (Request request : List.copyOf(pending)) {
             if (request.expires() > now) continue;
             pending.remove(request);
@@ -156,6 +169,10 @@ public final class Requests implements Listener {
                 from.sendMessage(Text.of("Your teleport request to ", Text.GRAY, Bukkit.getOfflinePlayer(request.to()).getName(), Text.NAME, " expired.", Text.GRAY));
             }
         }
+    }
+
+    private static boolean isVanished(UUID uuid) {
+        return Bukkit.getPlayer(uuid) instanceof Player player && Online.isVanished(player);
     }
 
     /** Names of players with a request to this player, for /tpaccept and /tpadeny completion. */

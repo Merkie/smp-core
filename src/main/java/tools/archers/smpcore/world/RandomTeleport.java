@@ -106,6 +106,7 @@ public final class RandomTeleport {
 
     /** The world to search, or null after telling the player why they can't go. */
     private World ready(Player player, Dimension dimension) {
+        if (SMPCore.get().combat().stops(player)) return null;
         World world = world(dimension).orElse(null);
         if (world == null) {
             player.sendMessage(Text.error("Random teleport to the " + dimension.label() + " is turned off."));
@@ -139,7 +140,7 @@ public final class RandomTeleport {
             return;
         }
         world.getChunkAtAsync(x >> 4, z >> 4).thenAccept(chunk -> {
-            if (!player.isOnline()) {
+            if (!player.isOnline() || SMPCore.get().combat().stops(player)) { // somebody can hit them during the search
                 searching.remove(player.getUniqueId());
                 return;
             }

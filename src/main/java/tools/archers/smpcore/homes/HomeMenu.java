@@ -19,12 +19,7 @@ public final class HomeMenu extends Menu {
         super(3, Text.smallCaps(home.title()));
         Homes homes = SMPCore.get().homes();
         button(11, item(Material.OAK_SIGN, "Rename", "Click to rename this home."), e -> SMPCore.get().prompt().ask(player, "Set home name", typed -> {
-            if (typed.length() > 16) {
-                player.sendMessage(Text.error("Home names can be up to 16 characters."));
-            } else {
-                homes.rename(home, typed);
-                player.sendMessage(Text.of("Home ", Text.GRAY, String.valueOf(home.slot()), Text.NAME, " renamed.", Text.GRAY));
-            }
+            homes.rename(player, home, typed);
             reopen(player, home);
         }, () -> reopen(player, home)));
         button(13, item(home.bedMaterial(), "Bed Color", "Click to cycle."), e -> new HomeMenu(player, homes.cycleColor(home)).open(player));

@@ -17,6 +17,11 @@ public record Home(UUID owner, int slot, String name, String world, int x, int y
         return w == null ? null : w.getBlockAt(x, y, z);
     }
 
+    /** Whether this is the home with the number or name that somebody typed. */
+    public boolean isCalled(String typed) {
+        return typed.equals(String.valueOf(slot)) || typed.equalsIgnoreCase(name);
+    }
+
     /** "Home 1" or "Base", as the home's menu title. */
     public String title() {
         return name != null ? name : "Home " + slot;

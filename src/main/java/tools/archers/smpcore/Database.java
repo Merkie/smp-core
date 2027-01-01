@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.logging.Logger;
 
 /**
  * One SQLite connection, used only from the server thread. Every change is written through
@@ -75,6 +76,10 @@ public final class Database implements AutoCloseable {
         // Rewards of opened crates, until the player has them
         "CREATE TABLE IF NOT EXISTS crate_rewards (id INTEGER PRIMARY KEY, uuid TEXT NOT NULL, crate TEXT NOT NULL, label TEXT NOT NULL, items BLOB NOT NULL, money INTEGER NOT NULL, shards INTEGER NOT NULL, experience INTEGER NOT NULL, created INTEGER NOT NULL)",
         "CREATE INDEX IF NOT EXISTS crate_rewards_owner ON crate_rewards (uuid)",
+        "CREATE TABLE IF NOT EXISTS bounties (uuid TEXT PRIMARY KEY, amount INTEGER NOT NULL)",
+        "CREATE TABLE IF NOT EXISTS ignores (uuid TEXT NOT NULL, ignored TEXT NOT NULL, PRIMARY KEY (uuid, ignored))",
+        // What the Sell Wand sold, until the world is known to have it too (WandSales)
+        "CREATE TABLE IF NOT EXISTS wand_sales (id INTEGER PRIMARY KEY, world TEXT NOT NULL, x INTEGER NOT NULL, y INTEGER NOT NULL, z INTEGER NOT NULL, items BLOB NOT NULL)",
     };
 
     private final Connection connection;
@@ -137,6 +142,24 @@ public final class Database implements AutoCloseable {
         } catch (SQLException e) {
             throw new IllegalStateException(sql, e);
         }
+    }
+
+    /**
+     * Like query, for what is read once at the start. A row that can't be read (the first column is its id) is logged,
+     * skipped and left in the table: one broken item must not keep the whole plugin from starting.
+     */
+    public <T> List<T> load(String what, String sql, Row<T> row) {
+        List<T> list = new ArrayList<>();
+        query(sql, r -> {
+            String id = r.getString(1);
+            try {
+                list.add(row.read(r));
+            } catch (RuntimeException | SQLException e) {
+                Logger.getLogger("SMPCore").severe("Skipped " + what + " " + id + ", which can't be read: " + e);
+            }
+            return null;
+        });
+        return list;
     }
 
     public <T> Optional<T> first(String sql, Row<T> row, Object... args) {

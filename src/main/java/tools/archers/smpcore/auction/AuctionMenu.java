@@ -87,7 +87,7 @@ public final class AuctionMenu extends Menu {
 
     /** The listing's item with its price, seller and time left. */
     static ItemStack display(AuctionHouse.Listing listing, long now, String... extra) {
-        Icon icon = Icon.of(listing.item()).lore(
+        Icon icon = Icon.of(SMPCore.get().auctions().shown(listing)).lore(
             Text.of("Price: ", Text.WHITE, Money.brief(listing.price()), Text.accent()),
             Text.of("Seller: ", Text.WHITE, listing.sellerName(), Text.accent()),
             listing.expired(now) ? Text.of("Expired", Text.RED)
