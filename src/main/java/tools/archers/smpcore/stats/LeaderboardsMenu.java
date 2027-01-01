@@ -1,6 +1,9 @@
 package tools.archers.smpcore.stats;
 
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.UUID;
+import net.kyori.adventure.key.Key;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -24,11 +27,20 @@ public final class LeaderboardsMenu extends Menu {
         }
     }
 
+    private static final String[] SKINS = {"alex", "ari", "efe", "kai", "makena", "noor", "steve", "sunny", "zuri"};
+
+    private static ResolvableProfile skin(UUID uuid) {
+        Key skin = Key.key("entity/player/wide/" + SKINS[Math.floorMod(uuid.hashCode(), SKINS.length)]);
+        return ResolvableProfile.resolvableProfile().skinPatch(patch -> patch.body(skin)).build();
+    }
+
     /** A player's head named after them. */
     public static ItemStack head(UUID uuid, String name) {
         ItemStack head = new ItemStack(Material.PLAYER_HEAD);
-        // Offline-mode UUIDs have no Mojang skin. Looking them up on each redraw floods the profile service.
-        if (Bukkit.getOnlineMode()) head.editMeta(SkullMeta.class, meta -> meta.setPlayerProfile(Bukkit.createProfile(uuid, name)));
+        // Mojang knows only version 4 UUIDs: not offline mode's, nor NPCs'. Looking those up on each redraw floods the profile service,
+        // so they get one of the game's own skins, always the same one.
+        if (uuid.version() != 4) head.setData(DataComponentTypes.PROFILE, skin(uuid));
+        else if (Bukkit.getOnlineMode()) head.editMeta(SkullMeta.class, meta -> meta.setPlayerProfile(Bukkit.createProfile(uuid, name)));
         return Icon.of(head).name(Text.of(name, Text.WHITE)).build();
     }
 }

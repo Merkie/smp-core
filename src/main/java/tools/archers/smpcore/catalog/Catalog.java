@@ -114,11 +114,18 @@ public final class Catalog {
     }
 
     public Group group(ItemStack item) {
-        Entry entry = entries.get(key(item));
+        return group(key(item));
+    }
+
+    /** The filter group for a {@link #key}. */
+    public Group group(String key) {
+        Entry entry = entries.get(key);
         if (entry != null) return entry.group();
-        if (item.getType() == Material.ENCHANTED_BOOK) return Group.BOOKS;
-        if (item.getType().isEdible()) return Group.FOOD;
-        return item.getType().isBlock() ? Group.BLOCKS : Group.UTILITIES;
+        Material type = Material.matchMaterial(key.contains("[") ? key.substring(0, key.indexOf('[')) : key);
+        if (type == null) return Group.UTILITIES;
+        if (type == Material.ENCHANTED_BOOK) return Group.BOOKS;
+        if (type.isEdible()) return Group.FOOD;
+        return type.isBlock() ? Group.BLOCKS : Group.UTILITIES;
     }
 
     public static String key(ItemStack item) {

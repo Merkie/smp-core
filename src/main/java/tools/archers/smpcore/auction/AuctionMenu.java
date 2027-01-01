@@ -78,11 +78,10 @@ public final class AuctionMenu extends Menu {
 
     private static List<AuctionHouse.Listing> listings(View view) {
         Catalog catalog = SMPCore.get().catalog();
-        String search = view.search() == null ? null : view.search().toLowerCase(Locale.ROOT);
+        String search = view.search() == null ? null : view.search().toLowerCase(Locale.ROOT), id = search == null ? null : search.replace(' ', '_');
         return AuctionHouse.sorted(SMPCore.get().auctions().active().stream()
-            .filter(l -> view.group().includes(catalog.group(l.item())))
-            .filter(l -> search == null || Catalog.name(l.item()).toLowerCase(Locale.ROOT).contains(search)
-                || l.item().getType().getKey().getKey().contains(search.replace(' ', '_')))
+            .filter(l -> view.group() == Group.ALL || view.group() == catalog.group(l.key()))
+            .filter(l -> search == null || l.words().contains(search) || l.words().contains(id))
             .toList(), view.sort());
     }
 

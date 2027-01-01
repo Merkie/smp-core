@@ -246,6 +246,17 @@ SMPCore.get().plus().grantUntil(player.getUniqueId(), System.currentTimeMillis()
 SMPCore.get().plus().extend(player.getUniqueId(), Duration.ofDays(30));                        // adds up, for bought days
 ```
 
+```java
+// Players who don't exist, to fill the market of a new server. They are in leaderboards, /bal and stats like anybody else.
+SMPCore.get().npcs().save(List.of(new Npcs.Row(uuid, "SneakyFox", balance, firstJoin, lastSeen, playtime, kills, deaths, mobs, placed, broken, sold, spent)));
+Listing listing = SMPCore.get().auctions().show(uuid, "SneakyFox", item, price, created, expires);   // hide(listing.id()) takes it away
+Order order = SMPCore.get().orders().show(uuid, "SneakyFox", "oak_log", 800, 0, price, created, expires);
+SMPCore.get().auctions().buyAs(uuid, "SneakyFox", playersListing.id());      // pays the player and tells them
+SMPCore.get().orders().deliverAs("SneakyFox", playersOrder, 64);             // the items are there to collect
+```
+
+NPCs' rows in `players` have `npc = 1`, and their listings and orders have ids below 0 and are only in memory: show them again after a restart. Their money is yours to keep: when a player buys from an NPC or delivers to one, `ListingSoldEvent` and `OrderDeliveredEvent` say so. `npcs().clear()` removes them all. Anything that is for real people, such as a prize, has to ask for `npc = 0`.
+
 `opening.finish()` hands over the reward. SMPCore calls it after 30 seconds if you don't. If the player leaves first, `opening.over()` is true and they get the reward when they are back. Register items and the opener in `onEnable`. A custom item that no plugin provides is left out of the crate, with a line in the log.
 
 ## Development

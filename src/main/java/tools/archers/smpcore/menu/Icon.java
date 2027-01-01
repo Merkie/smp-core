@@ -1,5 +1,7 @@
 package tools.archers.smpcore.menu;
 
+import io.papermc.paper.datacomponent.DataComponentTypes;
+import io.papermc.paper.datacomponent.item.ResolvableProfile;
 import java.util.ArrayList;
 import java.util.List;
 import net.kyori.adventure.text.Component;
@@ -13,9 +15,14 @@ import tools.archers.smpcore.Text;
 public final class Icon {
     private final ItemStack item;
     private final List<Component> lore = new ArrayList<>();
+    /** One of the game's own skins on a head. Not on the item while it is edited: the server would look up at Mojang whose it is. */
+    private final ResolvableProfile skin;
 
     private Icon(ItemStack item) {
         this.item = item;
+        ResolvableProfile profile = item.getData(DataComponentTypes.PROFILE);
+        skin = profile != null && profile.uuid() == null && profile.name() == null ? profile : null;
+        if (skin != null) item.unsetData(DataComponentTypes.PROFILE);
         List<Component> existing = item.getItemMeta() == null ? null : item.getItemMeta().lore();
         if (existing != null) lore.addAll(existing);
     }
@@ -77,6 +84,7 @@ public final class Icon {
 
     public ItemStack build() {
         item.editMeta(this::finish);
+        if (skin != null) item.setData(DataComponentTypes.PROFILE, skin);
         return item;
     }
 

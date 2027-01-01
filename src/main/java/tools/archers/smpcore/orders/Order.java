@@ -45,6 +45,9 @@ public final class Order {
 
     public long id() { return id; }
     public UUID owner() { return owner; }
+    public String ownerName() { return ownerName; }
+    /** An NPC's order, see {@link Orders#show}. */
+    public boolean npc() { return id < 0; }
     public String item() { return item; }
     public int amount() { return amount; }
     public int delivered() { return delivered; }
@@ -64,8 +67,12 @@ public final class Order {
     static byte[] pack(List<ItemStack> items) {
         try (ByteArrayOutputStream bytes = new ByteArrayOutputStream(); DataOutputStream out = new DataOutputStream(bytes)) {
             out.writeInt(items.size());
+            ItemStack last = null;
+            byte[] data = null;
             for (ItemStack item : items) {
-                byte[] data = item.serializeAsBytes();
+                // A big order is thousands of equal stacks, written again with every delivery
+                if (last == null || !item.equals(last)) data = item.serializeAsBytes();
+                last = item;
                 out.writeInt(data.length);
                 out.write(data);
             }

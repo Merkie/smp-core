@@ -31,8 +31,9 @@ public final class Database implements AutoCloseable {
           blocks_placed INTEGER NOT NULL DEFAULT 0,
           blocks_broken INTEGER NOT NULL DEFAULT 0,
           money_sold INTEGER NOT NULL DEFAULT 0,
-          money_spent INTEGER NOT NULL DEFAULT 0
-        )""",
+          money_spent INTEGER NOT NULL DEFAULT 0,
+          npc INTEGER NOT NULL DEFAULT 0
+        )""", // npc: 1 for somebody another plugin made up (see economy/Npcs)
         "CREATE INDEX IF NOT EXISTS players_name ON players (name COLLATE NOCASE)",
         "CREATE TABLE IF NOT EXISTS settings (uuid TEXT NOT NULL, setting TEXT NOT NULL, enabled INTEGER NOT NULL, PRIMARY KEY (uuid, setting))",
         "CREATE TABLE IF NOT EXISTS sell_progress (uuid TEXT NOT NULL, category TEXT NOT NULL, earned INTEGER NOT NULL, PRIMARY KEY (uuid, category))",
@@ -92,6 +93,7 @@ public final class Database implements AutoCloseable {
     private static void migrate(Statement statement) throws SQLException {
         addColumn(statement, "spawners", "rate", "REAL NOT NULL DEFAULT 1.0");
         addColumn(statement, "plus", "expires", "INTEGER NOT NULL DEFAULT 0");
+        addColumn(statement, "players", "npc", "INTEGER NOT NULL DEFAULT 0");
     }
 
     private static void addColumn(Statement statement, String table, String column, String type) throws SQLException {

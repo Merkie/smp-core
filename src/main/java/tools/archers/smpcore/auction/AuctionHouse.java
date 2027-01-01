@@ -4,9 +4,11 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Database;
@@ -23,9 +25,22 @@ import tools.archers.smpcore.settings.Setting;
 /**
  * Player listings. Each listing holds the real item until it is bought, taken back, or (after it
  * expires) reclaimed from "Your Items".
+ *
+ * An NPC's listings (see {@link tools.archers.smpcore.economy.Npcs}) are in memory only and have ids below 0. The plugin that runs
+ * the NPCs shows them again after a restart, and keeps the NPCs' money itself.
  */
 public final class AuctionHouse {
-    public record Listing(long id, UUID seller, String sellerName, ItemStack item, long price, long created, long expires) {
+    /** key and words are the item's, worked out once: /ah looks at every listing each time it opens. */
+    public record Listing(long id, UUID seller, String sellerName, ItemStack item, long price, long created, long expires, String key, String words) {
+        Listing(long id, UUID seller, String sellerName, ItemStack item, long price, long created, long expires) {
+            this(id, seller, sellerName, item, price, created, expires, Catalog.key(item),
+                (Catalog.name(item) + " " + item.getType().getKey().getKey()).toLowerCase(Locale.ROOT));
+        }
+
+        public boolean npc() {
+            return id < 0;
+        }
+
         public boolean expired(long now) {
             return now >= expires;
         }
@@ -42,6 +57,7 @@ public final class AuctionHouse {
     private final Database db;
     private final Accounts accounts;
     private final Map<Long, Listing> listings = new LinkedHashMap<>();
+    private long lastNpc;
 
     public AuctionHouse(Database db, Accounts accounts) {
         this.db = db;
@@ -70,7 +86,8 @@ public final class AuctionHouse {
         Listing listing = listings.get(id);
         if (listing == null || listing.expired(System.currentTimeMillis())) return false;
         db.update("UPDATE listings SET expires = 0 WHERE id = ?", id);
-        listings.put(id, new Listing(id, listing.seller(), listing.sellerName(), listing.item(), listing.price(), listing.created(), 0));
+        if (listing.npc()) listings.remove(id);
+        else listings.put(id, new Listing(id, listing.seller(), listing.sellerName(), listing.item(), listing.price(), listing.created(), 0));
         return true;
     }
 
@@ -94,21 +111,62 @@ public final class AuctionHouse {
         return listing;
     }
 
+    /** Lists something for an NPC. */
+    public Listing show(UUID npc, String name, ItemStack item, long price, long created, long expires) {
+        Listing listing = new Listing(--lastNpc, npc, name, item.clone(), price, created, expires);
+        listings.put(listing.id(), listing);
+        return listing;
+    }
+
+    /** Takes an NPC's listing away. */
+    public void hide(long id) {
+        if (id < 0) listings.remove(id);
+    }
+
+    /**
+     * An NPC buys a player's listing: the seller is paid and told, and the item is gone. What it costs
+     * the NPC is up to the caller. False if the listing isn't there any more.
+     */
+    public boolean buyAs(UUID npc, String name, long id) {
+        Listing listing = listings.get(id);
+        if (listing == null || listing.npc() || listing.expired(System.currentTimeMillis())) return false;
+        long toSeller = afterTax(listing.price());
+        db.transaction(() -> {
+            accounts.deposit(listing.seller(), toSeller);
+            db.update("DELETE FROM listings WHERE id = ?", id);
+        });
+        listings.remove(id);
+        tellSeller(listing, name, toSeller);
+        Bukkit.getPluginManager().callEvent(new ListingSoldEvent(listing, npc, name));
+        return true;
+    }
+
+    private static long afterTax(long price) {
+        java.math.BigDecimal tax = java.math.BigDecimal.valueOf(SMPCore.get().getConfig().getDouble("auction.tax-percent"));
+        return price - java.math.BigDecimal.valueOf(price).multiply(tax)
+            .divide(java.math.BigDecimal.valueOf(100), 0, java.math.RoundingMode.DOWN).longValueExact();
+    }
+
+    private static void tellSeller(Listing listing, String buyer, long paid) {
+        SMPCore.get().effects().alert(listing.seller(), Setting.AUCTION_ALERTS, Text.of(buyer, Text.NAME, " bought your ", Text.GRAY,
+            describe(listing.item()), Text.NAME, " for ", Text.GRAY, Money.brief(paid), Text.MONEY, ".", Text.GRAY));
+    }
+
     /** Buys a listing: money moves (less the configured tax), the buyer gets the item, the seller an alert. */
     public Result buy(Player buyer, long id) {
         Listing listing = listings.get(id);
         if (listing == null || listing.expired(System.currentTimeMillis())) return Result.GONE;
         if (listing.seller().equals(buyer.getUniqueId())) return Result.OWN;
         if (Items.room(buyer, listing.item()) < listing.item().getAmount()) return Result.FULL;
-        java.math.BigDecimal tax = java.math.BigDecimal.valueOf(SMPCore.get().getConfig().getDouble("auction.tax-percent"));
-        long toSeller = listing.price() - java.math.BigDecimal.valueOf(listing.price()).multiply(tax)
-            .divide(java.math.BigDecimal.valueOf(100), 0, java.math.RoundingMode.DOWN).longValueExact();
+        long toSeller = afterTax(listing.price());
         boolean[] paid = new boolean[1];
         db.transaction(() -> {
             if (!accounts.withdraw(buyer.getUniqueId(), listing.price())) return;
             accounts.addSpent(buyer.getUniqueId(), listing.price());
-            accounts.deposit(listing.seller(), toSeller);
-            db.update("DELETE FROM listings WHERE id = ?", id);
+            if (!listing.npc()) {
+                accounts.deposit(listing.seller(), toSeller);
+                db.update("DELETE FROM listings WHERE id = ?", id);
+            }
             paid[0] = true;
         });
         if (!paid[0]) return Result.FUNDS;
@@ -116,8 +174,8 @@ public final class AuctionHouse {
         Items.give(buyer, listing.item());
         PlayerSaves.now(buyer);
         buyer.sendMessage(Text.of("Purchased", Text.accent(), " " + describe(listing.item()) + " from ", Text.GRAY, listing.sellerName(), Text.accent(), "!", Text.GRAY));
-        SMPCore.get().effects().alert(listing.seller(), Setting.AUCTION_ALERTS, Text.of(buyer.getName(), Text.NAME, " bought your ", Text.GRAY,
-            describe(listing.item()), Text.NAME, " for ", Text.GRAY, Money.brief(toSeller), Text.MONEY, ".", Text.GRAY));
+        tellSeller(listing, buyer.getName(), toSeller);
+        Bukkit.getPluginManager().callEvent(new ListingSoldEvent(listing, buyer.getUniqueId(), buyer.getName()));
         return Result.OK;
     }
 

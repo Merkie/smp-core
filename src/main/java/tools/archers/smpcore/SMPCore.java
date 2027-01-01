@@ -32,6 +32,7 @@ import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.crates.Crates;
 import tools.archers.smpcore.cupid.CupidModel;
 import tools.archers.smpcore.economy.Accounts;
+import tools.archers.smpcore.economy.Npcs;
 import tools.archers.smpcore.economy.Shards;
 import tools.archers.smpcore.homes.Homes;
 import tools.archers.smpcore.menu.Menu;
@@ -68,6 +69,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
 
     private Database database;
     private Accounts accounts;
+    private Npcs npcs;
     private volatile Catalog catalog;
     private volatile SellService sell;
     private AuctionHouse auctions;
@@ -128,6 +130,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
             return;
         }
         accounts = new Accounts(database, () -> Math.max(0, Money.parse(getConfig().getString("starting-balance", "0"))));
+        npcs = new Npcs(database);
         settings = new Settings(database);
         effects = new SettingEffects(this, settings);
         auctions = new AuctionHouse(database, accounts);
@@ -398,6 +401,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
 
     public Database database() { return database; }
     public Accounts accounts() { return accounts; }
+    public Npcs npcs() { return npcs; }
     public Catalog catalog() { return catalog; }
     public SellService sell() { return sell; }
     public AuctionHouse auctions() { return auctions; }

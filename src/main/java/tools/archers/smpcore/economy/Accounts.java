@@ -91,7 +91,8 @@ public final class Accounts {
         return db.first("SELECT name FROM players WHERE uuid = ?", r -> r.getString(1), uuid).orElse("?");
     }
 
+    /** Everybody who has played here, without NPCs: the suggestions of admin commands. */
     public java.util.List<String> names() {
-        return db.query("SELECT name FROM players ORDER BY name COLLATE NOCASE", r -> r.getString(1));
+        return db.query("SELECT name FROM players WHERE npc = 0 ORDER BY name COLLATE NOCASE", r -> r.getString(1));
     }
 }

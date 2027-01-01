@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -25,6 +26,10 @@ import tools.archers.smpcore.cupid.CupidSet;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.settings.Setting;
 
+/**
+ * Buy orders. An NPC's orders (see {@link tools.archers.smpcore.economy.Npcs}) are in memory only and have ids below 0. The plugin that
+ * runs the NPCs shows them again after a restart, keeps their money, and does what it wants with what is delivered.
+ */
 public final class Orders {
     /** Something a player can order: any survival item, plus each enchanted book and potion in the catalog. */
     public record Orderable(String key, ItemStack icon, String name) {}
@@ -38,6 +43,8 @@ public final class Orders {
     private final Accounts accounts;
     private final Map<Long, Order> orders = new LinkedHashMap<>();
     private List<Orderable> orderables;
+    private Map<String, Orderable> byKey = Map.of();
+    private long lastNpc;
 
     public Orders(Database db, Accounts accounts) {
         this.db = db;
@@ -63,6 +70,7 @@ public final class Orders {
             if (entry.key().contains("[")) all.put(entry.key(), new Orderable(entry.key(), entry.icon(), entry.name()));
         }
         orderables = all.values().stream().sorted(Comparator.comparing(o -> o.name().toLowerCase(Locale.ROOT))).toList();
+        byKey = all;
         return orderables;
     }
 
@@ -72,7 +80,8 @@ public final class Orders {
     }
 
     public Optional<Orderable> orderable(String key) {
-        return orderables().stream().filter(o -> o.key().equals(key)).findFirst();
+        orderables();
+        return Optional.ofNullable(byKey.get(key));
     }
 
     public ItemStack icon(Order order) {
@@ -124,6 +133,43 @@ public final class Orders {
         return order;
     }
 
+    /** Opens an order for an NPC. */
+    public Order show(UUID npc, String name, String item, int amount, int delivered, long price, long created, long expires) {
+        Order order = new Order(--lastNpc, npc, name, item, amount, delivered, price, created, expires, true, new ArrayList<>());
+        orders.put(order.id, order);
+        return order;
+    }
+
+    /** What an NPC's order has now, after other NPCs delivered to it. It closes when that is all of it. */
+    public void progress(Order order, int delivered) {
+        if (!order.npc()) return;
+        order.delivered = Math.min(order.amount, delivered);
+        if (order.remaining() == 0) hide(order);
+    }
+
+    /** Takes an NPC's order away. Somebody who has its delivery chest open gets their items back. */
+    public void hide(Order order) {
+        if (!order.npc()) return;
+        order.open = false;
+        orders.remove(order.id);
+    }
+
+    /**
+     * An NPC delivers plain items to a player's order, and the owner is told. Paying the NPC is up to the caller. Returns how many
+     * were taken, which is less than count when the order needs less.
+     */
+    public int deliverAs(String name, Order order, int count) {
+        Orderable item = orderable(order.item).orElse(null);
+        if (order.npc() || !order.open || order.expires <= System.currentTimeMillis() || item == null) return 0;
+        int taken = Math.min(count, order.remaining());
+        if (taken <= 0) return 0;
+        List<ItemStack> stored = new ArrayList<>(order.stored.stream().map(ItemStack::clone).toList());
+        store(stored, item.icon().asQuantity(taken));
+        take(order, stored, taken, () -> {});
+        tellOwner(order, name, taken);
+        return taken;
+    }
+
     /**
      * Delivers matching items to an order, up to what it still needs, and pays the deliverer.
      * Returns the items that weren't taken.
@@ -147,31 +193,48 @@ public final class Orders {
             if (take < item.getAmount()) kept.add(item.clone().subtract(take));
         }
         if (taken == 0) return kept;
-        int delivered = order.delivered + taken;
-        boolean open = delivered < order.amount;
         long pay = order.price * taken;
         int count = taken;
-        try { db.transaction(() -> {
-            accounts.deposit(deliverer.getUniqueId(), pay);
-            accounts.addSpent(order.owner, pay);
-            db.update("UPDATE orders SET delivered = ?, open = ?, stored = ? WHERE id = ?", delivered, open ? 1 : 0, Order.pack(stored), order.id);
-        }); } catch (ArithmeticException e) {
+        try { take(order, stored, taken, () -> accounts.deposit(deliverer.getUniqueId(), pay)); }
+        catch (ArithmeticException e) {
             deliverer.sendMessage(Text.error(e.getMessage()));
             return items;
         }
-        order.delivered = delivered;
-        order.open = open;
-        order.stored.clear();
-        order.stored.addAll(stored);
         PlayerSaves.soon(deliverer);
         String name = name(order);
         deliverer.sendMessage(Text.of("+" + Money.brief(pay), Text.MONEY));
         SMPCore.get().effects().hotbar(deliverer, Text.of("Delivered " + count + " " + name + " for ", Text.GRAY, Money.brief(pay), Text.MONEY));
+        tellOwner(order, deliverer.getName(), count);
+        Bukkit.getPluginManager().callEvent(new OrderDeliveredEvent(order, deliverer, count));
+        return kept;
+    }
+
+    /** Adds taken items to an order. pay runs in the same transaction. An NPC has no use for the items, so they are gone. */
+    private void take(Order order, List<ItemStack> stored, int taken, Runnable pay) {
+        int delivered = order.delivered + taken;
+        boolean open = delivered < order.amount;
+        db.transaction(() -> {
+            pay.run();
+            if (order.npc()) return;
+            accounts.addSpent(order.owner, order.price * taken);
+            db.update("UPDATE orders SET delivered = ?, open = ?, stored = ? WHERE id = ?", delivered, open ? 1 : 0, Order.pack(stored), order.id);
+        });
+        order.delivered = delivered;
+        order.open = open;
+        if (order.npc()) {
+            if (!open) orders.remove(order.id);
+            return;
+        }
+        order.stored.clear();
+        order.stored.addAll(stored);
+    }
+
+    private void tellOwner(Order order, String deliverer, int count) {
+        String name = name(order);
         SMPCore.get().effects().alert(order.owner, Setting.ORDER_ALERTS,
-            Text.of(deliverer.getName(), Text.NAME, " delivered " + count + " " + name + " to your order.", Text.GRAY));
+            Text.of(deliverer, Text.NAME, " delivered " + count + " " + name + " to your order.", Text.GRAY));
         if (!order.open) SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS,
             Text.of("Your order for " + order.amount + " " + name + " is complete. Collect it in ", Text.GRAY, "/orders", Text.accent(), ".", Text.GRAY));
-        return kept;
     }
 
     /** Special items look like the plain one that was ordered, but aren't: Amethyst items are gone after a few days. */
@@ -202,6 +265,10 @@ public final class Orders {
     /** Closes an open order and refunds what hasn't been delivered. */
     public void cancel(Order order) {
         if (!order.open) return;
+        if (order.npc()) {
+            hide(order);
+            return;
+        }
         long refund = order.price * order.remaining();
         db.transaction(() -> {
             accounts.deposit(order.owner, refund);
@@ -215,7 +282,7 @@ public final class Orders {
     public void expire() {
         long now = System.currentTimeMillis();
         for (Order order : List.copyOf(orders.values())) {
-            if (!order.open || order.expires > now) continue;
+            if (!order.open || order.npc() || order.expires > now) continue;
             long refund = order.price * order.remaining();
             try { cancel(order); }
             catch (ArithmeticException e) {
