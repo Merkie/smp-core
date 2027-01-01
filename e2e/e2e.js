@@ -883,6 +883,10 @@ try {
     await tester.say('/gamerule keep_inventory false')
     await tester.say('/smp config set teams.friendly-fire false')
     for (const piece of ['leather_helmet', 'chainmail_chestplate', 'chainmail_leggings', 'chainmail_boots']) await tester.say(`/clear Buyer ${piece}`)
+    // Whoever did it is still in combat, and gets nowhere until that is over
+    await tester.say('/rtp nether')
+    await tester.expectMessage(/^You are in combat\. Wait \d+ seconds\.$/)
+    await tester.expectActionBar(/^You are no longer in combat\.$/, 20000)
   })
 
   await step('/rtp lands on safe ground in each dimension', async () => {

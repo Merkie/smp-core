@@ -226,7 +226,7 @@ try {
       await buyer.click(23)
       await buyer.expectMessage(/^You bought 16 Ender Pearl/)
       await buyer.close()
-      await sleep(13000) // /sell and /shop are written within about ten seconds
+      await sleep(2500) // /sell and /shop are written about a second later
     })
   }
   console.log(`${passed} checks passed`)
