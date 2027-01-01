@@ -19,6 +19,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import tools.archers.smpcore.Database;
+import tools.archers.smpcore.Online;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.economy.Accounts;
@@ -48,11 +49,11 @@ public final class Teams implements Listener {
         this.db = db;
         this.accounts = accounts;
         homes = new TeamHomes(db);
-        for (Team team : db.query("SELECT id, name, owner, created FROM teams",
+        for (Team team : db.load("team", "SELECT id, name, owner, created FROM teams",
             r -> new Team(r.getLong(1), r.getString(2), UUID.fromString(r.getString(3)), r.getLong(4)))) {
             teams.put(team.id, team);
         }
-        db.query("SELECT uuid, team, joined FROM team_members", r -> {
+        db.load("team member", "SELECT uuid, team, joined FROM team_members", r -> {
             Team team = teams.get(r.getLong(2));
             UUID uuid = UUID.fromString(r.getString(1));
             if (team != null) {
@@ -112,9 +113,11 @@ public final class Teams implements Listener {
     public void invite(Player leader, String targetName) {
         Team team = leading(leader);
         if (team == null) return;
-        Player target = Bukkit.getPlayerExact(targetName);
+        Player target = Online.find(leader, targetName);
         if (target == null) {
             leader.sendMessage(Text.error("That player isn't online."));
+        } else if (SMPCore.get().ignores().refuses(target, leader)) {
+            return;
         } else if (teamOf(target.getUniqueId()) != null) {
             leader.sendMessage(Text.error(target.getName() + " is already in a team."));
         } else if (!SMPCore.get().settings().on(target, Setting.TEAM_INVITES)) {
@@ -224,7 +227,11 @@ public final class Teams implements Listener {
             player.sendMessage(Text.error("You are not in a team."));
             return;
         }
-        tell(team, Text.of("[Team] ", Text.NAME, player.getName(), Text.WHITE, ": ", Text.GRAY, message, Text.WHITE));
+        Component line = Text.of("[Team] ", Text.NAME, player.getName(), Text.WHITE, ": ", Text.GRAY, message, Text.WHITE);
+        for (UUID uuid : team.members.keySet()) {
+            Player member = Bukkit.getPlayer(uuid);
+            if (member != null && !SMPCore.get().ignores().isIgnoring(member, player)) member.sendMessage(line);
+        }
     }
 
     /** Team members can't hurt each other unless friendly fire is on. */

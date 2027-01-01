@@ -132,21 +132,26 @@ public final class SellService {
     }
 
     public Sale sell(Player player, List<ItemStack> items) {
+        return sell(player, items, () -> {});
+    }
+
+    /** with: database work that belongs to this sale, so that it happens together with the payment or not at all. */
+    public Sale sell(Player player, List<ItemStack> items, Runnable with) {
         List<ItemStack> originals = items.stream().map(ItemStack::clone).toList();
-        try { return sellChecked(player, items.stream().map(ItemStack::clone).toList()); }
+        try { return sellChecked(player, items.stream().map(ItemStack::clone).toList(), with); }
         catch (ArithmeticException e) {
             player.sendMessage(tools.archers.smpcore.Text.error("That sale would exceed the supported amount. Your items were kept."));
             return new Sale(0, 0, originals);
         }
     }
 
-    private Sale sellChecked(Player player, List<ItemStack> items) {
+    private Sale sellChecked(Player player, List<ItemStack> items, Runnable with) {
         List<ItemStack> sold = new ArrayList<>();
         List<ItemStack> kept = new ArrayList<>();
         for (ItemStack item : items) sort(item, sold, kept);
         if (sold.isEmpty()) return new Sale(0, 0, kept);
 
-        return payout(player.getUniqueId(), sold.stream().map(item -> new Stock(item.asOne(), item.getAmount())).toList(), kept, () -> {});
+        return payout(player.getUniqueId(), sold.stream().map(item -> new Stock(item.asOne(), item.getAmount())).toList(), kept, with);
     }
 
     private Sale payout(UUID uuid, List<Stock> sold, List<ItemStack> kept, Runnable persist) {
@@ -219,6 +224,7 @@ public final class SellService {
     public boolean sellable(ItemStack item) {
         if (tools.archers.smpcore.amethyst.AmethystItems.isAmethyst(item)) return false;
         if (tools.archers.smpcore.cupid.CupidSet.isCupid(item) || tools.archers.smpcore.Items.isKept(item)) return false;
+        if (tools.archers.smpcore.homes.Homes.isHomeBed(item)) return false; // what it replaced comes back, so it would be free money
         if (item.getItemMeta() instanceof BundleMeta bundle && bundle.hasItems()) return false;
         if (item.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox box && !box.getInventory().isEmpty()) return false;
         return catalog.price(item) > 0;

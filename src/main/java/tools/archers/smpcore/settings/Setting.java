@@ -13,7 +13,7 @@ public enum Setting {
     CHAT_SERVER_MESSAGES(Material.WARPED_SIGN, "Chat Server Messages", true, false, true),
     HOTBAR_SERVER_MESSAGES(Material.CRIMSON_SIGN, "Hotbar Server Messages", true, false, true),
     PAY_ALERTS(Material.CHERRY_SIGN, "Pay Alerts", true, false, true),
-    BOUNTY_ALERTS(Material.BAMBOO_SIGN, "Bounty Alerts", true, false, false),
+    BOUNTY_ALERTS(Material.BAMBOO_SIGN, "Bounty Alerts", true, false, true),
     AUCTION_ALERTS(Material.ACACIA_SIGN, "Auction Alerts", true, false, true),
     ORDER_ALERTS(Material.PALE_OAK_SIGN, "Order Alerts", true, false, true),
     DUEL_ALERTS(Material.SPRUCE_SIGN, "Duel Alerts", true, false, false),

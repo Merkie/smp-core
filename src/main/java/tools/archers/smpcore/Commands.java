@@ -1,5 +1,6 @@
 package tools.archers.smpcore;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -10,7 +11,6 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
@@ -24,15 +24,18 @@ import tools.archers.smpcore.auction.YourListingsMenu;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.catalog.Group;
 import tools.archers.smpcore.catalog.SellCategory;
+import tools.archers.smpcore.combat.BountyMenu;
 import tools.archers.smpcore.crates.CrateMenu;
 import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.economy.Shards;
+import tools.archers.smpcore.homes.Home;
 import tools.archers.smpcore.homes.HomesMenu;
 import tools.archers.smpcore.menu.ConfirmMenu;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.orders.OrdersMenu;
 import tools.archers.smpcore.sell.ProgressMenu;
+import tools.archers.smpcore.sell.QuickSell;
 import tools.archers.smpcore.sell.SellHistoryMenu;
 import tools.archers.smpcore.sell.SellMenu;
 import tools.archers.smpcore.sell.SellMultiMenu;
@@ -44,6 +47,7 @@ import tools.archers.smpcore.shop.ShopMenu;
 import tools.archers.smpcore.stats.Board;
 import tools.archers.smpcore.stats.LeaderboardMenu;
 import tools.archers.smpcore.stats.LeaderboardsMenu;
+import tools.archers.smpcore.stats.StatsMenu;
 import tools.archers.smpcore.teams.Team;
 import tools.archers.smpcore.teams.TeamLeaderboardMenu;
 import tools.archers.smpcore.teams.TeamMenu;
@@ -74,6 +78,8 @@ public final class Commands implements TabExecutor {
                 case "keys" -> keys(sender, args);
                 case "msg" -> message(sender, args);
                 case "reply" -> reply(sender, args);
+                case "playtime" -> playtime(sender, args);
+                case "ping" -> ping(sender, args);
                 default -> {
                     if (!(sender instanceof Player player)) {
                         sender.sendMessage(Text.error("Only players can use this."));
@@ -102,6 +108,8 @@ public final class Commands implements TabExecutor {
                 else new SellMultiMenu(player).open(player);
             }
             case "sellhistory" -> new SellHistoryMenu(player, new SellHistoryMenu.View(0, 0, Group.ALL)).open(player);
+            case "sellall" -> QuickSell.all(player);
+            case "sellhand" -> QuickSell.hand(player);
             case "worth" -> worth(player, rest);
             case "ah" -> {
                 if (args.length >= 1 && args[0].equalsIgnoreCase("sell")) {
@@ -147,10 +155,13 @@ public final class Commands implements TabExecutor {
                     new HomesMenu(player).open(player);
                     return;
                 }
-                plugin.homes().of(player.getUniqueId()).stream()
-                    .filter(h -> args[0].equals(String.valueOf(h.slot())) || args[0].equalsIgnoreCase(h.name())).findFirst()
-                    .ifPresentOrElse(home -> plugin.homes().teleport(player, home), () -> player.sendMessage(Text.error("You don't have a home called " + args[0] + ".")));
+                plugin.homes().find(player, rest).ifPresent(home -> plugin.homes().teleport(player, home));
             }
+            case "delhome" -> {
+                if (args.length == 0) player.sendMessage(Text.error("Usage: /delhome (number or name)"));
+                else plugin.homes().find(player, rest).ifPresent(home -> plugin.homes().delete(player, home));
+            }
+            case "renamehome" -> renameHome(player, args);
             case "sethome" -> {
                 Integer slot = null;
                 if (args.length > 0) {
@@ -163,6 +174,23 @@ public final class Commands implements TabExecutor {
                 }
                 plugin.homes().startSetHome(player, slot);
             }
+            case "bounty" -> {
+                if (args.length == 0) new BountyMenu(player, 0).open(player);
+                else if (args.length == 3 && args[0].equalsIgnoreCase("add")) plugin.bounties().add(player, args[1], args[2]);
+                else player.sendMessage(Text.error("Usage: /bounty add (player) (amount)"));
+            }
+            case "ignore" -> {
+                if (args.length == 0) plugin.ignores().show(player);
+                else plugin.ignores().add(player, args[0]);
+            }
+            case "unignore" -> {
+                if (args.length == 0) plugin.ignores().show(player);
+                else plugin.ignores().remove(player, args[0]);
+            }
+            case "stats" -> {
+                plugin.stats().saveAll(false);
+                account(player, args).ifPresent(account -> new StatsMenu(player, account.uuid()).open(player));
+            }
             case "nightvision" -> {
                 boolean on = !plugin.settings().on(player, Setting.NIGHT_VISION);
                 plugin.settings().set(player.getUniqueId(), Setting.NIGHT_VISION, on);
@@ -173,7 +201,22 @@ public final class Commands implements TabExecutor {
         }
     }
 
+    /** A home's name can have spaces, so the first words that are one of their homes count as the old name. */
+    private void renameHome(Player player, String[] args) {
+        List<Home> homes = plugin.homes().of(player.getUniqueId());
+        for (int words = args.length - 1; words > 0; words--) {
+            String old = String.join(" ", Arrays.copyOf(args, words));
+            Optional<Home> home = homes.stream().filter(h -> h.isCalled(old)).findFirst();
+            if (home.isEmpty()) continue;
+            plugin.homes().rename(player, home.get(), String.join(" ", Arrays.copyOfRange(args, words, args.length)));
+            return;
+        }
+        if (args.length < 2) player.sendMessage(Text.error("Usage: /renamehome (number or name) (new name)"));
+        else plugin.homes().find(player, args[0]); // says that there is none
+    }
+
     private void crates(Player player, String[] args) {
+        if (plugin.combat().stops(player)) return;
         if (args.length > 0 && args[0].equalsIgnoreCase("menu")) {
             new CrateMenu.HubMenu(player).open(player);
             return;
@@ -218,6 +261,28 @@ public final class Commands implements TabExecutor {
             first = false;
         }
         sender.sendMessage(line);
+    }
+
+    /** The player named in args, or the sender themselves. Tells them if there is none. */
+    private Optional<Accounts.Account> account(CommandSender sender, String[] args) {
+        Optional<Accounts.Account> found = plugin.accounts().find(args.length > 0 ? args[0] : sender.getName());
+        if (found.isEmpty()) sender.sendMessage(Text.error("This user does not exist."));
+        return found;
+    }
+
+    private void playtime(CommandSender sender, String[] args) {
+        plugin.stats().saveAll(false);
+        account(sender, args).flatMap(account -> plugin.stats().of(account.uuid())).ifPresent(stats -> {
+            String time = Text.duration(Duration.ofSeconds(stats.playtime()));
+            if (args.length == 0) sender.sendMessage(Text.of("You have played for ", Text.GRAY, time, Text.WHITE, ".", Text.GRAY));
+            else sender.sendMessage(Text.of(stats.name(), Text.NAME, " has played for ", Text.GRAY, time, Text.WHITE, ".", Text.GRAY));
+        });
+    }
+
+    private void ping(CommandSender sender, String[] args) {
+        Player target = args.length > 0 ? Online.find(sender, args[0]) : sender instanceof Player player ? player : null;
+        if (target == null) sender.sendMessage(Text.error("That player isn't online."));
+        else sender.sendMessage(Text.of(target == sender ? "Your" : target.getName() + "'s", Text.NAME, " ping is ", Text.GRAY, target.getPing() + "ms", Text.WHITE, ".", Text.GRAY));
     }
 
     private void worth(Player player, String query) {
@@ -337,7 +402,7 @@ public final class Commands implements TabExecutor {
             sender.sendMessage(Text.error("Usage: /msg (player) (message)"));
             return;
         }
-        Player target = Bukkit.getPlayerExact(args[0]);
+        Player target = Online.find(sender, args[0]);
         if (target == null) {
             sender.sendMessage(Text.error("That player isn't online."));
             return;
@@ -347,7 +412,7 @@ public final class Commands implements TabExecutor {
 
     private void reply(CommandSender sender, String[] args) {
         UUID last = sender instanceof Player player ? lastMessaged.get(player.getUniqueId()) : null;
-        Player target = last == null ? null : Bukkit.getPlayer(last);
+        Player target = last == null ? null : Online.find(sender, last);
         if (target == null) sender.sendMessage(Text.error("You have nobody to reply to."));
         else if (args.length == 0) sender.sendMessage(Text.error("Usage: /r (message)"));
         else deliver(sender, target, String.join(" ", args));
@@ -366,6 +431,13 @@ public final class Commands implements TabExecutor {
         if (sender instanceof Player player && !plugin.settings().on(player, Setting.PRIVATE_MESSAGES)) {
             sender.sendMessage(Text.error("Turn on private messages in /settings first."));
             return;
+        }
+        if (sender instanceof Player player) {
+            if (plugin.ignores().refuses(target, player)) return;
+            if (plugin.ignores().isIgnoring(player, target)) { // they couldn't answer
+                player.sendMessage(Text.error("You are ignoring " + target.getName() + "."));
+                return;
+            }
         }
         sender.sendMessage(Text.of("YOU", Text.NAME, " -> ", Text.GRAY, target.getName(), Text.NAME, ": ", Text.GRAY, message, Text.WHITE));
         target.sendMessage(Text.of(sender.getName(), Text.NAME, " -> ", Text.GRAY, "YOU", Text.NAME, ": ", Text.GRAY, message, Text.WHITE));
@@ -479,11 +551,13 @@ public final class Commands implements TabExecutor {
                 };
             }
             case "eco" -> args.length == 1 ? List.of("give", "take", "set") : args.length == 2 ? null : List.of();
-            case "pay", "balance", "shards", "keys", "tpa", "tpahere" -> args.length == 1 ? null : List.of();
+            case "pay", "balance", "shards", "keys", "tpa", "tpahere", "ignore", "stats", "playtime", "ping" -> args.length == 1 ? null : List.of();
+            case "bounty" -> args.length == 1 ? List.of("add") : args.length == 2 ? null : List.of();
+            case "unignore" -> args.length == 1 && sender instanceof Player p ? plugin.ignores().names(p) : List.of();
             case "crates" -> args.length == 1 ? Stream.concat(Stream.of("menu"), CrateType.ids().stream()).toList() : List.of();
             case "tpaccept", "tpadeny" -> args.length == 1 && sender instanceof Player p ? plugin.requests().requesters(p) : List.of();
             case "tpacancel" -> args.length == 1 && sender instanceof Player p ? plugin.requests().asked(p) : List.of();
-            case "home" -> args.length == 1 && sender instanceof Player p
+            case "home", "delhome", "renamehome" -> args.length == 1 && sender instanceof Player p
                 ? plugin.homes().of(p.getUniqueId()).stream().map(h -> h.name() != null ? h.name() : String.valueOf(h.slot())).toList() : List.of();
             case "sethome" -> {
                 if (args.length != 1 || !(sender instanceof Player p)) yield List.of();

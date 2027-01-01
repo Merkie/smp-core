@@ -4,9 +4,6 @@ import java.util.List;
 import java.util.Map;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
-import tools.archers.smpcore.Items;
-import tools.archers.smpcore.Money;
-import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.catalog.SellCategory;
@@ -32,15 +29,6 @@ public final class SellMenu extends Menu {
     @Override
     public void closed(Player player) {
         List<ItemStack> items = takeStorage();
-        if (items.isEmpty()) return;
-        SellService.Sale sale = SMPCore.get().sell().sell(player, items);
-        Items.give(player, sale.kept());
-        if (sale.total() > 0) {
-            PlayerSaves.soon(player);
-            player.updateInventory(); // worth tooltips follow a new multiplier
-            player.sendMessage(Text.of("+" + Money.brief(sale.total()), Text.MONEY));
-            SMPCore.get().effects().hotbar(player, Text.of("Sold " + sale.count() + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
-        }
-        if (!sale.kept().isEmpty()) player.sendMessage(Text.of("Items that can't be sold were returned to you.", Text.GRAY));
+        if (!items.isEmpty()) QuickSell.sell(player, items);
     }
 }

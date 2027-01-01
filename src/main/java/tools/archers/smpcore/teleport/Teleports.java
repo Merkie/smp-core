@@ -24,9 +24,10 @@ public final class Teleports {
 
     /**
      * Counts down teleport-delay-seconds, then runs go. Starting another countdown replaces this
-     * one; quitting or dying ends it without running go.
+     * one; quitting, dying or being hit ends it without running go. Nobody gets one in a fight.
      */
     public static void countdown(Player player, Runnable go) {
+        if (SMPCore.get().combat().stops(player)) return;
         int seconds = (int) Math.max(0, SMPCore.get().getConfig().getLong("teleport-delay-seconds", 5));
         stop(player);
         if (seconds == 0) {
@@ -65,6 +66,13 @@ public final class Teleports {
     public static void stop(Player player) {
         BukkitTask task = counting.remove(player.getUniqueId());
         if (task != null) task.cancel();
+    }
+
+    /** Ends the player's countdown and tells them why. Nothing happens if there is none. */
+    public static void cancel(Player player, String why) {
+        if (!counting.containsKey(player.getUniqueId())) return;
+        stop(player);
+        SMPCore.get().effects().tell(player, Text.of(why, Text.RED));
     }
 
     public static void stopAll() {

@@ -131,7 +131,8 @@ public final class SettingEffects implements Listener {
     }
 
     /**
-     * Team chat goes to the team only; everyone else's chat skips players with Public Chat off.
+     * Team chat goes to the team only; everyone else's chat skips players with Public Chat off. Nobody gets
+     * chat from somebody they ignore.
      * Display Rank (a + setting, so only + players have it) puts BagelSMP's "+" before their name.
      * Clicking a message sends /tpa to its writer; hovering shows their stats.
      */
@@ -144,6 +145,7 @@ public final class SettingEffects implements Listener {
             SMPCore.later(() -> sender.sendMessage(Text.error("You are not in a team. Turn off team chat in /settings.")));
             return;
         }
+        event.viewers().removeIf(viewer -> viewer instanceof Player p && SMPCore.get().ignores().isIgnoring(p, sender));
         if (team != null) {
             event.viewers().removeIf(viewer -> viewer instanceof Player p && !team.has(p.getUniqueId()));
             event.renderer((source, name, message, viewer) ->

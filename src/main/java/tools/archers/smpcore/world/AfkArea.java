@@ -54,6 +54,7 @@ public final class AfkArea {
             player.sendMessage(Text.error("There is no AFK area yet."));
             return;
         }
+        if (SMPCore.get().combat().stops(player)) return;
         SMPCore.get().cupid().teleport(player, spot).thenAccept(done -> {
             if (!done) return;
             player.sendMessage(Text.of("You teleported to ", Text.GRAY, Text.smallCaps("AFK"), Names.get().shardColor(), ".", Text.GRAY));

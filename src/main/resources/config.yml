@@ -82,6 +82,23 @@ rtp:
 # Seconds between an accepted /tpa (or a /home click) and the teleport. BagelSMP waits about 5, silently.
 teleport-delay-seconds: 5
 
+combat:
+  # Players who hurt each other are in combat for this long after the last hit: no teleporting and no flying. 0 turns it off.
+  tag-seconds: 15
+  # Leaving the server in combat kills the player: their items drop and the other player gets the kill.
+  # Kicks and bans by staff, and a server that stops, don't.
+  kill-on-quit: true
+  # Commands of other plugins that don't work in combat, with any alias and prefix. /home, /rtp, /tpa, /afk and /crates never do.
+  blocked-commands: [spawn, hub, lobby, warp, warps, back, tp, tpall, fly, enderchest, echest, ec]
+
+bounty:
+  # The least that /bounty add takes.
+  minimum: 1000
+
+# The most data an item on /ah or in an order can hold: shulker boxes full of written books can be too large for a
+# player's connection, which kicks everybody who sees them in a menu. A full page of 32 still fits.
+max-item-kilobytes: 32
+
 homes:
   # Home slots everyone gets, and + players get (at most 8). Homes above the limit of a player whose +
   # rank ended stay where they are, but need the rank again.

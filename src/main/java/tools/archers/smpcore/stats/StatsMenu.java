@@ -3,10 +3,10 @@ package tools.archers.smpcore.stats;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Consumer;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.Money;
+import tools.archers.smpcore.Online;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Buttons;
@@ -38,7 +38,7 @@ public final class StatsMenu extends Menu {
         stat(19, Material.GOLD_NUGGET, "Money Spent on Market", Money.number(stats.spent() / 100));
         stat(20, Material.IRON_NUGGET, "Money Made on /sell", Money.number(stats.sold() / 100));
         stat(21, Material.NAME_TAG, "First Join", Text.duration(Duration.ofMillis(now - stats.firstJoin())) + " ago");
-        stat(22, Material.SPYGLASS, "Last Online", Bukkit.getPlayer(stats.uuid()) != null ? "Online now"
+        stat(22, Material.SPYGLASS, "Last Online", Online.find(viewer, stats.uuid()) != null ? "Online now"
             : Text.duration(Duration.ofMillis(now - stats.lastSeen())) + " ago");
         Team team = SMPCore.get().teams().teamOf(stats.uuid());
         stat(23, Material.WHITE_BANNER, "Team", team == null ? "None" : Teams.display(team));

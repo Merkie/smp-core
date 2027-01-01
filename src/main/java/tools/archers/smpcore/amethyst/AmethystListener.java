@@ -5,6 +5,7 @@ import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -191,10 +192,12 @@ public final class AmethystListener implements Listener {
 
         // Pass 1: sell regular sellable items AND sellable contents inside shulker boxes (leaving empty shulkers behind)
         List<ItemStack> pass1Items = new ArrayList<>();
+        Map<Block, List<ItemStack>> taken = new LinkedHashMap<>();
         boolean mutated = false;
         for (int i = 0; i < inv.getSize(); i++) {
             ItemStack slot = inv.getItem(i);
             if (slot == null || slot.getType().isAir()) continue;
+            Block from = WandSales.block(inv, i, block);
             if (isShulkerItem(slot)) {
                 if (slot.getItemMeta() instanceof BlockStateMeta meta && meta.getBlockState() instanceof ShulkerBox box) {
                     Inventory boxInv = box.getInventory();
@@ -203,6 +206,7 @@ public final class AmethystListener implements Listener {
                         ItemStack inside = boxInv.getItem(s);
                         if (inside == null || inside.getType().isAir() || !sell.sellable(inside)) continue;
                         pass1Items.add(inside.clone());
+                        taken.computeIfAbsent(from, b -> new ArrayList<>()).add(inside.clone());
                         boxInv.setItem(s, null);
                         boxChanged = true;
                     }
@@ -217,13 +221,14 @@ public final class AmethystListener implements Listener {
             }
             if (sell.sellable(slot)) {
                 pass1Items.add(slot.clone());
+                taken.computeIfAbsent(from, b -> new ArrayList<>()).add(slot.clone());
                 inv.setItem(i, null);
                 mutated = true;
             }
         }
 
         if (mutated && !pass1Items.isEmpty()) {
-            SellService.Sale sale = sell.sell(player, pass1Items);
+            SellService.Sale sale = sell.sell(player, pass1Items, () -> SMPCore.get().wandSales().save(taken));
             total = sale.total();
             count = sale.count();
             for (ItemStack kept : sale.kept()) inv.addItem(kept);
@@ -235,10 +240,11 @@ public final class AmethystListener implements Listener {
                 if (slot == null || !isShulkerItem(slot) || !isEmptyShulker(slot)) continue;
                 if (SMPCore.get().catalog().price(slot) <= 0) continue;
                 emptyShulkers.add(slot.clone());
+                taken.computeIfAbsent(WandSales.block(inv, i, block), b -> new ArrayList<>()).add(slot.clone());
                 inv.setItem(i, null);
             }
             if (!emptyShulkers.isEmpty()) {
-                SellService.Sale sale = sell.sell(player, emptyShulkers);
+                SellService.Sale sale = sell.sell(player, emptyShulkers, () -> SMPCore.get().wandSales().save(taken));
                 total = sale.total();
                 count = sale.count();
                 for (ItemStack kept : sale.kept()) inv.addItem(kept);

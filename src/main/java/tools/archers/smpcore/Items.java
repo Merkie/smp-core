@@ -1,6 +1,11 @@
 package tools.archers.smpcore;
 
+import java.io.ByteArrayInputStream;
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.Collection;
+import java.util.zip.GZIPInputStream;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
@@ -14,6 +19,26 @@ public final class Items {
 
     public static boolean isKept(ItemStack item) {
         return item.getPersistentDataContainer().has(KEEP);
+    }
+
+    /**
+     * Whether an item holds more than max-item-kilobytes of data, such as a shulker box full of written books. A page of
+     * those is too large for the game to send, and whoever opens it is disconnected.
+     */
+    public static boolean isTooLarge(ItemStack item) {
+        return isLargerThan(item.serializeAsBytes(), SMPCore.get().getConfig().getLong("max-item-kilobytes", 32) * 1024);
+    }
+
+    /** Whether gzipped data unpacks to more than max bytes. It stops counting there. */
+    static boolean isLargerThan(byte[] gzipped, long max) {
+        try (var in = new GZIPInputStream(new ByteArrayInputStream(gzipped))) {
+            in.skipNBytes(max);
+            return in.read() >= 0;
+        } catch (EOFException e) {
+            return false;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Puts items in the player's inventory. Whatever doesn't fit drops at their feet, where only they can pick it up. */

@@ -9,6 +9,7 @@ import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.homes.Homes;
 import tools.archers.smpcore.menu.Buttons;
 import tools.archers.smpcore.menu.ConfirmMenu;
 import tools.archers.smpcore.menu.Icon;
@@ -39,7 +40,7 @@ public final class YourListingsMenu extends Menu {
             AuctionHouse.Listing listing = listings.get(start + i);
             boolean expired = listing.expired(now);
             button(i + 1, AuctionMenu.display(listing, now, expired ? "Click to take back" : "Click to cancel listing"), e -> {
-                ItemStack shown = Icon.of(listing.item()).lore(
+                ItemStack shown = Icon.of(SMPCore.get().auctions().shown(listing)).lore(
                     Text.of("Price: ", Text.WHITE, Money.brief(listing.price()), Text.accent())).build();
                 new ConfirmMenu("Confirm Cancel", shown, "Click to keep item listed", "Click to take item")
                     .onConfirm(p -> {
@@ -59,6 +60,10 @@ public final class YourListingsMenu extends Menu {
 
     /** Lists an item the player has already handed over, confirming first unless Auction Quick Sell is on. */
     static void confirm(Player player, ItemStack item, long price) {
+        if (!listable(player, item)) {
+            Items.give(player, item);
+            return;
+        }
         if (SMPCore.get().settings().on(player, Setting.AUCTION_QUICK_SELL)) {
             finish(player, item, price);
             return;
@@ -78,6 +83,14 @@ public final class YourListingsMenu extends Menu {
             return;
         }
         auctions.list(player, item, price);
+    }
+
+    /** Whether this item may be on /ah; tells the player if not. */
+    private static boolean listable(Player player, ItemStack item) {
+        if (Homes.isHomeBed(item)) player.sendMessage(Text.error("You can't sell a Home Bed.")); // what it replaced comes back
+        else if (Items.isTooLarge(item)) player.sendMessage(Text.error("There is too much written in this item to sell it."));
+        else return true;
+        return false;
     }
 
     /** Checks a typed price: at least the minimum. Returns -1 after telling the player why not. */
@@ -103,7 +116,7 @@ public final class YourListingsMenu extends Menu {
             return;
         }
         long price = price(player, priceText);
-        if (price < 0) return;
+        if (price < 0 || !listable(player, held)) return;
         player.getInventory().setItemInMainHand(null);
         confirm(player, held, price);
     }

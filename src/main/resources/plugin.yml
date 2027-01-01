@@ -102,6 +102,35 @@ commands:
   keys:
     description: Check your crate key balances
     usage: /keys [player]
+  bounty:
+    description: See the highest bounties, or put one on a player
+    usage: /bounty [add (player) (amount)]
+    aliases: [bounties]
+  ignore:
+    description: Hide a player's chat, messages and requests, or see who you ignore
+    usage: /ignore [player]
+  unignore:
+    description: Stop ignoring a player
+    usage: /unignore (player)
+  sellall:
+    description: Sell everything in your inventory
+  sellhand:
+    description: Sell the item in your hand
+  delhome:
+    description: Delete a home
+    usage: /delhome (number or name)
+  renamehome:
+    description: Rename a home
+    usage: /renamehome (number or name) (new name)
+  stats:
+    description: See a player's stats
+    usage: /stats [player]
+  playtime:
+    description: See how long a player has played
+    usage: /playtime [player]
+  ping:
+    description: See a player's ping
+    usage: /ping [player]
   smp:
     description: Server setup and admin tools
     usage: /smp setup|config|player|settings|progress|home|team|auction|order|setworth|plus|shards|spawner|spawners|reload
@@ -109,6 +138,9 @@ commands:
 permissions:
   smpcore.admin:
     description: /smp and /eco, and no /rtp cooldown
+    default: op
+  smpcore.unignorable:
+    description: Can't be hidden with /ignore, for staff who may mute
     default: op
   smpcore.plus:
     description: The + rank (also given with /smp plus) - more listings and orders, Quick Auction Buy, Auction Quick Sell, Display Rank

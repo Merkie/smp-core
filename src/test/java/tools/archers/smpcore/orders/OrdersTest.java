@@ -13,6 +13,21 @@ class OrdersTest {
     @TempDir Path temporary;
 
     @Test
+    void aBrokenRowIsSkippedAndKept() throws Exception {
+        try (Database db = new Database(temporary.resolve("test.db").toFile())) {
+            String insert = "INSERT INTO orders (owner, owner_name, item, amount, delivered, price, created, expires, open, stored) VALUES (?, 'Owner', 'stone', 10, 0, 100, 0, ?, 1, ?)";
+            long broken = db.insert(insert, "not a uuid", Long.MAX_VALUE, Order.pack(List.of()));
+            long cut = db.insert(insert, UUID.randomUUID(), Long.MAX_VALUE, new byte[] {0, 0, 0, 5, 1});
+            long good = db.insert(insert, UUID.randomUUID(), Long.MAX_VALUE, Order.pack(List.of()));
+            var orders = new Orders(db, new Accounts(db, () -> 0));
+            assertTrue(orders.get(good).isPresent());
+            assertTrue(orders.get(broken).isEmpty());
+            assertTrue(orders.get(cut).isEmpty());
+            assertEquals(3, db.number("SELECT COUNT(*) FROM orders"));
+        }
+    }
+
+    @Test
     void failedRefundKeepsEscrowOpenInBothCacheAndDatabase() throws Exception {
         try (Database db = new Database(temporary.resolve("test.db").toFile())) {
             var accounts = new Accounts(db, () -> 0);

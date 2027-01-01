@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.Damageable;
 import tools.archers.smpcore.Database;
 import tools.archers.smpcore.Items;
 import tools.archers.smpcore.Money;
@@ -23,6 +24,7 @@ import tools.archers.smpcore.amethyst.AmethystItems;
 import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.cupid.CupidSet;
 import tools.archers.smpcore.economy.Accounts;
+import tools.archers.smpcore.homes.Homes;
 import tools.archers.smpcore.settings.Setting;
 
 public final class Orders {
@@ -42,7 +44,7 @@ public final class Orders {
     public Orders(Database db, Accounts accounts) {
         this.db = db;
         this.accounts = accounts;
-        for (Order order : db.query("SELECT id, owner, owner_name, item, amount, delivered, price, created, expires, open, stored FROM orders ORDER BY id",
+        for (Order order : db.load("order", "SELECT id, owner, owner_name, item, amount, delivered, price, created, expires, open, stored FROM orders ORDER BY id",
             r -> new Order(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), r.getString(4), r.getInt(5), r.getInt(6),
                 r.getLong(7), r.getLong(8), r.getLong(9), r.getInt(10) == 1, Order.unpack(r.getBytes(11))))) {
             orders.put(order.id, order);
@@ -137,7 +139,7 @@ public final class Orders {
         int taken = 0;
         List<ItemStack> stored = new ArrayList<>(order.stored.stream().map(ItemStack::clone).toList());
         for (ItemStack item : items) {
-            int take = Catalog.key(item).equals(order.item) && deliverable(item) ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
+            int take = Catalog.key(item).equals(order.item) && refusal(item) == null ? Math.min(item.getAmount(), order.remaining() - taken) : 0;
             if (take > 0) {
                 ItemStack part = item.clone();
                 part.setAmount(take);
@@ -163,7 +165,7 @@ public final class Orders {
         order.open = open;
         order.stored.clear();
         order.stored.addAll(stored);
-        PlayerSaves.soon(deliverer);
+        PlayerSaves.now(deliverer);
         String name = name(order);
         deliverer.sendMessage(Text.of("+" + Money.brief(pay), Text.MONEY));
         SMPCore.get().effects().hotbar(deliverer, Text.of("Delivered " + count + " " + name + " for ", Text.GRAY, Money.brief(pay), Text.MONEY));
@@ -174,9 +176,17 @@ public final class Orders {
         return kept;
     }
 
-    /** Special items look like the plain one that was ordered, but aren't: Amethyst items are gone after a few days. */
-    private static boolean deliverable(ItemStack item) {
-        return !AmethystItems.isAmethyst(item) && !CupidSet.isCupid(item) && !Items.isKept(item);
+    /** Why this item, which matches the order, still can't be delivered, or null if it can. */
+    String refusal(Order order, ItemStack item) {
+        return Catalog.key(item).equals(order.item) ? refusal(item) : null;
+    }
+
+    private static String refusal(ItemStack item) {
+        // They look like the plain one that was ordered, but aren't: Amethyst items are gone after a few days
+        if (AmethystItems.isAmethyst(item) || CupidSet.isCupid(item) || Items.isKept(item) || Homes.isHomeBed(item)) return "Special items can't be delivered.";
+        if (item.getItemMeta() instanceof Damageable worn && worn.hasDamage()) return "Worn items can't be delivered. Repair them first.";
+        if (Items.isTooLarge(item)) return "There is too much written in this item to deliver it.";
+        return null;
     }
 
     /** Gives the owner as many waiting items as fit; deletes the order once it's closed and empty. */
