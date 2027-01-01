@@ -105,7 +105,7 @@ public final class AdminActions {
             case TAKE -> "-" + format.apply(change.before - change.after) + unit;
             case SET -> "Was " + format.apply(change.before) + unit;
         };
-        AdminActionEvent.call(by, what + "." + op.id(), who, did + ", now " + format.apply(change.after));
+        AdminActionEvent.call(by, what + "." + op.id(), who, did + ", now " + format.apply(change.after), change.after - change.before);
     }
 
     /** Gives it to everybody online, or to nobody if it can't be given to one of them. Returns how many got it. */
@@ -126,7 +126,8 @@ public final class AdminActions {
         List<Player> online = List.copyOf(Bukkit.getOnlinePlayers());
         if (online.isEmpty()) throw new IllegalArgumentException("Nobody is online.");
         for (Player player : online) change(balance.applyAsLong(player.getUniqueId()), Op.GIVE, amount);
-        AdminActionEvent.call(by, what + ".all", null, "+" + label + " for " + online.size() + (online.size() == 1 ? " player" : " players"));
+        AdminActionEvent.call(by, what + ".all", null, "+" + label + " for " + online.size() + (online.size() == 1 ? " player" : " players"),
+            amount > Long.MAX_VALUE / online.size() ? Long.MAX_VALUE : amount * online.size());
         plugin.database().transaction(() -> online.forEach(player -> give.accept(player.getUniqueId(), amount)));
         Component news = Text.of("Everybody online got ", Text.GRAY, label, color, ".", Text.GRAY);
         online.forEach(player -> player.sendMessage(news));

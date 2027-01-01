@@ -19,19 +19,25 @@ public final class AdminActionEvent extends Event implements Cancellable {
     private final String action;
     private final Account target;
     private final String detail;
+    private final long difference;
     private String refusal;
 
-    AdminActionEvent(CommandSender sender, String action, Account target, String detail) {
+    AdminActionEvent(CommandSender sender, String action, Account target, String detail, long difference) {
         this.sender = sender;
         this.action = action;
         this.target = target;
         this.detail = detail;
+        this.difference = difference;
     }
 
     /** Tells every listener. Throws an IllegalArgumentException with the reason, which the admin gets to read, if one of them refuses. */
     static void call(CommandSender sender, String action, Account target, String detail) {
+        call(sender, action, target, detail, 0);
+    }
+
+    static void call(CommandSender sender, String action, Account target, String detail, long difference) {
         if (Bukkit.getServer() == null) return; // unit tests
-        AdminActionEvent event = new AdminActionEvent(sender, action, target, detail);
+        AdminActionEvent event = new AdminActionEvent(sender, action, target, detail, difference);
         event.callEvent();
         if (event.refusal != null) throw new IllegalArgumentException(event.refusal);
     }
@@ -57,6 +63,11 @@ public final class AdminActionEvent extends Event implements Cancellable {
     /** The rest in plain words: "+$500, now $1,500". */
     public String getDetail() {
         return detail;
+    }
+
+    /** How much more there will be: cents, shards or keys, below 0 if there will be less. Everybody's together for "money.all". 0 for other actions. */
+    public long getDifference() {
+        return difference;
     }
 
     /** Stops it, and tells the admin why. */
