@@ -44,6 +44,8 @@ public final class Orders {
     private final Database db;
     private final Accounts accounts;
     private final Map<Long, Order> orders = new LinkedHashMap<>();
+    /** The highest number so far, so that none is used again, as in the auction house. */
+    private long newest;
     private List<Orderable> orderables;
     private Map<String, Orderable> byKey = Map.of();
     private long lastNpc;
@@ -55,6 +57,7 @@ public final class Orders {
             r -> new Order(r.getLong(1), UUID.fromString(r.getString(2)), r.getString(3), r.getString(4), r.getInt(5), r.getInt(6),
                 r.getLong(7), r.getLong(8), r.getLong(9), r.getInt(10) == 1, Order.unpack(r.getBytes(11))))) {
             orders.put(order.id, order);
+            newest = order.id;
         }
     }
 
@@ -126,10 +129,11 @@ public final class Orders {
         long[] id = {-1};
         db.transaction(() -> {
             if (!accounts.withdraw(owner.getUniqueId(), total)) return;
-            id[0] = db.insert("INSERT INTO orders (owner, owner_name, item, amount, delivered, price, created, expires, open, stored) VALUES (?, ?, ?, ?, 0, ?, ?, ?, 1, ?)",
-                owner.getUniqueId(), owner.getName(), item.key(), amount, price, now, expires, Order.pack(List.of()));
+            id[0] = db.insert("INSERT INTO orders (id, owner, owner_name, item, amount, delivered, price, created, expires, open, stored) VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, 1, ?)",
+                newest + 1, owner.getUniqueId(), owner.getName(), item.key(), amount, price, now, expires, Order.pack(List.of()));
         });
         if (id[0] < 0) return null;
+        newest = id[0];
         Order order = new Order(id[0], owner.getUniqueId(), owner.getName(), item.key(), amount, 0, price, now, expires, true, new ArrayList<>());
         orders.put(order.id, order);
         return order;

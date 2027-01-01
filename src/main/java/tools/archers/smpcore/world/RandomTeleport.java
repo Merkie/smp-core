@@ -29,6 +29,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.entity.Player;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.admin.Access;
 import tools.archers.smpcore.teleport.Teleports;
 
 /**
@@ -118,7 +119,7 @@ public final class RandomTeleport {
             return null;
         }
         long wait = lastUsed.getOrDefault(uuid, 0L) + Math.min(config().getLong("cooldown-seconds", 10), Long.MAX_VALUE / 4000) * 1000 - System.currentTimeMillis();
-        if (wait > 0 && !player.hasPermission("smpcore.admin")) {
+        if (wait > 0 && !player.hasPermission(Access.ALL)) {
             long seconds = (wait + 999) / 1000;
             player.sendMessage(Text.error("You need to wait another " + seconds + (seconds == 1 ? " second." : " seconds.")));
             return null;

@@ -24,7 +24,7 @@ public final class PlayerAdminMenu extends AdminMenu {
         SMPCore plugin = SMPCore.get();
         button(10, Icon.of(Material.EMERALD).name("Balance").lore(Money.full(plugin.accounts().balance(target.uuid()))).lore("Click to set balance").build(), e ->
             plugin.prompt().ask(admin, "Amount", typed -> {
-                if (admin.hasPermission("smpcore.admin")) plugin.getCommand("eco").execute(admin, "eco", new String[] {"set", target.name(), typed});
+                if (admin.hasPermission(Access.ALL)) plugin.getCommand("eco").execute(admin, "eco", new String[] {"set", target.name(), typed});
                 new PlayerAdminMenu(admin, target).open(admin);
             }, () -> new PlayerAdminMenu(admin, target).open(admin)));
         button(11, Icon.of(Names.get().shardIcon()).name(Names.get().shards()).lore(String.valueOf(plugin.shards().balance(target.uuid()))).lore("Click to set " + Names.get().inText()).build(), e ->

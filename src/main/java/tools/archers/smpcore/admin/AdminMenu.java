@@ -10,7 +10,7 @@ public abstract class AdminMenu extends Menu {
     protected AdminMenu(int rows, String title) { super(rows, Text.smallCaps(title)); }
 
     @Override
-    public boolean canUse(Player player) { return player.hasPermission("smpcore.admin"); }
+    public boolean canUse(Player player) { return player.hasPermission(Access.ALL); }
 
     static void run(Player player, String... args) {
         SMPCore.get().getCommand("smp").execute(player, "smp", args);

@@ -9,8 +9,12 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.IntSupplier;
+import java.util.function.LongFunction;
 import java.util.stream.Stream;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.command.Command;
@@ -19,6 +23,8 @@ import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
+import tools.archers.smpcore.admin.Access;
+import tools.archers.smpcore.admin.AdminActions;
 import tools.archers.smpcore.auction.AuctionMenu;
 import tools.archers.smpcore.auction.YourListingsMenu;
 import tools.archers.smpcore.catalog.Catalog;
@@ -58,6 +64,9 @@ import tools.archers.smpcore.world.RtpMenu;
 /** Every command in plugin.yml. */
 public final class Commands implements TabExecutor {
     private static final List<String> TEAM_COMMANDS = List.of("create", "info", "invite", "join", "leave", "kick", "transfer", "disband", "chat", "leaderboard", "home", "sethome", "delhome", "manage");
+
+    /** What admins can do with money, shards and keys. */
+    private static final List<String> CHANGES = List.of("give", "take", "set", "giveall");
 
     private final SMPCore plugin;
     private final Map<UUID, UUID> lastMessaged = new ConcurrentHashMap<>();
@@ -238,6 +247,14 @@ public final class Commands implements TabExecutor {
     }
 
     private void keys(CommandSender sender, String[] args) {
+        boolean everybody = args.length == 3 && args[0].equalsIgnoreCase("giveall");
+        if (args.length > 2 && sender.hasPermission(Access.KEYS) && CHANGES.contains(args[0].toLowerCase(Locale.ROOT))) {
+            if (!everybody && args.length != 4) throw new IllegalArgumentException("Usage: /keys give|take|set (player) (crate) (amount), /keys giveall (crate) (amount)");
+            CrateType crate = CrateType.named(args[everybody ? 1 : 2]);
+            change(sender, args, Access.KEYS, crate.color, amount -> amount + " " + crate.keyName() + "s", 1, () -> plugin.admin().keysAll(sender, crate, Money.count(args[2])),
+                (who, op) -> plugin.admin().keys(sender, who, crate, op, Money.count(args[3])));
+            return;
+        }
         Accounts.Account target;
         if (args.length == 0) {
             if (!(sender instanceof Player player)) {
@@ -328,6 +345,8 @@ public final class Commands implements TabExecutor {
     }
 
     private void shards(CommandSender sender, String[] args) {
+        if (change(sender, args, Access.SHARDS, Names.get().shardColor(), Shards::format, 0, () -> plugin.admin().shardsAll(sender, Money.count(args[1])),
+            (who, op) -> plugin.admin().shards(sender, who, op, Money.count(args[2])))) return;
         if (args.length == 0 && sender instanceof Player player) {
             sender.sendMessage(Text.of("You have ", Text.GRAY, Shards.format(plugin.shards().balance(player.getUniqueId())), Names.get().shardColor(), ".", Text.GRAY));
             return;
@@ -374,27 +393,33 @@ public final class Commands implements TabExecutor {
     }
 
     private void eco(CommandSender sender, String[] args) {
-        if (args.length < 3 || !List.of("give", "take", "set").contains(args[0].toLowerCase(Locale.ROOT))) {
-            sender.sendMessage(Text.error("Usage: /eco give|take|set (player) (amount)"));
-            return;
+        if (!change(sender, args, Access.MONEY, Text.MONEY, Money::full, 0, () -> plugin.admin().moneyAll(sender, Money.parse(args[1])),
+            (who, op) -> plugin.admin().money(sender, who, op, Money.parse(args[2])))) sender.sendMessage(Text.error("Usage: /eco give|take|set (player) (amount), /eco giveall (amount)"));
+    }
+
+    private interface Changer {
+        AdminActions.Change change(Accounts.Account who, AdminActions.Op op);
+    }
+
+    /**
+     * The part of /eco, /shards and /keys that is for admins: give|take|set (player) ... (amount), and giveall ... (amount). False if
+     * it isn't that, or they may not do it.
+     *
+     * @param more how many words there are between the player and the amount
+     */
+    private boolean change(CommandSender sender, String[] args, String permission, TextColor color, LongFunction<String> format, int more, IntSupplier all, Changer one) {
+        if (args.length == 0 || !CHANGES.contains(args[0].toLowerCase(Locale.ROOT)) || !sender.hasPermission(permission)) return false;
+        boolean everybody = args[0].equalsIgnoreCase("giveall");
+        if (args.length != (everybody ? 2 : 3) + more) return false;
+        if (everybody) {
+            int players = all.getAsInt();
+            if (!(sender instanceof Player)) sender.sendMessage(Text.of("Gave it to " + players + (players == 1 ? " player." : " players."), Text.GRAY));
+            return true;
         }
-        Optional<Accounts.Account> target = plugin.accounts().find(args[1]);
-        long amount = Money.parse(args[2]);
-        if (target.isEmpty()) {
-            sender.sendMessage(Text.error("This user does not exist."));
-            return;
-        }
-        if (amount < 0) {
-            sender.sendMessage(Text.error("That number is invalid."));
-            return;
-        }
-        UUID uuid = target.get().uuid();
-        switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "give" -> plugin.accounts().deposit(uuid, amount);
-            case "take" -> plugin.accounts().set(uuid, Math.max(0, plugin.accounts().balance(uuid) - amount));
-            default -> plugin.accounts().set(uuid, amount);
-        }
-        sender.sendMessage(Text.of(target.get().name(), Text.NAME, " now has ", Text.GRAY, Money.full(plugin.accounts().balance(uuid)), Text.MONEY, ".", Text.GRAY));
+        Accounts.Account who = plugin.accounts().find(args[1]).orElseThrow(() -> new IllegalArgumentException("This user does not exist."));
+        long now = one.change(who, AdminActions.Op.parse(args[0])).after();
+        sender.sendMessage(Text.of(who.name(), Text.NAME, " now has ", Text.GRAY, format.apply(now), color, ".", Text.GRAY));
+        return true;
     }
 
     private void message(CommandSender sender, String[] args) {
@@ -519,6 +544,16 @@ public final class Commands implements TabExecutor {
         }
     }
 
+    /** give|take|set|giveall for an admin, and names for everybody. Null is the names of who is online. */
+    private static List<String> changes(CommandSender sender, String[] args, String permission) {
+        if (!sender.hasPermission(permission)) return args.length == 1 ? null : List.of();
+        if (args.length == 2) return CHANGES.subList(0, 3).contains(args[0].toLowerCase(Locale.ROOT)) ? null : List.of();
+        if (args.length != 1) return List.of();
+        List<String> options = new ArrayList<>(CHANGES);
+        for (Player player : Bukkit.getOnlinePlayers()) if (!(sender instanceof Player p) || p.canSee(player)) options.add(player.getName());
+        return options;
+    }
+
     @Override
     public List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
         String last = args.length == 0 ? "" : args[args.length - 1];
@@ -550,8 +585,11 @@ public final class Commands implements TabExecutor {
                     default -> List.of();
                 };
             }
-            case "eco" -> args.length == 1 ? List.of("give", "take", "set") : args.length == 2 ? null : List.of();
-            case "pay", "balance", "shards", "keys", "tpa", "tpahere", "ignore", "stats", "playtime", "ping" -> args.length == 1 ? null : List.of();
+            case "eco" -> changes(sender, args, Access.MONEY);
+            case "shards" -> changes(sender, args, Access.SHARDS);
+            case "keys" -> args.length == 3 && !args[0].equalsIgnoreCase("giveall") && sender.hasPermission(Access.KEYS) || args.length == 2 && args[0].equalsIgnoreCase("giveall")
+                ? CrateType.ids() : changes(sender, args, Access.KEYS);
+            case "pay", "balance", "tpa", "tpahere", "ignore", "stats", "playtime", "ping" -> args.length == 1 ? null : List.of();
             case "bounty" -> args.length == 1 ? List.of("add") : args.length == 2 ? null : List.of();
             case "unignore" -> args.length == 1 && sender instanceof Player p ? plugin.ignores().names(p) : List.of();
             case "crates" -> args.length == 1 ? Stream.concat(Stream.of("menu"), CrateType.ids().stream()).toList() : List.of();

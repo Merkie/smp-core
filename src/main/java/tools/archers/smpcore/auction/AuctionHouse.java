@@ -62,6 +62,8 @@ public final class AuctionHouse {
     private long lastNpc;
     /** Listings from before there was a limit, or from before it was lowered. */
     private final Set<Long> tooLarge = new HashSet<>();
+    /** The highest number so far. SQLite gives out that of a deleted listing again, and a menu that still shows that one would sell the new one. */
+    private long newest;
 
     public AuctionHouse(Database db, Accounts accounts) {
         this.db = db;
@@ -71,6 +73,7 @@ public final class AuctionHouse {
                 r.getLong(5), r.getLong(6), r.getLong(7)))) {
             listings.put(listing.id(), listing);
             if (Items.isTooLarge(listing.item())) tooLarge.add(listing.id());
+            newest = listing.id();
         }
     }
 
@@ -101,6 +104,12 @@ public final class AuctionHouse {
         return true;
     }
 
+    /** The listing and its item are gone. The item is nowhere else, so there is nothing to give back. */
+    public void remove(long id) {
+        db.update("DELETE FROM listings WHERE id = ?", id);
+        listings.remove(id);
+    }
+
     public int limit(Player player) {
         return SMPCore.get().getConfig().getInt(player.hasPermission("smpcore.plus") ? "auction.plus-listing-limit" : "auction.listing-limit");
     }
@@ -112,8 +121,8 @@ public final class AuctionHouse {
     public Listing list(Player seller, ItemStack item, long price) {
         long now = System.currentTimeMillis();
         long expires = Math.addExact(now, duration());
-        long id = db.insert("INSERT INTO listings (seller, seller_name, item, price, created, expires) VALUES (?, ?, ?, ?, ?, ?)",
-            seller.getUniqueId(), seller.getName(), item.serializeAsBytes(), price, now, expires);
+        long id = newest = db.insert("INSERT INTO listings (id, seller, seller_name, item, price, created, expires) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            newest + 1, seller.getUniqueId(), seller.getName(), item.serializeAsBytes(), price, now, expires);
         Listing listing = new Listing(id, seller.getUniqueId(), seller.getName(), item.clone(), price, now, expires);
         listings.put(id, listing);
         PlayerSaves.now(seller); // without the item, or a crash would copy it

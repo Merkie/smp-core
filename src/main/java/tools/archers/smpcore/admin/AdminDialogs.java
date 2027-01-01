@@ -69,7 +69,7 @@ public final class AdminDialogs {
                 (p, v) -> new TeamAdminMenu(p, 0).open(p)),
             Dialogs.adminButton(Text.of("Reload Files", Text.ON), Text.of("Reload config.yml, prices.yml, crates.yml, shop.yml, spawners.yml", Text.GRAY), 150, (p, v) -> {
                 try {
-                    SMPCore.get().reload();
+                    AdminCommand.reload(p);
                     p.sendMessage(Text.of("SMPCore reloaded: " + SMPCore.get().catalog().entries().size() + " prices.", Text.MONEY));
                 } catch (IllegalArgumentException e) {
                     p.sendMessage(Text.error(e.getMessage()));
@@ -141,12 +141,14 @@ public final class AdminDialogs {
                 openSetup(p);
             }),
             Dialogs.adminButton(Text.of("Set AFK Here", Text.accent()), Text.of("Set /afk destination to your current position", Text.GRAY), 150, (p, v) -> {
+                AdminActionEvent.call(p, "config", null, "afk: " + AdminCommand.place(p.getLocation().getBlock()));
                 SMPCore.get().afk().set(p.getLocation());
                 p.sendMessage(Text.of("AFK area set to your current location.", Text.MONEY));
                 openSetup(p);
             }),
             Dialogs.adminButton(Text.of("Set RTP Center Here", Text.accent()), Text.of("Center /rtp around your X/Z", Text.GRAY), 150, (p, v) -> {
                 Location at = p.getLocation();
+                AdminActionEvent.call(p, "config", null, "rtp.center: " + at.getBlockX() + ", " + at.getBlockZ());
                 SMPCore.get().getConfig().set("rtp.center-x", at.getBlockX());
                 SMPCore.get().getConfig().set("rtp.center-z", at.getBlockZ());
                 SMPCore.get().saveConfig();
@@ -154,6 +156,7 @@ public final class AdminDialogs {
                 openSetup(p);
             }),
             Dialogs.adminButton(Text.of("Reset RTP Center (0,0)", Text.GRAY), null, 150, (p, v) -> {
+                AdminActionEvent.call(p, "config", null, "rtp.center: 0, 0");
                 SMPCore.get().getConfig().set("rtp.center-x", 0);
                 SMPCore.get().getConfig().set("rtp.center-z", 0);
                 SMPCore.get().saveConfig();
@@ -335,6 +338,8 @@ public final class AdminDialogs {
                     long newCount = Money.count(Dialogs.textValue(view, "count", String.valueOf(spawner.count())));
                     if (newCount < 1 || newCount > Integer.MAX_VALUE) throw new IllegalArgumentException("Use a stack size of at least 1.");
                     double newRate = Spawners.parseRate(Dialogs.textValue(view, "rate", Spawners.formatRate(spawner.rate())));
+                    AdminActionEvent.call(p, "spawner", null, spawner.type().displayName() + " at " + bx + ", " + by + ", " + bz + " in " + worldName + ": "
+                        + newCount + "x @ " + Spawners.formatRate(newRate));
                     SMPCore.get().spawners().setCount(target, (int) newCount);
                     SMPCore.get().spawners().setRate(target, newRate);
                     p.sendMessage(Text.of("Updated spawner to " + newCount + "x @ " + Spawners.formatRate(newRate) + ".", Text.MONEY));
@@ -579,6 +584,7 @@ public final class AdminDialogs {
                         if (!Double.isFinite(val) || val <= 0) throw new IllegalArgumentException("New drop rate must be > 0.");
                         yaml.set(mobPath + "." + m.getKey().getKey(), val);
                     }
+                    AdminActionEvent.call(p, "spawner", null, "What " + type.displayName() + " spawners make");
                     yaml.save(file);
                     SMPCore.get().reload();
                     p.sendMessage(Text.of("Saved " + type.displayName() + " rates to spawners.yml.", Text.MONEY));
@@ -855,7 +861,11 @@ public final class AdminDialogs {
         if (opt.isEmpty()) return;
         try {
             Object parsed = opt.get().parse(raw);
-            SMPCore.get().getConfig().set(path, parsed);
+            var config = SMPCore.get().getConfig();
+            String before = opt.get().value(config);
+            // The dialogs send all their fields. Only what is new gets announced
+            if (!before.equals(raw.trim())) AdminActionEvent.call(admin, "config", null, path + ": " + raw.trim());
+            config.set(path, parsed);
         } catch (IllegalArgumentException e) {
             errors.add(opt.get().label() + ": " + e.getMessage());
         }
@@ -863,7 +873,7 @@ public final class AdminDialogs {
 
     private static void runAdminCommand(Player admin, String... args) {
         var cmd = SMPCore.get().getCommand("smp");
-        if (cmd != null && admin.hasPermission("smpcore.admin")) cmd.execute(admin, "smp", args);
+        if (cmd != null && admin.hasPermission(Access.ALL)) cmd.execute(admin, "smp", args);
     }
 
     private static long hourlyValueCents(Map<Material, Double> itemsPerHour) {
