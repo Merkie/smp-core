@@ -5,10 +5,13 @@ import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** Money is a long count of cents everywhere. These format and parse it the way BagelSMP shows it. */
 public final class Money {
     private static final String[] SUFFIXES = {"", "K", "M", "B", "T", "Q"};
+    /** Nothing like 1e20000000: writing that number out takes the server a minute. */
+    private static final Pattern TYPED = Pattern.compile("(?=.{1,40}$)(\\d+\\.?\\d*|\\.\\d+)");
 
     private Money() {}
 
@@ -72,11 +75,12 @@ public final class Money {
             scale = (suffix + 1) * 3;
             text = text.substring(0, text.length() - 1);
         }
+        if (!TYPED.matcher(text).matches()) return -1;
         try {
             BigDecimal amount = new BigDecimal(text).movePointRight(scale + decimals);
             if (amount.signum() < 0 || amount.stripTrailingZeros().scale() > 0) return -1;
             return amount.longValueExact();
-        } catch (NumberFormatException | ArithmeticException e) {
+        } catch (ArithmeticException e) {
             return -1;
         }
     }

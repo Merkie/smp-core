@@ -75,6 +75,11 @@ public final class Commands implements TabExecutor {
         this.plugin = plugin;
     }
 
+    /** Whom /r would answer, or null. For other plugins. */
+    public UUID lastMessaged(UUID player) {
+        return lastMessaged.get(player);
+    }
+
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, String @NotNull [] args) {
         String name = command.getName();

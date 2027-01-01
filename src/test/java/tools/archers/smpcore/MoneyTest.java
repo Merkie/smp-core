@@ -1,7 +1,10 @@
 package tools.archers.smpcore;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
+import java.time.Duration;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class MoneyTest {
@@ -44,6 +47,19 @@ class MoneyTest {
         assertEquals(-1, Money.parse("-5"));
         assertEquals(-1, Money.parse("0.001"));
         assertEquals(-1, Money.parse(""));
+        assertEquals(50, Money.parse(".5"));
+        assertEquals(-1, Money.parse("."));
+        assertEquals(-1, Money.parse("k"));
+    }
+
+    @Test
+    void numbersThatWouldTakeMinutesToWriteOutAreRefused() {
+        assertTimeoutPreemptively(Duration.ofSeconds(1), () -> {
+            for (String typed : List.of("1e2000000000", "1e20000000", "1e-20000000", "1e3", "9".repeat(5000), "0." + "0".repeat(5000) + "1")) {
+                assertEquals(-1, Money.parse(typed));
+                assertEquals(-1, Money.count(typed));
+            }
+        });
     }
 
     @Test

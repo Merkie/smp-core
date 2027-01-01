@@ -103,6 +103,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private WornModels worn;
     private CupidModel cupid;
     private Combat combat;
+    private Commands commands;
     private Bounties bounties;
     private Ignores ignores;
     private WandSales wandSales;
@@ -178,7 +179,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         for (Listener listener : List.of(this, new LooseItems(), new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, worn, cupid, combat, ignores, wandSales)) events.registerEvents(listener, this);
         FastHoppers hoppers = FastHoppers.create();
         if (hoppers != null) events.registerEvents(hoppers, this);
-        Commands commands = new Commands(this);
+        commands = new Commands(this);
         for (String name : COMMANDS) {
             PluginCommand command = getCommand(name);
             if (command == null) continue;
@@ -447,6 +448,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public CupidModel cupid() { return cupid; }
     public WornModels worn() { return worn; }
     public Combat combat() { return combat; }
+    public Commands commands() { return commands; }
     public Bounties bounties() { return bounties; }
     public Ignores ignores() { return ignores; }
     public WandSales wandSales() { return wandSales; }
