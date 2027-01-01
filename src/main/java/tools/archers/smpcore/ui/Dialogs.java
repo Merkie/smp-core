@@ -19,6 +19,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
+import tools.archers.smpcore.admin.Access;
 import tools.archers.smpcore.menu.Menu;
 
 /** Reusable builders for vanilla Minecraft Dialog screens (Paper 1.21.6+). */
@@ -66,11 +67,15 @@ public final class Dialogs {
     /** Button whose callback re-checks smpcore.admin before executing any action. */
     public static ActionButton adminButton(Component label, Component tooltip, int width, BiConsumer<Player, DialogResponseView> onClick) {
         return button(label, tooltip, width, (player, view) -> {
-            if (!player.hasPermission("smpcore.admin")) {
+            if (!player.hasPermission(Access.ALL)) {
                 player.sendMessage(Text.error("You don't have permission to do that."));
                 return;
             }
-            onClick.accept(player, view);
+            try {
+                onClick.accept(player, view);
+            } catch (IllegalArgumentException | ArithmeticException e) {
+                player.sendMessage(Text.error(e.getMessage() == null ? "That value is too large." : e.getMessage()));
+            }
         });
     }
 

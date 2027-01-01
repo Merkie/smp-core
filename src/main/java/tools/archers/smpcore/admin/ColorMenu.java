@@ -32,6 +32,7 @@ public final class ColorMenu extends AdminMenu {
             var item = icon.build();
             if (selected) item.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
             button(SLOTS[i], item, e -> {
+                AdminActionEvent.call(player, "config", null, (theme ? "server.theme: " : "server.second: ") + color.id());
                 Brand now = SMPCore.get().brand();
                 SMPCore.get().brand(theme ? now.withTheme(color) : now.withSecond(color));
                 then.accept(player);

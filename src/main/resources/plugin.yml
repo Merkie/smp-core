@@ -45,8 +45,8 @@ commands:
     usage: /pay (player) (amount)
   eco:
     description: Change a player's balance
-    usage: /eco give|take|set (player) (amount)
-    permission: smpcore.admin
+    usage: /eco give|take|set (player) (amount) | /eco giveall (amount)
+    permission: smpcore.admin.money
   msg:
     description: Message a player
     usage: /msg (player) (message)
@@ -67,7 +67,7 @@ commands:
     aliases: [randomtp, wild]
   shards:
     description: Check shards
-    usage: /shards [player]
+    usage: /shards [player] | /shards give|take|set (player) (amount) | /shards giveall (amount)
   afk:
     description: Go to the AFK area to earn shards
   tpa:
@@ -101,14 +101,47 @@ commands:
     aliases: [crate]
   keys:
     description: Check your crate key balances
-    usage: /keys [player]
+    usage: /keys [player] | /keys give|take|set (player) (crate) (amount) | /keys giveall (crate) (amount)
   smp:
     description: Server setup and admin tools
     usage: /smp setup|config|player|settings|progress|home|team|auction|order|setworth|plus|shards|spawner|spawners|reload
-    permission: smpcore.admin
+    permission: smpcore.admin;smpcore.admin.shards;smpcore.admin.keys;smpcore.admin.plus;smpcore.admin.items;smpcore.admin.homes;smpcore.admin.teams;smpcore.admin.market
 permissions:
   smpcore.admin:
     description: /smp and /eco, and no /rtp cooldown
+    default: op
+    children:
+      smpcore.admin.money: true
+      smpcore.admin.shards: true
+      smpcore.admin.keys: true
+      smpcore.admin.plus: true
+      smpcore.admin.items: true
+      smpcore.admin.homes: true
+      smpcore.admin.teams: true
+      smpcore.admin.market: true
+  smpcore.admin.money:
+    description: /eco
+    default: op
+  smpcore.admin.shards:
+    description: /shards and /smp shards give, take, set
+    default: op
+  smpcore.admin.keys:
+    description: /keys and /smp keys give, take, set
+    default: op
+  smpcore.admin.plus:
+    description: /smp plus
+    default: op
+  smpcore.admin.items:
+    description: /smp amethyst, cupid and spawner, which give items
+    default: op
+  smpcore.admin.homes:
+    description: /smp home
+    default: op
+  smpcore.admin.teams:
+    description: /smp team
+    default: op
+  smpcore.admin.market:
+    description: /smp auction and /smp order
     default: op
   smpcore.plus:
     description: The + rank (also given with /smp plus) - more listings and orders, Quick Auction Buy, Auction Quick Sell, Display Rank

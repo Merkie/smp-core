@@ -164,6 +164,16 @@ public final class Homes implements Listener {
         return Text.of("You need ", Text.RED).append(SMPCore.get().brand().plus()).append(Text.of(" for this home.", Text.RED));
     }
 
+    /**
+     * Whether a Home Bed stands in for something in this player's inventory. That thing comes back to its slot, or beside it, when the bed
+     * is placed or put away, so until then the inventory isn't what they have.
+     */
+    public boolean isSetting(Player player) {
+        if (pending.containsKey(player.getUniqueId()) || isHomeBed(player.getItemOnCursor())) return true;
+        for (ItemStack item : player.getInventory().getContents()) if (isHomeBed(item)) return true;
+        return false;
+    }
+
     /** Ends a /sethome: the bed goes and the item it replaced comes back. */
     private void cancel(Player player, boolean tell) {
         Pending p = pending.remove(player.getUniqueId());
@@ -409,7 +419,7 @@ public final class Homes implements Listener {
     }
 
     /** Beside the bed, like waking up: a free spot around it with ground below, or on top of it. Null if the bed is gone. */
-    static Location standSpot(Home home) {
+    public static Location standSpot(Home home) {
         Block foot = home.foot();
         if (foot == null || !(foot.getBlockData() instanceof Bed bed)) return null;
         Block head = foot.getRelative(bed.getFacing());

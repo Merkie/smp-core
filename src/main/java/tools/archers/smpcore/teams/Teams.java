@@ -95,11 +95,8 @@ public final class Teams implements Listener {
     public void create(Player player, String name) {
         if (teamOf(player.getUniqueId()) != null) {
             player.sendMessage(Text.error("You are already in a team."));
-        } else if (!name.matches("[A-Za-z0-9_]{3,16}")) {
-            player.sendMessage(Text.error("Team names are 3-16 letters, numbers or underscores."));
-        } else if (named(name).isPresent()) {
-            player.sendMessage(Text.error("A team with that name already exists."));
         } else {
+            checkName(null, name);
             long now = System.currentTimeMillis();
             long id = db.insert("INSERT INTO teams (name, owner, created) VALUES (?, ?, ?)", name, player.getUniqueId(), now);
             Team team = new Team(id, name, player.getUniqueId(), now);
@@ -107,6 +104,21 @@ public final class Teams implements Listener {
             add(team, player.getUniqueId());
             player.sendMessage(Text.of("You created the team ", Text.GRAY, name, Text.NAME, ". Invite players with ", Text.GRAY, "/team invite (player)", Text.accent(), ".", Text.GRAY));
         }
+    }
+
+    /** Throws if a team can't be called this. team is the one that gets a new name, or null for a new team. */
+    public void checkName(Team team, String name) {
+        if (!name.matches("[A-Za-z0-9_]{3,16}")) throw new IllegalArgumentException("Team names are 3-16 letters, numbers or underscores.");
+        // The same letters in another case are fine for the team that has them
+        if (named(name).filter(other -> other != team).isPresent() || team != null && team.name.equals(name)) throw new IllegalArgumentException("A team with that name already exists.");
+    }
+
+    public void rename(Team team, String name) {
+        checkName(team, name);
+        String before = team.name;
+        db.update("UPDATE teams SET name = ? WHERE id = ?", name, team.id);
+        team.name = name;
+        tell(team, Text.of("Your team ", Text.GRAY, before, Text.NAME, " is now called ", Text.GRAY, name, Text.NAME, ".", Text.GRAY));
     }
 
     public void invite(Player leader, String targetName) {

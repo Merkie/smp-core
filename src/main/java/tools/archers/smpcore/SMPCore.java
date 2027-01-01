@@ -19,6 +19,7 @@ import org.bukkit.event.player.PlayerJoinEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.ServerLoadEvent;
 import org.bukkit.plugin.java.JavaPlugin;
+import tools.archers.smpcore.admin.AdminActions;
 import tools.archers.smpcore.admin.AdminCommand;
 import tools.archers.smpcore.admin.ConfigOptions;
 import tools.archers.smpcore.admin.Plus;
@@ -80,6 +81,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     private SignPrompt prompt;
     private volatile Brand brand;
     private Plus plus;
+    private AdminActions admin;
     private Shards shards;
     private Shop shop;
     private RandomTeleport rtp;
@@ -137,6 +139,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         sidebar = new Sidebar();
         prompt = new SignPrompt();
         plus = new Plus(this, database);
+        admin = new AdminActions(this);
         shards = new Shards(database);
         rtp = new RandomTeleport();
         spawners = new Spawners(database);
@@ -410,6 +413,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
     public SignPrompt prompt() { return prompt; }
     public Brand brand() { return brand; }
     public Plus plus() { return plus; }
+    public AdminActions admin() { return admin; }
     public Shards shards() { return shards; }
     public Shop shop() { return shop; }
     public RandomTeleport rtp() { return rtp; }

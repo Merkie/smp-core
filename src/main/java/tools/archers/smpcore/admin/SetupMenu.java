@@ -33,13 +33,14 @@ public final class SetupMenu extends AdminMenu {
 
     private static void askName(Player player, Consumer<Player> then) {
         SMPCore.get().prompt().ask(player, "Server Name", typed -> {
-            if (!player.hasPermission("smpcore.admin")) return;
+            if (!player.hasPermission(Access.ALL)) return;
             String name = Brand.cleanName(typed);
             if (name == null) {
                 player.sendMessage(Text.error("Use up to 16 letters, numbers or underscores."));
                 askName(player, then);
                 return;
             }
+            AdminActionEvent.call(player, "config", null, "server.name: " + name);
             SMPCore.get().brand(SMPCore.get().brand().withName(name));
             player.sendMessage(Text.of("Your server is now ", Text.GRAY).append(SMPCore.get().brand().title()).append(Text.of(".", Text.GRAY)));
             then.accept(player);
@@ -77,6 +78,7 @@ public final class SetupMenu extends AdminMenu {
             .lore("Click to center it where you stand", "Right-click to center it on 0, 0").build(), e -> {
             Location at = player.getLocation();
             boolean reset = e.isRightClick();
+            AdminActionEvent.call(player, "config", null, "rtp.center: " + (reset ? "0, 0" : at.getBlockX() + ", " + at.getBlockZ()));
             config.set("rtp.center-x", reset ? 0 : at.getBlockX());
             config.set("rtp.center-z", reset ? 0 : at.getBlockZ());
             save(player);
@@ -88,6 +90,7 @@ public final class SetupMenu extends AdminMenu {
 
         boolean sidebar = config.getBoolean("sidebar.enabled");
         button(19, toggle(Material.LECTERN, "Sidebar", sidebar, "Money, " + Names.get().inText() + ", kills, deaths", "and playtime on the right"), e -> {
+            AdminActionEvent.call(player, "config", null, "sidebar.enabled: " + !sidebar);
             config.set("sidebar.enabled", !sidebar);
             save(player);
         });
@@ -97,6 +100,7 @@ public final class SetupMenu extends AdminMenu {
                 Text.of("& color codes: &b, &l, &#FF8800", Text.GRAY), Text.of("Long text continues on the", Text.GRAY),
                 Text.of("sign's second line", Text.GRAY), Component.empty())
             .lore("Click to change").build(), e -> plugin.prompt().askLong(player, "Sidebar Text", typed -> {
+            AdminActionEvent.call(player, "config", null, "sidebar.footer: " + typed);
             config.set("sidebar.footer", typed);
             plugin.saveConfig();
             player.sendMessage(Text.of("The sidebar now ends with ", Text.GRAY).append(Sidebar.footer()).append(Text.of(".", Text.GRAY)));

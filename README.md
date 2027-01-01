@@ -53,8 +53,9 @@ Amounts and prices in commands and signs accept `1500`, `1.5k`, `10k`, `33m`, `1
 | `/sethome [number]` | Swaps what you're holding for a Home Bed; place it to set the home there. Scrolling away cancels and gives your item back. |
 | `/home [number\|name]`, `/homes` | Your homes: click a bed to go there, or a dye for that home's settings. `/home 1` or `/home Base` goes straight there. |
 | `/nightvision` (`/nv`) | Toggles the Night Vision setting. |
-| `/eco give\|take\|set <player> <amount>` | Admin balance changes (`smpcore.admin`). |
-| `/smp ...` | Admin tools (`smpcore.admin`); see below. |
+| `/eco give\|take\|set <player> <amount>` | Admin balance changes (`smpcore.admin.money`). Taking more than they have takes all of it. `/shards` and `/keys` (with the crate before the amount) have the same for admins. |
+| `/eco giveall <amount>`, `/shards giveall <amount>`, `/keys giveall <crate> <amount>` | The same amount for everybody online. |
+| `/smp ...` | Admin tools (`smpcore.admin`, or a part of it); see below. |
 
 Clicking cycles a sort or filter button forward; right-click cycles it back. Search, amount and price buttons open a sign, as on BagelSMP: type on the top line, above the arrows, and press Done. A blank sign cancels.
 
@@ -74,8 +75,8 @@ SMPCore hides its `smpcore:` command copies from chat suggestions, so typing `/s
 | `/smp player <player>` | Player controls: money, shards, the locally granted + rank, settings, sell progress, homes and spawner grants. Works for known offline players too; receiving items requires being online. |
 | `/smp settings <player> <setting> on\|off` | Change a supported preference and apply its effect to an online player. The + rank is still required for + preferences. |
 | `/smp progress <player> <category> <amount>` | Set the money earned toward one category's multiplier. Refreshes worth tooltips. |
-| `/smp home list\|delete <player> [slot]` | Inspect or remove personal homes and their beds. |
-| `/smp team list\|info\|kick\|transfer\|disband\|delhome [team] [player]` | Team moderation, including offline members. Transfer leadership before kicking the leader. |
+| `/smp home list\|goto\|delete <player> [slot]` | Inspect, visit (at once, without the countdown) or remove personal homes and their beds. |
+| `/smp team list\|info\|kick\|transfer\|rename\|disband\|delhome [team] [player or new name]` | Team moderation, including offline members. Transfer leadership before kicking the leader. |
 | `/smp auction list\|close [id]` | Inspect active listings or expire one immediately. The owner can reclaim its item in Your Items. |
 | `/smp order list\|close [id]` | Inspect orders or close one. Refunds the unfilled portion and preserves delivered items for collection. |
 | `/smp spawners [info\|count\|rate\|reset\|bench\|setrate]` | Opens the Spawner Workbench Dialog (with no args in game), inspects/edits a placed stack's count or rate multiplier, resets its live observed items/hr timer, runs a fast-forward rate benchmark vs BagelSMP's measured baseline, or edits per-mob drop rates in `spawners.yml`. |
@@ -90,7 +91,8 @@ The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Mar
 
 ### Permissions
 
-- `smpcore.admin` (ops by default) unlocks `/smp` and `/eco`, and skips the `/rtp` cooldown.
+- `smpcore.admin` (ops by default) unlocks `/smp` and `/eco`, and skips the `/rtp` cooldown. Its parts can be given alone: `smpcore.admin.money` (`/eco`), `.shards`, `.keys`, `.plus`, `.items` (`/smp amethyst`, `cupid` and `spawner`), `.homes`, `.teams` and `.market` (`/smp auction` and `order`). `/smp` and its tab completion show somebody only what they may do; the menus and dialogs need the whole.
+- Every change an admin makes, by command or menu, calls `tools.archers.smpcore.admin.AdminActionEvent` first, with who, what, to whom and the details in words. Other plugins can write a log with it, or refuse the change. They can also make the same changes themselves through `SMPCore.get().admin()`.
 - `smpcore.plus` is BagelSMP's + rank, named after your server (Archer+). Give it with `/smp plus give` or a permissions plugin. It raises the listing and order limits from 18 to 45 and unlocks Quick Auction Buy (no purchase confirmation), Auction Quick Sell (no listing confirmation) and Display Rank (a `+` before your name in chat). Hide Name is unavailable.
 
 ## How it works

@@ -9,8 +9,8 @@ import java.util.concurrent.ConcurrentHashMap;
 /** A team: its leader and members (with join times). Read from chat threads, so members is concurrent. */
 public final class Team {
     final long id;
-    final String name;
     final long created;
+    volatile String name;
     volatile UUID owner;
     final Map<UUID, Long> members = new ConcurrentHashMap<>();
 
