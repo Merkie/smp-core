@@ -179,6 +179,36 @@ try {
       await buyer.waitFor(() => items(buyer, 'netherite_pickaxe').some(amethyst), 'the drill')
     })
 
+    await step('what is on the cursor or in a crafting grid when somebody leaves is still theirs', async () => {
+      await command(`/execute in minecraft:overworld run tp Tester ${X + 12}.5 ${Y} ${Z}.5 0 0`)
+      const half = (window) => buyer.bot.clickWindow(window.slots.findIndex((i, slot) => i?.name === 'dirt' && slot >= window.inventoryStart), 1, 0)
+      const cases = {
+        'the cursor': () => half(buyer.bot.inventory),
+        'the cursor at a chest': async () => {
+          await openBlock('chest')
+          await half(buyer.bot.currentWindow)
+        },
+        'a crafting table': async () => {
+          await openBlock('crafting_table')
+          await half(buyer.bot.currentWindow)
+          for (const slot of [1, 2, 5]) await buyer.bot.clickWindow(slot, 1, 0) // one into each, 29 stay on the cursor
+        },
+      }
+      for (const [where, hold] of Object.entries(cases)) {
+        await command('/clear Buyer')
+        await command('/give Buyer dirt 64')
+        await sleep(400)
+        await hold()
+        await sleep(300)
+        buyer.bot.quit()
+        await sleep(1200)
+        await command('/execute unless entity @e[type=item]', /passed/i)
+        await buyer.join()
+        await sleep(1000)
+        assert.equal(total(buyer, 'dirt'), 64, where)
+      }
+    })
+
     await step('won, listed, sold and bought: on disk without waiting for the game', async () => {
       await command('/clear Buyer')
       await command('/clear Tester')

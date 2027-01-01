@@ -175,7 +175,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
         loadSpawnerRates();
 
         var events = getServer().getPluginManager();
-        for (Listener listener : List.of(this, new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, worn, cupid, combat, ignores, wandSales)) events.registerEvents(listener, this);
+        for (Listener listener : List.of(this, new LooseItems(), new MenuListener(), prompt, effects, teams, stats, plus, spawners, requests, homes, amethystListener, crates, worn, cupid, combat, ignores, wandSales)) events.registerEvents(listener, this);
         FastHoppers hoppers = FastHoppers.create();
         if (hoppers != null) events.registerEvents(hoppers, this);
         Commands commands = new Commands(this);
@@ -379,6 +379,7 @@ public final class SMPCore extends JavaPlugin implements Listener {
                 menu.closed(player);
             }
             Menu.abandon(player);
+            LooseItems.putBack(player, player.getOpenInventory());
         }
         prompt.cancelAll();
         homes.cancelAll();
