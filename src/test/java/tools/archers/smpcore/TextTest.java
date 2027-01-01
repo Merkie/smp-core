@@ -8,6 +8,17 @@ import net.kyori.adventure.text.format.TextColor;
 import org.junit.jupiter.api.Test;
 
 class TextTest {
+    /** All but the last three as BagelSMP wrote them in its chat and menus. */
+    @Test
+    void pluralsReadLikeBagelSmps() {
+        for (String name : List.of("Nether Warts", "Blaze Powders", "End Stones", "Blackstones", "Red Sands", "Redstone Torches", "Glass Bottles"))
+            assertEquals(name, Text.plural(name.endsWith("ches") ? name.substring(0, name.length() - 2) : name.substring(0, name.length() - 1)));
+        for (String name : List.of("Cactus", "Clay", "Cobblestone", "Sand", "Stone", "Sugar Cane", "Wheat")) assertEquals(name, Text.plural(name));
+        assertEquals("Potions of Healing", Text.plural("Potion of Healing"));
+        assertEquals("Poppies", Text.plural("Poppy"));
+        assertEquals("Potatoes", Text.plural("Potato"));
+    }
+
     @Test
     void gradientMatchesBagelSmpsSidebarTitle() {
         // BagelSMP's sidebar title, letter by letter, as its server sent it

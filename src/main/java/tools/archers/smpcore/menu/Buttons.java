@@ -43,6 +43,15 @@ public final class Buttons {
         return Icon.of(Material.ARROW).name("Next Page").lore("Click to view next page").build();
     }
 
+    /** The order menus word their arrows differently from the others. */
+    public static ItemStack previousOrders() {
+        return Icon.of(Material.ARROW).name("Previous").lore("Click to go to the previous page").build();
+    }
+
+    public static ItemStack nextOrders() {
+        return Icon.of(Material.ARROW).name("Next").lore("Click to go to the next page").build();
+    }
+
     public static ItemStack refresh(Material icon, String title) {
         return Icon.of(icon).name(title).lore("Click to refresh").build();
     }
@@ -61,8 +70,13 @@ public final class Buttons {
     }
 
     public static ItemStack filter(Material icon, Group selected) {
+        return filter(icon, selected, "All");
+    }
+
+    /** all: what the menu calls no filter, "All" or "All Items". */
+    public static ItemStack filter(Material icon, Group selected, String all) {
         List<String> labels = new ArrayList<>();
-        for (Group group : Group.values()) labels.add(group == Group.ALL ? "All" : group.label);
+        for (Group group : Group.values()) labels.add(group == Group.ALL ? all : group.label);
         return options(icon, "Filter", labels, selected.ordinal());
     }
 

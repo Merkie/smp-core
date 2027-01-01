@@ -69,6 +69,7 @@ public final class MenuListener implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder(false) instanceof Menu menu && event.getPlayer() instanceof Player player) {
             menu.closed(player);
+            if (event.getReason() == InventoryCloseEvent.Reason.PLAYER) menu.left(player);
             // Somebody who shift-clicks a button and closes the menu before our answer arrives keeps
             // seeing the button in their inventory, so show them what they really have
             SMPCore.later(() -> {

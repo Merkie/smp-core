@@ -86,6 +86,9 @@ public abstract class Menu implements InventoryHolder {
      */
     public void closed(Player player) {}
 
+    /** Runs after closed when the player closed the menu themselves. Some of BagelSMP's menus go back to the one before them then. */
+    public void left(Player player) {}
+
     public boolean canUse(Player player) { return true; }
 
     void clicked(InventoryClickEvent event) {

@@ -27,6 +27,7 @@ import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.cupid.CupidSet;
 import tools.archers.smpcore.economy.Accounts;
 import tools.archers.smpcore.homes.Homes;
+import tools.archers.smpcore.sell.SellService;
 import tools.archers.smpcore.settings.Setting;
 
 /**
@@ -259,35 +260,41 @@ public final class Orders {
         return null;
     }
 
-    /** Gives the owner as many waiting items as fit; deletes the order once it's closed and empty. */
-    public void collect(Player owner, Order order) {
-        List<ItemStack> rest = new ArrayList<>();
-        for (ItemStack item : order.stored) {
-            int fit = Math.min(item.getAmount(), Items.room(owner, item));
-            if (fit > 0) {
-                ItemStack part = item.clone();
-                part.setAmount(fit);
-                owner.getInventory().addItem(part);
-            }
-            if (fit < item.getAmount()) rest.add(item.clone().subtract(fit));
-        }
-        if (!rest.isEmpty()) owner.sendMessage(Text.error("Your inventory is full. The rest is still waiting in this order."));
-        order.stored.clear();
-        order.stored.addAll(rest);
-        keep(order);
-        PlayerSaves.now(owner);
-    }
-
     /**
      * Takes these out of what waits in an order, as many as are still there; deletes the order once it's closed and empty. That is
      * saved before the caller hands them over, so a crash can't copy them.
      */
     List<ItemStack> withdraw(Order order, List<ItemStack> wanted) {
         if (orders.get(order.id) != order) return List.of();
+        List<ItemStack> taken = remove(order.stored, wanted);
+        if (!taken.isEmpty()) {
+            write(order, order.stored);
+            forgetEmpty(order);
+        }
+        return taken;
+    }
+
+    /** Sells these out of what waits in an order, as many as are still there. The money and what's left are saved together. */
+    SellService.StockSale sell(Player owner, Order order, List<ItemStack> wanted) {
+        List<ItemStack> rest = new ArrayList<>(order.stored.stream().map(ItemStack::clone).toList());
+        List<ItemStack> taken = orders.get(order.id) == order ? remove(rest, wanted) : List.of();
+        SellService.StockSale sale = SMPCore.get().sell().sellStock(owner, taken.stream().map(item -> new SellService.Stock(item.asOne(), item.getAmount())).toList(), kept -> {
+            for (SellService.Stock stock : kept) store(rest, stock.item().asQuantity((int) stock.amount()));
+            write(order, rest);
+        });
+        if (sale.count() == 0) return sale;
+        order.stored.clear();
+        order.stored.addAll(rest);
+        forgetEmpty(order);
+        return sale;
+    }
+
+    /** Takes the wanted items out of a list of stacks. Returns what was there. */
+    private static List<ItemStack> remove(List<ItemStack> from, List<ItemStack> wanted) {
         List<ItemStack> taken = new ArrayList<>();
         for (ItemStack want : wanted) {
             int left = want.getAmount();
-            for (Iterator<ItemStack> stacks = order.stored.iterator(); left > 0 && stacks.hasNext(); ) {
+            for (Iterator<ItemStack> stacks = from.iterator(); left > 0 && stacks.hasNext(); ) {
                 ItemStack stack = stacks.next();
                 if (!stack.isSimilar(want)) continue;
                 int move = Math.min(left, stack.getAmount());
@@ -297,14 +304,17 @@ public final class Orders {
             }
             if (left < want.getAmount()) taken.add(want.asQuantity(want.getAmount() - left));
         }
-        if (!taken.isEmpty()) keep(order);
         return taken;
     }
 
-    /** Saves an order after something was collected; a closed one is gone when that was all. */
-    private void keep(Order order) {
-        if (!order.open && order.stored.isEmpty()) delete(order);
-        else save(order);
+    /** Saves what still waits in an order. A closed one is gone when that's nothing, here and in {@link #forgetEmpty}. */
+    private void write(Order order, List<ItemStack> stored) {
+        if (!order.open && stored.isEmpty()) db.update("DELETE FROM orders WHERE id = ?", order.id);
+        else db.update("UPDATE orders SET stored = ? WHERE id = ?", Order.pack(stored), order.id);
+    }
+
+    private void forgetEmpty(Order order) {
+        if (!order.open && order.stored.isEmpty()) orders.remove(order.id);
     }
 
     /** Closes an open order and refunds what hasn't been delivered. */
@@ -320,7 +330,10 @@ public final class Orders {
             db.update("UPDATE orders SET open = 0 WHERE id = ?", order.id);
         });
         order.open = false;
-        if (order.stored.isEmpty()) delete(order);
+        if (order.stored.isEmpty()) {
+            write(order, order.stored);
+            forgetEmpty(order);
+        }
     }
 
     /** Closes expired orders with a refund. Runs every minute. */
@@ -337,15 +350,6 @@ public final class Orders {
             SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS, Text.of("Your order for " + name(order) + " expired. ", Text.GRAY,
                 Money.brief(refund), Text.MONEY, " was refunded.", Text.GRAY));
         }
-    }
-
-    private void save(Order order) {
-        db.update("UPDATE orders SET delivered = ?, open = ?, stored = ? WHERE id = ?", order.delivered, order.open ? 1 : 0, Order.pack(order.stored), order.id);
-    }
-
-    private void delete(Order order) {
-        db.update("DELETE FROM orders WHERE id = ?", order.id);
-        orders.remove(order.id);
     }
 
     /** Merges item into a list of stacks. */

@@ -14,6 +14,7 @@ import tools.archers.smpcore.catalog.Catalog;
 import tools.archers.smpcore.menu.Buttons;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
+import tools.archers.smpcore.sell.QuickSell;
 import tools.archers.smpcore.sell.SellService;
 
 /**
@@ -120,9 +121,7 @@ public final class SpawnerMenu extends Menu {
             player.sendMessage(Text.error("Nothing in this spawner can be sold."));
             return;
         }
-        player.updateInventory(); // worth tooltips follow a new multiplier
-        player.sendMessage(Text.of("+" + Money.brief(sale.total()), Text.MONEY));
-        SMPCore.get().effects().hotbar(player, Text.of("Sold " + Money.number(sale.count()) + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
+        QuickSell.tell(player, sale.total(), sale.count());
     }
 
     /** Throws this page's items the way the player is looking, as if they pressed Q. */

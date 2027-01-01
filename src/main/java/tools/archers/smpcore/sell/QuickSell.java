@@ -52,15 +52,20 @@ public final class QuickSell {
         return false;
     }
 
+    /** What the player sees of a sale. */
+    public static void tell(Player player, long total, long count) {
+        player.updateInventory(); // worth tooltips follow a new multiplier
+        player.sendMessage(Text.of("+" + Money.brief(total), Text.MONEY));
+        SMPCore.get().effects().hotbar(player, Text.of("Sold " + Money.number(count) + " items for ", Text.GRAY, Money.brief(total), Text.MONEY));
+    }
+
     /** Sells items that were already taken from the player. What can't be sold goes back to them. */
     static void sell(Player player, List<ItemStack> items) {
         SellService.Sale sale = SMPCore.get().sell().sell(player, items);
         Items.give(player, sale.kept());
         if (sale.total() > 0) {
             PlayerSaves.soon(player);
-            player.updateInventory(); // worth tooltips follow a new multiplier
-            player.sendMessage(Text.of("+" + Money.brief(sale.total()), Text.MONEY));
-            SMPCore.get().effects().hotbar(player, Text.of("Sold " + Money.number(sale.count()) + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
+            tell(player, sale.total(), sale.count());
         }
         if (!sale.kept().isEmpty()) player.sendMessage(Text.of("Items that can't be sold were returned to you.", Text.GRAY));
     }

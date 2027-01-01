@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
+import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextColor;
@@ -96,6 +97,18 @@ public final class Text {
             out.append(Character.toUpperCase(word.charAt(0))).append(word.substring(1));
         }
         return out.toString();
+    }
+
+    /** Item names that BagelSMP writes the same for one and for many, and a few more like them. */
+    private static final Set<String> UNCOUNTED = Set.of("Bamboo", "Clay", "Cobblestone", "Dirt", "Gravel", "Ice", "Sand", "Stone", "Sugar Cane", "Tnt", "Wheat");
+
+    /** "Nether Wart" becomes "Nether Warts", "Redstone Torch" "Redstone Torches", "Potion of Healing" "Potions of Healing". */
+    public static String plural(String name) {
+        int of = name.indexOf(" of ");
+        if (of > 0) return plural(name.substring(0, of)) + name.substring(of);
+        if (name.endsWith("s") || UNCOUNTED.contains(name)) return name;
+        if (name.matches(".*(ch|sh|x|ato)")) return name + "es";
+        return name.matches(".*[^aeiou]y") ? name.substring(0, name.length() - 1) + "ies" : name + "s";
     }
 
     /** "89d 23h", "1h 44m", "5m", "0m". */

@@ -36,7 +36,7 @@ public final class SelectItemMenu extends Menu {
                 e -> new NewOrderMenu(player, new NewOrderMenu.Draft(item, draft.amount(), draft.price()), back).open(player));
         }
         if (view.page() == 0) button(45, Buttons.back(), e -> new NewOrderMenu(player, draft, back).open(player));
-        else button(45, Buttons.previous(), e -> new SelectItemMenu(player, draft, new View(view.page() - 1, view.sort(), view.group(), view.search()), items, back).open(player));
+        else button(45, Buttons.previousOrders(), e -> new SelectItemMenu(player, draft, new View(view.page() - 1, view.sort(), view.group(), view.search()), items, back).open(player));
         button(48, Buttons.options(Material.HOPPER, "Sort", SORTS, view.sort()),
             e -> new SelectItemMenu(player, draft, new View(0, Buttons.cycle(e, view.sort(), 2), view.group(), view.search()), back).open(player));
         button(49, Buttons.filter(Material.CAULDRON, view.group()), e -> new SelectItemMenu(player, draft,
@@ -47,7 +47,7 @@ public final class SelectItemMenu extends Menu {
                 () -> new SelectItemMenu(player, draft, view, back).open(player));
         });
         if (start + Buttons.PAGE_SIZE < items.size()) {
-            button(53, Buttons.next(), e -> new SelectItemMenu(player, draft, new View(view.page() + 1, view.sort(), view.group(), view.search()), items, back).open(player));
+            button(53, Buttons.nextOrders(), e -> new SelectItemMenu(player, draft, new View(view.page() + 1, view.sort(), view.group(), view.search()), items, back).open(player));
         }
     }
 
