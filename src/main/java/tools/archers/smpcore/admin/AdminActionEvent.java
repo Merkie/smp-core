@@ -5,6 +5,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
 import org.bukkit.event.HandlerList;
+import org.bukkit.inventory.ItemStack;
 import org.jetbrains.annotations.NotNull;
 import tools.archers.smpcore.economy.Accounts.Account;
 
@@ -20,24 +21,33 @@ public final class AdminActionEvent extends Event implements Cancellable {
     private final Account target;
     private final String detail;
     private final long difference;
+    private final ItemStack item;
     private String refusal;
 
-    AdminActionEvent(CommandSender sender, String action, Account target, String detail, long difference) {
+    AdminActionEvent(CommandSender sender, String action, Account target, String detail, long difference, ItemStack item) {
         this.sender = sender;
         this.action = action;
         this.target = target;
         this.detail = detail;
         this.difference = difference;
+        this.item = item;
     }
 
     /** Tells every listener. Throws an IllegalArgumentException with the reason, which the admin gets to read, if one of them refuses. */
     static void call(CommandSender sender, String action, Account target, String detail) {
-        call(sender, action, target, detail, 0);
+        call(new AdminActionEvent(sender, action, target, detail, 0, null));
     }
 
     static void call(CommandSender sender, String action, Account target, String detail, long difference) {
+        call(new AdminActionEvent(sender, action, target, detail, difference, null));
+    }
+
+    static void call(CommandSender sender, String action, Account target, String detail, ItemStack item) {
+        call(new AdminActionEvent(sender, action, target, detail, 0, item));
+    }
+
+    private static void call(AdminActionEvent event) {
         if (Bukkit.getServer() == null) return; // unit tests
-        AdminActionEvent event = new AdminActionEvent(sender, action, target, detail, difference);
         event.callEvent();
         if (event.refusal != null) throw new IllegalArgumentException(event.refusal);
     }
@@ -49,7 +59,7 @@ public final class AdminActionEvent extends Event implements Cancellable {
     /**
      * What is done: "money.give", "money.take", "money.set" and "money.all" (everybody online), the same for shards and keys, "plus", "item",
      * "home.goto", "home.delete", "team.kick", "team.transfer", "team.rename", "team.disband", "team.delhome", "listing.close",
-     * "order.close", "setting", "progress", "worth", "config", "reload", "crate", "spawner".
+     * "listing.remove", "order.close", "setting", "progress", "worth", "config", "reload", "crate", "spawner".
      */
     public String getAction() {
         return action;
@@ -68,6 +78,11 @@ public final class AdminActionEvent extends Event implements Cancellable {
     /** How much more there will be: cents, shards or keys, below 0 if there will be less. Everybody's together for "money.all". 0 for other actions. */
     public long getDifference() {
         return difference;
+    }
+
+    /** The item that is gone for good after "listing.remove", with everything on it. Null for other actions. */
+    public ItemStack getItem() {
+        return item == null ? null : item.clone();
     }
 
     /** Stops it, and tells the admin why. */

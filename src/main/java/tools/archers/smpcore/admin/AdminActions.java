@@ -20,6 +20,7 @@ import tools.archers.smpcore.Names;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.auction.AuctionHouse;
+import tools.archers.smpcore.auction.AuctionHouse.Listing;
 import tools.archers.smpcore.crates.CrateType;
 import tools.archers.smpcore.economy.Accounts.Account;
 import tools.archers.smpcore.economy.Shards;
@@ -70,14 +71,14 @@ public final class AdminActions {
 
     public Change shards(CommandSender by, Account who, Op op, long amount) {
         Change change = change(plugin.shards().balance(who.uuid()), op, amount);
-        announce(by, "shards", who, op, change, amount, AdminActions::number, "");
+        announce(by, "shards", who, op, change, amount, AdminActions::format, "");
         plugin.shards().set(who.uuid(), change.after);
         return change;
     }
 
     public Change keys(CommandSender by, Account who, CrateType crate, Op op, long amount) {
         Change change = change(plugin.crates().keys(who.uuid(), crate), op, amount);
-        announce(by, "keys", who, op, change, amount, AdminActions::number, " " + crate.keyName() + "s");
+        announce(by, "keys", who, op, change, amount, AdminActions::format, " " + crate.keyName() + "s");
         plugin.crates().setKeys(who.uuid(), crate, change.after);
         return change;
     }
@@ -95,7 +96,7 @@ public final class AdminActions {
         });
     }
 
-    private static String number(long amount) {
+    private static String format(long amount) {
         return String.format(Locale.US, "%,d", amount);
     }
 
@@ -118,7 +119,7 @@ public final class AdminActions {
     }
 
     public int keysAll(CommandSender by, CrateType crate, long amount) {
-        return all(by, "keys", amount, number(amount) + " " + crate.keyName() + (amount == 1 ? "" : "s"), crate.color,
+        return all(by, "keys", amount, format(amount) + " " + crate.keyName() + (amount == 1 ? "" : "s"), crate.color,
             uuid -> plugin.crates().keys(uuid, crate), (uuid, count) -> plugin.crates().addKeys(uuid, crate, count));
     }
 
@@ -232,15 +233,31 @@ public final class AdminActions {
 
     /** Its owner can take the item back. */
     public void closeListing(CommandSender by, long id) {
-        var listing = plugin.auctions().get(id).filter(l -> !l.expired(System.currentTimeMillis())).orElseThrow(() -> new IllegalArgumentException("That active listing doesn't exist."));
-        AdminActionEvent.call(by, "listing.close", new Account(listing.seller(), listing.sellerName()),
-            "#" + id + ": " + AuctionHouse.describe(listing.item()) + " for " + Money.full(listing.price()));
+        Listing listing = plugin.auctions().get(number(id)).filter(l -> !l.expired(System.currentTimeMillis())).orElseThrow(() -> new IllegalArgumentException("That active listing doesn't exist."));
+        AdminActionEvent.call(by, "listing.close", new Account(listing.seller(), listing.sellerName()), words(listing));
         plugin.auctions().expire(id);
+    }
+
+    /** Nobody gets the item, also if its owner only had to take it back. */
+    public void removeListing(CommandSender by, long id) {
+        Listing listing = plugin.auctions().get(number(id)).orElseThrow(() -> new IllegalArgumentException("That listing doesn't exist."));
+        AdminActionEvent.call(by, "listing.remove", new Account(listing.seller(), listing.sellerName()), words(listing), listing.item());
+        plugin.auctions().remove(id);
+    }
+
+    private static String words(Listing listing) {
+        return "#" + listing.id() + ": " + AuctionHouse.describe(listing.item()) + " for " + Money.full(listing.price());
+    }
+
+    /** The number of a listing or an order. Money reads -1 from a text that is no number. */
+    static long number(long id) {
+        if (id < 1) throw new IllegalArgumentException("That number is invalid.");
+        return id;
     }
 
     /** Its owner gets the unused money back, and can collect what was delivered. */
     public void closeOrder(CommandSender by, long id) {
-        Order order = plugin.orders().get(id).filter(Order::open).orElseThrow(() -> new IllegalArgumentException("That open order doesn't exist."));
+        Order order = plugin.orders().get(number(id)).filter(Order::open).orElseThrow(() -> new IllegalArgumentException("That open order doesn't exist."));
         AdminActionEvent.call(by, "order.close", new Account(order.owner(), plugin.accounts().name(order.owner())),
             "#" + id + ": " + order.delivered() + " of " + order.amount() + " " + plugin.orders().name(order) + " for " + Money.full(order.price()) + " each");
         plugin.orders().cancel(order);

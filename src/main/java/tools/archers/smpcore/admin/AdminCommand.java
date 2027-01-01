@@ -122,7 +122,7 @@ public final class AdminCommand implements TabExecutor {
             "/smp progress (player) (category) (amount) - set sell progress",
             "/smp home list|goto|delete (player) [slot] - inspect, visit or remove homes",
             "/smp team list|info|kick|transfer|rename|disband|delhome [team] [player or new name]",
-            "/smp auction list|close [id] - return listings to their owner",
+            "/smp auction list|close|remove [id] - return listings to their owner, or delete them with the item",
             "/smp order list|close [id] - refund unfilled orders",
             "/smp setworth (item|hand) (price) [category] - set a sell price",
             "/smp plus give (player) [days] - give the + rank for good, or add days to it",
@@ -379,7 +379,11 @@ public final class AdminCommand implements TabExecutor {
             if (auction) plugin.admin().closeListing(sender, id);
             else plugin.admin().closeOrder(sender, id);
             sender.sendMessage(Text.of("Closed " + sub + " #" + id + ". Its owner can reclaim remaining items.", Text.GRAY));
-        } else throw new IllegalArgumentException("Usage: /smp " + sub + " list|close [id]");
+        } else if (auction && action.equals("remove") && args.length == 3) {
+            long id = Money.count(args[2]);
+            plugin.admin().removeListing(sender, id);
+            sender.sendMessage(Text.of("Removed auction #" + id + ". Nobody gets its item.", Text.GRAY));
+        } else throw new IllegalArgumentException("Usage: /smp " + sub + (auction ? " list|close|remove [id]" : " list|close [id]"));
     }
 
     /** Sets an item's sell price in prices.yml and reloads it. A new item needs a category; it defaults to blocks. */
@@ -633,7 +637,8 @@ public final class AdminCommand implements TabExecutor {
                 case "player", "settings", "progress" -> plugin.accounts().names();
                 case "home" -> List.of("list", "goto", "delete");
                 case "team" -> List.of("list", "info", "kick", "transfer", "rename", "disband", "delhome");
-                case "auction", "order" -> List.of("list", "close");
+                case "auction" -> List.of("list", "close", "remove");
+                case "order" -> List.of("list", "close");
                 case "spawners" -> List.of("info", "count", "rate", "reset", "bench", "setrate");
                 case "amethyst", "cupid" -> null;
                 case "keys" -> List.of("give", "take", "set");

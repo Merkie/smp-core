@@ -29,6 +29,12 @@ class AdminActionsTest {
     }
 
     @Test
+    void refusesNumbersThatNoListingHas() {
+        assertEquals(1, AdminActions.number(1));
+        for (long id : new long[] {0, -1, Long.MIN_VALUE}) assertThrows(IllegalArgumentException.class, () -> AdminActions.number(id));
+    }
+
+    @Test
     void pluginYmlHasEveryPart() throws Exception {
         YamlConfiguration yaml = new YamlConfiguration();
         yaml.options().pathSeparator('/'); // the names have dots
