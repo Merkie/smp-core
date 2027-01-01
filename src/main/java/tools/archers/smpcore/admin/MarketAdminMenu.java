@@ -17,7 +17,7 @@ public final class MarketAdminMenu extends AdminMenu {
         SMPCore plugin = SMPCore.get();
         List<Entry> entries = orders
             ? plugin.orders().open().stream().map(o -> new Entry(o.id(), plugin.accounts().name(o.owner()), plugin.orders().icon(o))).toList()
-            : plugin.auctions().active().stream().map(l -> new Entry(l.id(), l.sellerName(), l.item())).toList();
+            : plugin.auctions().active().stream().map(l -> new Entry(l.id(), l.sellerName(), plugin.auctions().shown(l))).toList();
         int page = Buttons.page(requestedPage, entries.size());
         int start = page * Buttons.PAGE_SIZE;
         for (int i = 0; i < Buttons.PAGE_SIZE && start + i < entries.size(); i++) {
