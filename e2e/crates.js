@@ -162,7 +162,7 @@ names:
     await buyer.say('/crates sky')
     await buyer.expectWindow(/^ɢᴇᴛ ʀᴀɴᴅᴏᴍ ɪᴛᴇᴍ$/)
     assert.deepEqual([buyer.item(13).name, buyer.item(13).label], ['netherite_helmet', ''])
-    assert.deepEqual(buyer.item(13).lore.at(-1), 'Chance: 100%')
+    assert.ok(!slots(buyer).some((item) => /%/.test(JSON.stringify(item?.customLore ?? ''))), 'no chances')
     assert.deepEqual([buyer.item(22).name, buyer.item(22).label, buyer.item(22).count], ['trial_key', 'Open', 1])
     assert.equal(slots(buyer).filter((item) => item?.name === 'gray_stained_glass_pane').length, 25)
     assert.ok(!slots(buyer).some((item) => /keys?:? ?6|6 keys?/i.test(JSON.stringify([item?.customName, item?.customLore]))), 'no count')
@@ -179,6 +179,10 @@ names:
 
   await step('two spawners at once, and hours on a bucket', async () => {
     await command('/smp keys set Buyer cages 1')
+    await buyer.say('/crates cages')
+    await buyer.expectWindow(/^ɢᴇᴛ ʀᴀɴᴅᴏᴍ ɪᴛᴇᴍ$/)
+    assert.deepEqual(slots(buyer).filter((item) => item?.name === 'spawner').map((item) => buyer.item(item.slot).label).sort(), ['Creeper', 'Pig'])
+    await buyer.close()
     await openCrate('cages', /^You opened a Cage Crate and got Creeper and Pig Spawners!$/)
     assert.equal(held(buyer, 'spawner').length, 2)
     await command('/smp keys set Buyer tools 1')

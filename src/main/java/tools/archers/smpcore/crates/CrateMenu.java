@@ -1,6 +1,10 @@
 package tools.archers.smpcore.crates;
 
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
+import java.util.Set;
 import java.util.function.Consumer;
 import net.kyori.adventure.text.Component;
 import org.bukkit.Location;
@@ -12,6 +16,8 @@ import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Icon;
 import tools.archers.smpcore.menu.Menu;
+import tools.archers.smpcore.spawners.SpawnerType;
+import tools.archers.smpcore.spawners.Spawners;
 
 /**
  * BagelSMP's crate menus, "Choose 1 Item" and "Get Random Item", and the /crates menu.
@@ -39,31 +45,27 @@ public final class CrateMenu {
             for (int i = 0; i < getInventory().getSize(); i++) set(i, frame);
             for (int i = 0; i < choices.size(); i++) {
                 Reward choice = choices.get(i);
-                button(slot(i, choices.size(), 9), icon(choice, List.of()), e -> {
+                button(slot(i, choices.size(), 9), icon(choice), e -> {
                     if (SMPCore.get().crates().open(player, crate, at, choice)) close(player);
                 });
             }
         }
     }
 
-    /** A random crate: its rewards with their chances in a gray frame, and the key that opens it under them. */
+    /** A random crate: what is inside in a gray frame, and the key that opens it under that. */
     static final class OpenMenu extends Menu {
         private boolean opened;
 
         OpenMenu(Player player, CrateType crate, Location at) {
-            this(player, crate, at, crate.rewards(), width(crate.rewards().size()));
+            this(player, crate, at, inside(crate.rewards()));
         }
 
-        private OpenMenu(Player player, CrateType crate, Location at, List<Reward> rewards, int width) {
-            super(rows(rewards.size(), width) + 2, Text.smallCaps("Get Random Item"));
+        private OpenMenu(Player player, CrateType crate, Location at, List<ItemStack> inside) {
+            super(rows(inside.size(), width(inside.size())) + 2, Text.smallCaps("Get Random Item"));
             boolean key = SMPCore.get().crates().keys(player.getUniqueId(), crate) > 0;
-            long total = crate.totalWeight();
             ItemStack frame = Icon.filler(Material.GRAY_STAINED_GLASS_PANE);
             for (int i = 0; i < getInventory().getSize(); i++) set(i, frame);
-            for (int i = 0; i < rewards.size(); i++) {
-                Reward reward = rewards.get(i);
-                set(slot(i, rewards.size(), width), icon(reward, List.of(Text.of("Chance: ", Text.GRAY, chance(reward.weight(), total), Text.WHITE))));
-            }
+            for (int i = 0; i < inside.size(); i++) set(slot(i, inside.size(), width(inside.size())), inside.get(i));
             Consumer<InventoryClickEvent> open = e -> {
                 if (opened || !SMPCore.get().crates().open(player, crate, at)) return; // a double click opens one
                 opened = true;
@@ -101,14 +103,27 @@ public final class CrateMenu {
         return Text.of("Your keys: ", Text.WHITE, String.valueOf(keys), keys > 0 ? Text.ON : Text.OFF);
     }
 
-    /** A reward as one menu item: its first item, and the names of the others under it. */
-    private static ItemStack icon(Reward reward, List<Component> lore) {
+    /** Each reward, and instead of several spawners that come together each kind of spawner in the crate once. */
+    private static List<ItemStack> inside(List<Reward> rewards) {
+        List<ItemStack> inside = new ArrayList<>();
+        Set<SpawnerType> spawners = new LinkedHashSet<>();
+        for (Reward reward : rewards) {
+            List<SpawnerType> types = reward.preview().stream().map(Spawners::type).filter(Objects::nonNull).toList();
+            if (types.isEmpty()) inside.add(icon(reward));
+            spawners.addAll(types);
+        }
+        for (SpawnerType type : spawners) inside.add(Icon.of(SMPCore.get().shop().spawner(type)).hideMob().name(Text.of(type.displayName(), Text.WHITE)).build());
+        return inside;
+    }
+
+    /** A reward as one menu item: its first item, with the names of all of them. */
+    private static ItemStack icon(Reward reward) {
         List<ItemStack> items = reward.preview();
         ItemStack first = items.getFirst();
-        if (items.size() == 1 && lore.isEmpty() && first.getType() != Material.SPAWNER) return first;
+        if (items.size() == 1 && first.getType() != Material.SPAWNER) return first;
         Icon icon = Icon.of(first).hideMob();
         if (items.size() > 1) icon.name(Text.of(reward.label(), first.effectiveName().color() == null ? Text.WHITE : first.effectiveName().color()));
-        return icon.lore(lore).build();
+        return icon.build();
     }
 
     private static int rows(int count, int width) {
@@ -130,11 +145,5 @@ public final class CrateMenu {
         int row = i / width, inRow = Math.min(width, count - row * width), column = i % width;
         int slot = 4 - inRow / 2 + column + (inRow % 2 == 0 && column >= inRow / 2 ? 1 : 0);
         return 9 * (row + 1) + slot;
-    }
-
-    /** "12.5%", with as many decimals as a small chance needs. */
-    static String chance(long weight, long total) {
-        double percent = 100.0 * weight / total;
-        return new java.math.BigDecimal(percent).round(new java.math.MathContext(percent >= 1 ? 3 : 2)).stripTrailingZeros().toPlainString() + "%";
     }
 }

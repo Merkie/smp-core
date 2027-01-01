@@ -121,9 +121,6 @@ public class CrateFileTest {
         assertEquals(List.of(11, 12, 13, 14, 15, 20, 21, 22, 23, 24), slots(10, CrateMenu.width(10)));
         assertEquals(List.of(10, 11, 12, 13, 14, 15, 16, 19, 20, 21, 22, 23, 24, 25), slots(14, CrateMenu.width(14)));
         assertEquals(List.of(5, 7, 7, 9, 9), List.of(CrateMenu.width(1), CrateMenu.width(7), CrateMenu.width(17), CrateMenu.width(29), CrateMenu.width(36)));
-        assertEquals("33.3%", CrateMenu.chance(1, 3));
-        assertEquals("10%", CrateMenu.chance(1, 10));
-        assertEquals("0.25%", CrateMenu.chance(1, 400));
     }
 
     private static List<Integer> slots(int count, int width) {
