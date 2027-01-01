@@ -22,28 +22,34 @@ public final class AdminActionEvent extends Event implements Cancellable {
     private final String detail;
     private final long difference;
     private final ItemStack item;
+    private final Account leader;
     private String refusal;
 
-    AdminActionEvent(CommandSender sender, String action, Account target, String detail, long difference, ItemStack item) {
+    AdminActionEvent(CommandSender sender, String action, Account target, String detail, long difference, ItemStack item, Account leader) {
         this.sender = sender;
         this.action = action;
         this.target = target;
         this.detail = detail;
         this.difference = difference;
         this.item = item;
+        this.leader = leader;
     }
 
     /** Tells every listener. Throws an IllegalArgumentException with the reason, which the admin gets to read, if one of them refuses. */
     static void call(CommandSender sender, String action, Account target, String detail) {
-        call(new AdminActionEvent(sender, action, target, detail, 0, null));
+        call(new AdminActionEvent(sender, action, target, detail, 0, null, null));
     }
 
     static void call(CommandSender sender, String action, Account target, String detail, long difference) {
-        call(new AdminActionEvent(sender, action, target, detail, difference, null));
+        call(new AdminActionEvent(sender, action, target, detail, difference, null, null));
     }
 
     static void call(CommandSender sender, String action, Account target, String detail, ItemStack item) {
-        call(new AdminActionEvent(sender, action, target, detail, 0, item));
+        call(new AdminActionEvent(sender, action, target, detail, 0, item, null));
+    }
+
+    static void call(CommandSender sender, String action, Account target, String detail, Account leader) {
+        call(new AdminActionEvent(sender, action, target, detail, 0, null, leader));
     }
 
     private static void call(AdminActionEvent event) {
@@ -57,8 +63,8 @@ public final class AdminActionEvent extends Event implements Cancellable {
     }
 
     /**
-     * What is done: "money.give", "money.take", "money.set" and "money.all" (everybody online), the same for shards and keys, "plus", "item",
-     * "home.goto", "home.delete", "team.kick", "team.transfer", "team.rename", "team.disband", "team.delhome", "listing.close",
+     * What is done: "money.give", "money.take", "money.set" and "money.all" (everybody online), the same for shards and keys, "plus", "plus.take",
+     * "item", "home.goto", "home.delete", "team.kick", "team.transfer", "team.rename", "team.disband", "team.delhome", "listing.close",
      * "listing.remove", "order.close", "setting", "progress", "worth", "config", "reload", "crate", "spawner".
      */
     public String getAction() {
@@ -83,6 +89,11 @@ public final class AdminActionEvent extends Event implements Cancellable {
     /** The item that is gone for good after "listing.remove", with everything on it. Null for other actions. */
     public ItemStack getItem() {
         return item == null ? null : item.clone();
+    }
+
+    /** Who leads the team, before the change, for everything that starts with "team.". Null for other actions. */
+    public Account getTeamLeader() {
+        return leader;
     }
 
     /** Stops it, and tells the admin why. */

@@ -161,7 +161,7 @@ public final class AdminActions {
 
     public void endPlus(CommandSender by, Account who) {
         if (!plugin.plus().granted(who.uuid())) throw new IllegalArgumentException(who.name() + " doesn't have " + plugin.brand().plainPlus() + " from here.");
-        AdminActionEvent.call(by, "plus", who, plugin.brand().plainPlus() + " taken");
+        AdminActionEvent.call(by, "plus.take", who, plugin.brand().plainPlus() + " taken");
         plugin.plus().revoke(who.uuid());
     }
 
@@ -198,34 +198,38 @@ public final class AdminActions {
         return new Account(member, plugin.accounts().name(member));
     }
 
+    private Account leader(Team team) {
+        return new Account(team.owner(), plugin.accounts().name(team.owner()));
+    }
+
     public void kick(CommandSender by, Team team, UUID who) {
         Account member = member(team, who);
         if (team.owner().equals(who)) throw new IllegalArgumentException("Transfer leadership before removing the leader.");
-        AdminActionEvent.call(by, "team.kick", member, "From the team " + team.name());
+        AdminActionEvent.call(by, "team.kick", member, "From the team " + team.name(), leader(team));
         plugin.teams().kick(team, who);
     }
 
     public void transfer(CommandSender by, Team team, UUID who) {
         Account member = member(team, who);
         if (team.owner().equals(who)) throw new IllegalArgumentException(member.name() + " already leads the team.");
-        AdminActionEvent.call(by, "team.transfer", member, "Now leads the team " + team.name());
+        AdminActionEvent.call(by, "team.transfer", member, "Now leads the team " + team.name(), leader(team));
         plugin.teams().transfer(team, who);
     }
 
     public void rename(CommandSender by, Team team, String name) {
         plugin.teams().checkName(team, name);
-        AdminActionEvent.call(by, "team.rename", null, team.name() + " is now " + name);
+        AdminActionEvent.call(by, "team.rename", null, team.name() + " is now " + name, leader(team));
         plugin.teams().rename(team, name);
     }
 
     public void disband(CommandSender by, Team team) {
-        AdminActionEvent.call(by, "team.disband", null, team.name() + ": " + String.join(", ", plugin.teams().memberNames(team)));
+        AdminActionEvent.call(by, "team.disband", null, team.name() + ": " + String.join(", ", plugin.teams().memberNames(team)), leader(team));
         plugin.teams().disband(team);
     }
 
     public void deleteHome(CommandSender by, Team team) {
         if (plugin.teams().homes().get(team).isEmpty()) throw new IllegalArgumentException("That team has no home.");
-        AdminActionEvent.call(by, "team.delhome", null, team.name());
+        AdminActionEvent.call(by, "team.delhome", null, team.name(), leader(team));
         plugin.teams().homes().delete(team);
     }
 
