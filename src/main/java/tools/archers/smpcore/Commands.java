@@ -130,10 +130,10 @@ public final class Commands implements TabExecutor {
                     if (args.length < 2) player.sendMessage(Text.error("Usage: /ah sell (price)"));
                     else YourListingsMenu.sellHeld(player, args[1]);
                 } else {
-                    AuctionMenu.open(player, args.length == 0 ? null : rest);
+                    AuctionMenu.open(player, rest);
                 }
             }
-            case "orders" -> OrdersMenu.open(player, args.length == 0 ? null : rest);
+            case "orders" -> OrdersMenu.open(player, rest);
             case "settings" -> new SettingsMenu(player).open(player);
             case "team" -> team(player, args);
             case "leaderboard" -> {

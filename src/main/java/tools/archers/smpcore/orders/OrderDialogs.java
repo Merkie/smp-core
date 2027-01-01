@@ -122,7 +122,7 @@ public final class OrderDialogs {
                     openNewOrder(p, updated, back);
                     return;
                 }
-                p.sendMessage(Text.of("You ordered ", Text.GRAY, updated.amount() + " " + updated.item().name(), Text.NAME, ".", Text.GRAY));
+                p.sendMessage(Text.of("You ordered ", Text.GRAY, Money.number(updated.amount()) + " " + updated.item().name(), Text.NAME, ".", Text.GRAY));
                 OrdersMenu.open(p, null);
             }),
             Dialogs.button(Text.of("Choose Item", Text.accent()), Text.of("Pick a different item", Text.GRAY), 150, (p, view) -> {

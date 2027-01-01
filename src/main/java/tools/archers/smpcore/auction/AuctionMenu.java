@@ -32,7 +32,7 @@ public final class AuctionMenu extends Menu {
 
     private static final Map<UUID, View> VIEWS = new ConcurrentHashMap<>();
 
-    /** Opens /ah where the player last left it this session, optionally with a new search. */
+    /** Opens /ah with this search, or with none if it's blank, on the first page. null: where the player last left it, for coming back from another menu. */
     public static void open(Player player, String search) {
         View view = VIEWS.getOrDefault(player.getUniqueId(), new View(0, 3, Group.ALL, null));
         if (search != null) view = new View(0, view.sort(), view.group(), search.isBlank() ? null : search);
@@ -81,7 +81,7 @@ public final class AuctionMenu extends Menu {
         String search = view.search() == null ? null : view.search().toLowerCase(Locale.ROOT), id = search == null ? null : search.replace(' ', '_');
         return AuctionHouse.sorted(SMPCore.get().auctions().active().stream()
             .filter(l -> view.group() == Group.ALL || view.group() == catalog.group(l.key()))
-            .filter(l -> search == null || l.words().contains(search) || l.words().contains(id))
+            .filter(l -> search == null || l.words().contains(search) || l.words().contains(id) || l.sellerName().equalsIgnoreCase(search)) // only a whole name, or "red" finds Fred's too
             .toList(), view.sort());
     }
 

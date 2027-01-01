@@ -31,7 +31,7 @@ public final class NewOrderMenu extends Menu {
             if (SMPCore.get().useDialogs()) OrderDialogs.openChooseItem(player, draft, "", 0, back);
             else new SelectItemMenu(player, draft, new SelectItemMenu.View(0, 0, Group.ALL, null), back).open(player);
         });
-        button(13, Icon.of(Material.CHEST).name("Amount").lore("Click to type number of items").lore(Text.of("(" + draft.amount() + ")", Text.GRAY)).build(), e -> {
+        button(13, Icon.of(Material.CHEST).name("Amount").lore("Click to type number of items").lore(Text.of("(" + Money.number(draft.amount()) + ")", Text.GRAY)).build(), e -> {
             if (SMPCore.get().useDialogs()) {
                 OrderDialogs.openNewOrder(player, draft, back);
                 return;
@@ -81,7 +81,7 @@ public final class NewOrderMenu extends Menu {
                 player.sendMessage(Text.error("You don't have enough funds to do this."));
                 return;
             }
-            player.sendMessage(Text.of("You ordered ", Text.GRAY, draft.amount() + " " + draft.item().name(), Text.NAME, ".", Text.GRAY));
+            player.sendMessage(Text.of("You ordered ", Text.GRAY, Money.number(draft.amount()) + " " + draft.item().name(), Text.NAME, ".", Text.GRAY));
             OrdersMenu.open(player, null);
         });
     }

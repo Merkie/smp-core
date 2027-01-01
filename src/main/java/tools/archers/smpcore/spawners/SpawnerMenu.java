@@ -29,7 +29,7 @@ public final class SpawnerMenu extends Menu {
     private final Player player;
 
     SpawnerMenu(Player player, Spawner spawner, long page) {
-        super(6, spawner.count + " " + Text.smallCaps(spawner.type.displayName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
+        super(6, Money.number(spawner.count) + " " + Text.smallCaps(spawner.type.displayName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
         this.player = player;
         this.spawner = spawner;
         this.page = page;
@@ -68,7 +68,7 @@ public final class SpawnerMenu extends Menu {
 
     /** The mob's head or the block: "39 ꜱᴋᴇʟᴇᴛᴏɴ ꜱᴘᴀᴡɴᴇʀꜱ", optional custom rate, then each item stored ("14K Bone"), then how full it is. */
     private ItemStack info() {
-        Icon head = Icon.of(head(spawner.type)).name(spawner.count + " " + Text.smallCaps(spawner.type.displayName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
+        Icon head = Icon.of(head(spawner.type)).name(Money.number(spawner.count) + " " + Text.smallCaps(spawner.type.displayName() + (spawner.count == 1 ? " Spawner" : " Spawners")));
         if (Math.abs(spawner.rate - 1.0) >= 1e-6) head.lore(Text.of("Rate: ", Text.GRAY, Spawners.formatRate(spawner.rate), Text.accent()));
         for (Spawner.Entry entry : spawner.loot) head.lore(Text.of(Money.number(entry.amount), Text.accent(), " " + Catalog.name(entry.item), Text.WHITE));
         long capacity = spawner.capacity(SMPCore.get().getConfig().getLong("spawners.capacity-per-spawner", 2304));
@@ -122,7 +122,7 @@ public final class SpawnerMenu extends Menu {
         }
         player.updateInventory(); // worth tooltips follow a new multiplier
         player.sendMessage(Text.of("+" + Money.brief(sale.total()), Text.MONEY));
-        SMPCore.get().effects().hotbar(player, Text.of("Sold " + sale.count() + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
+        SMPCore.get().effects().hotbar(player, Text.of("Sold " + Money.number(sale.count()) + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
     }
 
     /** Throws this page's items the way the player is looking, as if they pressed Q. */

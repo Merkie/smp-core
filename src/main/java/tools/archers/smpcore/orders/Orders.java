@@ -3,6 +3,7 @@ package tools.archers.smpcore.orders;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -209,7 +210,7 @@ public final class Orders {
         PlayerSaves.now(deliverer);
         String name = name(order);
         deliverer.sendMessage(Text.of("+" + Money.brief(pay), Text.MONEY));
-        SMPCore.get().effects().hotbar(deliverer, Text.of("Delivered " + count + " " + name + " for ", Text.GRAY, Money.brief(pay), Text.MONEY));
+        SMPCore.get().effects().hotbar(deliverer, Text.of("Delivered " + Money.number(count) + " " + name + " for ", Text.GRAY, Money.brief(pay), Text.MONEY));
         tellOwner(order, deliverer.getName(), count);
         Bukkit.getPluginManager().callEvent(new OrderDeliveredEvent(order, deliverer, count));
         return kept;
@@ -233,14 +234,16 @@ public final class Orders {
         }
         order.stored.clear();
         order.stored.addAll(stored);
+        Player owner = Bukkit.getPlayer(order.owner);
+        if (owner != null && owner.getOpenInventory().getTopInventory().getHolder(false) instanceof CollectMenu menu && menu.shows(order)) menu.render();
     }
 
     private void tellOwner(Order order, String deliverer, int count) {
         String name = name(order);
         SMPCore.get().effects().alert(order.owner, Setting.ORDER_ALERTS,
-            Text.of(deliverer, Text.NAME, " delivered " + count + " " + name + " to your order.", Text.GRAY));
+            Text.of(deliverer, Text.NAME, " delivered " + Money.number(count) + " " + name + " to your order.", Text.GRAY));
         if (!order.open) SMPCore.get().effects().alert(order.owner, Setting.ORDER_NOTIFICATIONS,
-            Text.of("Your order for " + order.amount + " " + name + " is complete. Collect it in ", Text.GRAY, "/orders", Text.accent(), ".", Text.GRAY));
+            Text.of("Your order for " + Money.number(order.amount) + " " + name + " is complete. Collect it in ", Text.GRAY, "/orders", Text.accent(), ".", Text.GRAY));
     }
 
     /** Why this item, which matches the order, still can't be delivered, or null if it can. */
@@ -271,9 +274,37 @@ public final class Orders {
         if (!rest.isEmpty()) owner.sendMessage(Text.error("Your inventory is full. The rest is still waiting in this order."));
         order.stored.clear();
         order.stored.addAll(rest);
+        keep(order);
+        PlayerSaves.now(owner);
+    }
+
+    /**
+     * Takes these out of what waits in an order, as many as are still there; deletes the order once it's closed and empty. That is
+     * saved before the caller hands them over, so a crash can't copy them.
+     */
+    List<ItemStack> withdraw(Order order, List<ItemStack> wanted) {
+        if (orders.get(order.id) != order) return List.of();
+        List<ItemStack> taken = new ArrayList<>();
+        for (ItemStack want : wanted) {
+            int left = want.getAmount();
+            for (Iterator<ItemStack> stacks = order.stored.iterator(); left > 0 && stacks.hasNext(); ) {
+                ItemStack stack = stacks.next();
+                if (!stack.isSimilar(want)) continue;
+                int move = Math.min(left, stack.getAmount());
+                left -= move;
+                if (move == stack.getAmount()) stacks.remove();
+                else stack.subtract(move);
+            }
+            if (left < want.getAmount()) taken.add(want.asQuantity(want.getAmount() - left));
+        }
+        if (!taken.isEmpty()) keep(order);
+        return taken;
+    }
+
+    /** Saves an order after something was collected; a closed one is gone when that was all. */
+    private void keep(Order order) {
         if (!order.open && order.stored.isEmpty()) delete(order);
         else save(order);
-        PlayerSaves.now(owner);
     }
 
     /** Closes an open order and refunds what hasn't been delivered. */

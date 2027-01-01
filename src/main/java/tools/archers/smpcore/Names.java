@@ -35,7 +35,7 @@ public record Names(String amethyst, TextColor amethystColor, String shard, Stri
 
     /** "1 Shard", "25 Shards". */
     public String count(long amount) {
-        return amount + " " + of(amount);
+        return Money.number(amount) + " " + of(amount);
     }
 
     /** The name for this many: "Shard" for 1, "Shards" for the rest. */
@@ -46,7 +46,7 @@ public record Names(String amethyst, TextColor amethystColor, String shard, Stri
     /** An amount in the middle of a sentence: "one shard" and "3 shards", or "1 Star" and "3 Stars" (see {@link #inText}). */
     public String countInText(long amount) {
         if (!bagelShards()) return count(amount);
-        return amount == 1 ? "one shard" : amount + " shards";
+        return amount == 1 ? "one shard" : Money.number(amount) + " shards";
     }
 
     /** The currency in the middle of a sentence. BagelSMP writes its shards small there; another name stays as config.yml has it. */

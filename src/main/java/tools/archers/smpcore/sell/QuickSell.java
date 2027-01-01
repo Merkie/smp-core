@@ -60,7 +60,7 @@ public final class QuickSell {
             PlayerSaves.soon(player);
             player.updateInventory(); // worth tooltips follow a new multiplier
             player.sendMessage(Text.of("+" + Money.brief(sale.total()), Text.MONEY));
-            SMPCore.get().effects().hotbar(player, Text.of("Sold " + sale.count() + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
+            SMPCore.get().effects().hotbar(player, Text.of("Sold " + Money.number(sale.count()) + " items for ", Text.GRAY, Money.brief(sale.total()), Text.MONEY));
         }
         if (!sale.kept().isEmpty()) player.sendMessage(Text.of("Items that can't be sold were returned to you.", Text.GRAY));
     }

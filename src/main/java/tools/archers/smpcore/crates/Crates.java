@@ -35,6 +35,7 @@ import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import tools.archers.smpcore.Database;
 import tools.archers.smpcore.Items;
+import tools.archers.smpcore.Money;
 import tools.archers.smpcore.PlayerSaves;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
@@ -401,7 +402,7 @@ public final class Crates implements Listener {
         }
         long amount = Math.max(1, cfg.getLong("crates.keyall-amount", 1));
         int recipients = 0;
-        Component line1 = Text.of(Text.smallCaps("You just got " + amount + " " + crate.keyName() + (amount == 1 ? "" : "s")), crate.color);
+        Component line1 = Text.of(Text.smallCaps("You just got " + Money.number(amount) + " " + crate.keyName() + (amount == 1 ? "" : "s")), crate.color);
         Component line2 = Text.of("[CLICK TO TELEPORT]", Text.accent())
             .clickEvent(ClickEvent.runCommand("/crates"))
             .append(Text.of(" or type /crates to open it", Text.GRAY));

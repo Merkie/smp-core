@@ -3,6 +3,7 @@ package tools.archers.smpcore.orders;
 import java.util.function.Consumer;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
+import tools.archers.smpcore.Money;
 import tools.archers.smpcore.SMPCore;
 import tools.archers.smpcore.Text;
 import tools.archers.smpcore.menu.Buttons;
@@ -32,15 +33,16 @@ public final class EditOrderMenu extends Menu {
                     .back(p -> new EditOrderMenu(p, order, back).open(p))
                     .open(player));
         }
-        button(15, Icon.of(Material.CHEST).name("Collect").lore("Click to collect items")
-            .lore(Text.of(order.waiting() + " items waiting", Text.GRAY)).build(), e -> {
+        button(order.open() ? 15 : 13, Icon.of(Material.CHEST).name("Collect").lore("Click to collect items")
+            .lore(Text.of(Money.number(order.waiting()) + " items waiting", Text.GRAY)).build(), e -> {
             if (order.waiting() == 0) {
                 player.sendMessage(Text.error("Nothing has been delivered yet."));
                 return;
             }
-            orders.collect(player, order);
-            if (orders.get(order.id()).isPresent()) new EditOrderMenu(player, order, back).open(player);
-            else back.accept(player);
+            new CollectMenu(player, order, 0, p -> {
+                if (orders.get(order.id()).isPresent()) new EditOrderMenu(p, order, back).open(p);
+                else back.accept(p);
+            }).open(player);
         });
         button(18, Buttons.back(), e -> back.accept(player));
     }

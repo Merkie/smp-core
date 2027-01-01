@@ -9,8 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class MoneyTest {
     @Test
-    void briefMatchesBagelSmp() {
-        // Values as BagelSMP printed them in /worth, /pay and the leaderboards
+    void briefShowsThreeDigitsRoundedDown() {
         assertEquals("$0.5", Money.brief(50));
         assertEquals("$1.5", Money.brief(150));
         assertEquals("$120", Money.brief(12_000));
@@ -19,13 +18,18 @@ class MoneyTest {
         assertEquals("$98K", Money.brief(9_800_000));
         assertEquals("$302K", Money.brief(30_200_000));
         assertEquals("$999K", Money.brief(99_999_900));
-        assertEquals("$2.1B", Money.brief(214_748_364_700L));
+        assertEquals("$2.14B", Money.brief(214_748_364_700L));
+        assertEquals("$1.68M", Money.brief(168_999_900));
+        assertEquals("$16.8M", Money.brief(1_689_999_900));
+        assertEquals("$1.99M", Money.brief(199_999_999));
         assertEquals("$0", Money.brief(0));
     }
 
     @Test
     void numberHasNoSign() {
-        assertEquals("1.6B", Money.number(1_640_000_000));
+        assertEquals("1.64B", Money.number(1_640_000_000));
+        assertEquals("159K", Money.number(159_968));
+        assertEquals("500K", Money.number(500_000));
         assertEquals("878M", Money.number(878_400_000));
         assertEquals("99.8M", Money.number(99_870_000));
         assertEquals("19", Money.number(19));

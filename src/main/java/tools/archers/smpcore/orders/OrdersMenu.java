@@ -36,6 +36,7 @@ public final class OrdersMenu extends Menu {
 
     private static final Map<UUID, View> VIEWS = new ConcurrentHashMap<>();
 
+    /** As {@link tools.archers.smpcore.auction.AuctionMenu#open}. */
     public static void open(Player player, String search) {
         View view = VIEWS.getOrDefault(player.getUniqueId(), new View(0, 3, Group.ALL, null));
         if (search != null) view = new View(0, view.sort(), view.group(), search.isBlank() ? null : search);
@@ -86,7 +87,7 @@ public final class OrdersMenu extends Menu {
         String search = view.search() == null ? null : view.search().toLowerCase(Locale.ROOT);
         return service.open().stream()
             .filter(o -> view.group().includes(SMPCore.get().catalog().group(service.icon(o))))
-            .filter(o -> search == null || service.name(o).toLowerCase(Locale.ROOT).contains(search))
+            .filter(o -> search == null || service.name(o).toLowerCase(Locale.ROOT).contains(search) || o.ownerName().equalsIgnoreCase(search))
             .sorted(ORDERS.get(view.sort())).toList();
     }
 
@@ -102,19 +103,19 @@ public final class OrdersMenu extends Menu {
     /** The owner's view: "N requested", blank, "$X each", "n/m Delivered", blank, then when it expires. */
     static ItemStack owned(Order order, String... extra) {
         Icon icon = Icon.of(SMPCore.get().orders().icon(order)).name(Text.of(SMPCore.get().orders().name(order), Text.WHITE))
-            .lore(Text.of(order.amount() + " requested", Text.GRAY), Component.empty());
+            .lore(Text.of(Money.number(order.amount()) + " requested", Text.GRAY), Component.empty());
         priceLines(icon, order);
         icon.lore(Component.empty());
         long now = System.currentTimeMillis();
         if (order.open() && order.expires() > now) icon.lore(Text.of(Text.countdown(Duration.ofMillis(order.expires() - now)) + " Until Order expires", Text.GRAY));
         else icon.lore(Text.of(order.remaining() == 0 ? "Completed" : "Closed", Text.GRAY));
-        if (order.waiting() > 0) icon.lore(Text.of(order.waiting() + " items to collect", Text.MONEY));
+        if (order.waiting() > 0) icon.lore(Text.of(Money.number(order.waiting()) + " items to collect", Text.MONEY));
         for (String line : extra) icon.lore(Text.of(line, Text.GRAY));
         return icon.build();
     }
 
     private static void priceLines(Icon icon, Order order) {
         icon.lore(Text.of(Money.brief(order.price()) + " ", Text.MONEY, "each", Text.DARK_GRAY),
-            Text.of(order.delivered() + "/" + order.amount() + " Delivered", Text.DARK_GRAY));
+            Text.of(Money.number(order.delivered()) + "/" + Money.number(order.amount()) + " Delivered", Text.DARK_GRAY));
     }
 }

@@ -26,19 +26,19 @@ public final class Money {
         return strip(BigDecimal.valueOf(cents, 2));
     }
 
-    /** "$0.5", "$120", "$10.5K", "$999K", "$2.1B": prices, payments and lore. */
+    /** "$0.5", "$120", "$1.68M", "$10.5K", "$999K": prices, payments and lore. */
     public static String brief(long cents) {
         return (cents < 0 ? "-$" : "$") + number(BigDecimal.valueOf(cents, 2).abs());
     }
 
-    /** "3.3K", "1.6B": counts and leaderboard values, with no currency sign. */
+    /** "3.35K", "1.64B": counts and leaderboard values, with no currency sign. */
     public static String number(long value) {
         return (value < 0 ? "-" : "") + number(BigDecimal.valueOf(value).abs());
     }
 
-    // Under 1,000: up to one decimal place. From 1,000: a suffix, with one decimal place below 100
-    // of that unit ("$10.5K", "1.6B", "878M"). Rounded down so a value never shows as more than it
-    // is: $999,999 is "$999K".
+    // Under 1,000: up to one decimal place. From 1,000: a suffix and the first three digits ("$1.68M",
+    // "$16.8M", "$168M"; BagelSMP shows one digit less below 10 of a unit). Rounded down so a value
+    // never shows as more than it is: $999,999 is "$999K".
     private static String number(BigDecimal value) {
         if (value.compareTo(BigDecimal.valueOf(1000)) < 0) return strip(value.setScale(1, RoundingMode.DOWN));
         int tier = 0;
@@ -46,7 +46,7 @@ public final class Money {
             value = value.movePointLeft(3);
             tier++;
         }
-        int decimals = value.compareTo(BigDecimal.valueOf(100)) >= 0 ? 0 : 1;
+        int decimals = value.compareTo(BigDecimal.valueOf(100)) >= 0 ? 0 : value.compareTo(BigDecimal.TEN) >= 0 ? 1 : 2;
         return strip(value.setScale(decimals, RoundingMode.DOWN)) + SUFFIXES[tier];
     }
 

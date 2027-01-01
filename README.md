@@ -36,7 +36,7 @@ Amounts and prices in commands and signs accept `1500`, `1.5k`, `10k`, `33m`, `1
 | `/worth <item>`, `/worth hand` | `1 Diamond is worth $120.` |
 | `/ah [search]` | Auction house. Filter, sort (recently listed, oldest, most expensive, cheapest), search, and Your Items. |
 | `/ah sell <price>` | List the held stack. Prices accept `1500`, `1.5k`, `2m`, `1b`. |
-| `/orders [search]` | Buy orders. Click one to open a delivery chest. Matching items are paid for at the order's price; worn ones come back. Your Orders creates, collects and cancels orders. |
+| `/orders [search]` | Buy orders. The search takes an item or a player's whole name, as in `/ah`. Click one to open a delivery chest. Matching items are paid for at the order's price; worn ones come back. Your Orders creates, collects and cancels orders. |
 | `/settings` | Working player settings. A click flips one in place. Unavailable preferences are hidden by default. |
 | `/team`, `/team manage` | Team info and management menus. Create teams and invite players using signs; manage membership, leadership and a shared home. Rosters are paginated. |
 | `/team create\|info\|invite\|join\|leave\|kick\|transfer\|disband\|chat\|leaderboard` | Teams of up to 50 by default. `/team chat` with no message toggles team chat. Friendly-fire protection covers direct attacks and projectiles unless `friendly-fire` is on. |
@@ -107,7 +107,7 @@ The setup menu also opens Configuration, Manage Player, Manage Teams, Manage Mar
 
 **Auction house.** A listing holds the real item until it's bought or taken back. Listings last `auction.duration-hours`; BagelSMP's last 90 days. Expired listings leave the auction and wait in the seller's Your Items. Optional `tax-percent` is taken from the seller's share.
 
-**Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can collect items or cancel. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type. Worn items can't be delivered.
+**Orders.** Creating an order takes `amount × price` from your balance up front. Deliverers are paid from that as they deliver, and the items wait in the order until you collect them. Clicking your own order opens Edit Order, where you can cancel it or open Collect Items: click stacks to take them, take everything that fits, or drop a whole page. Cancelling or expiring refunds the undelivered part. Any survival item can be ordered, plus each enchanted book level and potion type. Worn items can't be delivered.
 
 **Large items.** An item with more than `max-item-kilobytes` (32) of data, such as a shulker box full of written books, can't be listed or delivered: a menu with a few of those is more than the game can send, and everybody who opens it is disconnected. A shulker box full of enchanted gear has about 5. Listings from before that are over the limit show as a plain item of their kind.
 
